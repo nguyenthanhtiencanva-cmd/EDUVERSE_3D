@@ -472,16 +472,16 @@ prism("Nen_cau_ca", P_FISH, -4, QUAY, CONCRETE, STONE)
 flat = lambda z: (lambda i: z)
 
 
-def road(name, points, width, z_of=None, step=6, lines=True, sidewalk=0.0, median=0.0):
+def road(name, points, width, z_of=None, step=6, lines=True, sidewalk=0.0, median=0.0, lift=0.03):
     pts = resample(points, step)
-    z_of = z_of or flat(QUAY + 0.03)
+    z_of = z_of or flat(QUAY + lift)
     parts = [sweep(name + "_mat", pts, [(-width / 2, 0), (width / 2, 0)], z_of, ROAD, closed_ends=False)]
     if sidewalk:
         for side in (-1, 1):
             a, b = sorted((side * width / 2, side * (width / 2 + sidewalk)))
-            parts.append(sweep(name + "_he", pts, [(a, 0.15), (b, 0.15), (b, -0.6), (a, -0.6)], z_of, PAVING))
+            parts.append(fix_normals(sweep(name + "_he", pts, [(a, 0.15), (b, 0.15), (b, -0.6), (a, -0.6)], z_of, PAVING)))
     if median:
-        parts.append(sweep(name + "_dai", pts, [(-median / 2, 0.2), (median / 2, 0.2), (median / 2, -0.3), (-median / 2, -0.3)], z_of, GRASS))
+        parts.append(fix_normals(sweep(name + "_dai", pts, [(-median / 2, 0.2), (median / 2, 0.2), (median / 2, -0.3), (-median / 2, -0.3)], z_of, GRASS)))
     if lines:
         offsets = [0.0] if not median else [-(median / 2 + (width / 2 - median / 2) / 2), median / 2 + (width / 2 - median / 2) / 2]
         dashes = []
@@ -505,9 +505,9 @@ road_parts += road("Duong_khu_cang", ROAD_MAIN, 17, z_of=lambda i: ROAD_MAIN_Z[m
 R_PLAT = [(420, -18), (340, -24), (140, -37), (60, -53), (-20, -56), (-58, -78), (-74, -115), (-90, -145)]
 road_parts += road("Duong_ven_bo", R_PLAT, 12)
 CARGO_ROAD = [(-88, -140), (-330, -140), (-440, -112)]
-road_parts += road("Duong_noi_bo_cang", CARGO_ROAD, 10)
-road_parts += road("Duong_sau_bai", [(-118, -76), (-462, -76)], 10)
-road_parts += road("Duong_cau_ca", [(-470, -78), (-552, -78)], 6, lines=False)
+road_parts += road("Duong_noi_bo_cang", CARGO_ROAD, 10, lift=0.036)
+road_parts += road("Duong_sau_bai", [(-118, -76), (-462, -76)], 10, lift=0.042)
+road_parts += road("Duong_cau_ca", [(-470, -78), (-552, -78)], 6, lines=False, lift=0.048)
 join("Duong", road_parts)
 
 # Cây trên dải phân cách đường khu cảng
@@ -538,10 +538,10 @@ for i in range(4, len(ROAD_MAIN_S) - 1, 3):
 
 def railing_path(name, points, z, height=1.05, post_gap=2.0, material=WHITE):
     parts = []
-    for a, b in zip(points, points[1:]):
+    for index, (a, b) in enumerate(zip(points, points[1:])):
         length = math.hypot(b[0] - a[0], b[1] - a[1])
         n = max(1, round(length / post_gap))
-        for i in range(n + 1):
+        for i in range(0 if index == 0 else 1, n + 1):  # cột ở điểm nối đã dựng ở đoạn trước
             t = i / n
             parts.append(cyl("post", a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z, z + height, 0.06, material, vertices=6))
         for level in (0.5, 0.97):
@@ -644,7 +644,7 @@ FLAGS = []
 
 def flag_pole(fx, fy, height=10.0, z=QUAY):
     index = len(FLAGS) + 1
-    join(f"Cot_co_{index}", [cyl("pole", fx, fy, z, z + height, 0.08, STEEL, vertices=8),
+    join(f"Cot_co_{index}", [cyl("pole", fx, fy, z + 0.35, z + height, 0.08, STEEL, vertices=8),
                              box("base", fx - 0.6, fx + 0.6, fy - 0.6, fy + 0.6, z, z + 0.35, CONCRETE),
                              ball(fx, fy, z + height + 0.05, 0.13, STEEL)])
     # Lá cờ: lưới chia ô để web uốn sóng; gốc tọa độ ở mép cán cờ, lá cờ kéo theo +X
@@ -821,7 +821,8 @@ gate = [box("pillar_n", -121, -117, -130, -128, QUAY, QUAY + 7.5, WHITE),
         box("pillar_s", -121, -117, -152, -150, QUAY, QUAY + 7.5, WHITE),
         box("beam", -121.5, -116.5, -152, -128, QUAY + 6, QUAY + 7.8, SIGN_BLUE),
         box("booth", -126, -122, -149, -146, QUAY, QUAY + 2.8, CREAM),
-        box("barrier", -121, -120.8, -145.5, -134, QUAY + 0.9, QUAY + 1.05, CRANE_RED)]
+        box("barrier", -121, -120.8, -145.5, -134, QUAY + 0.9, QUAY + 1.05, CRANE_RED),
+        box("barrier_post", -121.2, -120.6, -146.1, -145.5, QUAY, QUAY + 1.15, CRANE_RED)]
 join("Cong_cang", gate)
 sign_text("Chu_cong_cang_dong", "CẢNG VẠN GIA", -116.4, -140, QUAY + 6.25, 1.25, WHITE, facing="east")
 sign_text("Chu_cong_cang_tay", "CẢNG VẠN GIA", -121.6, -140, QUAY + 6.25, 1.25, WHITE, facing="west")
@@ -861,7 +862,7 @@ ramp_slab("Ben_nghieng_pha_ngap", RAMP_WATER_Y, 0.15, RAMP_BOTTOM_Y, RAMP_BOTTOM
 for i, x in enumerate((RAMP_X0 - 0.6, RAMP_X1)):
     fix_normals(sweep(f"Go_ben_nghieng_{i + 1}", [(x + 0.3, RAMP_TOP_Y), (x + 0.3, RAMP_BOTTOM_Y)], [(-0.3, 0), (0.3, 0), (0.3, 0.6), (-0.3, 0.6)],
           lambda k: QUAY if k == 0 else RAMP_BOTTOM_Z, CONCRETE_DARK))
-join("Coc_neo_ben_pha", [cyl("b", x, -68, QUAY, QUAY + 0.7, 0.3, BOLLARD, vertices=10) for x in (-104, -82)])
+join("Coc_neo_ben_pha", [cyl("b", x, -71.5, QUAY, QUAY + 0.7, 0.3, BOLLARD, vertices=10) for x in (-104, -82)])
 # Đèn báo hiệu đầu bến (xanh, đỏ)
 join("Den_bao_ben_pha", [cyl("pole_l", -103, -42, 0, QUAY + 4, 0.2, WHITE, vertices=8), ball(-103, -42, QUAY + 4.3, 0.4, BUOY_GREEN),
                          cyl("pole_r", -83, -42, 0, QUAY + 4, 0.2, WHITE, vertices=8), ball(-83, -42, QUAY + 4.3, 0.4, BUOY_RED)])
@@ -874,7 +875,7 @@ vehicles = []
 palette = [VAN_WHITE, BOAT_RED, SIGN_BLUE, BOAT_YELLOW, CONTAINER_COLORS[4], WHITE]
 for lane, x in enumerate(range(-106, -89, 4)):
     for k in range(3 if lane != 2 else 2):
-        y = -80 - k * 7.5
+        y = -80 - k * (7.5 if lane != 2 else 10.5)
         if lane == 2:
             vehicles.append(truck(x, y - 2, 90, CONTAINER_COLORS[1]))
         else:
@@ -882,14 +883,16 @@ for lane, x in enumerate(range(-106, -89, 4)):
 join("Xe_cho_pha", vehicles)
 # Nhà chờ cho khách đi bộ và quầy vé phà
 shelter = [box("floor", -86, -70, -92, -80, QUAY, QUAY + 0.15, CONCRETE),
-           box("back", -86, -70, -92, -91.6, QUAY, QUAY + 3.2, CREAM),
+           box("back", -86, -70, -92, -91.6, QUAY + 0.15, QUAY + 3.2, CREAM),
            box("roof", -86.6, -69.4, -92.6, -79.2, QUAY + 3.2, QUAY + 3.5, ROOF_GREEN),
-           box("ticket", -74, -70, -91.6, -86, QUAY, QUAY + 2.8, CREAM),
+           box("ticket", -74, -70, -91.6, -86, QUAY + 0.15, QUAY + 2.8, CREAM),
            box("ticket_glass", -74.1, -73.9, -90.5, -87, QUAY + 1.0, QUAY + 2.2, GLASS)]
 for x in range(-85, -70, 3):
-    shelter.append(box("post", x - 0.08, x + 0.08, -80.2, -80.0, QUAY, QUAY + 3.2, STEEL))
+    shelter.append(box("post", x - 0.08, x + 0.08, -80.2, -80.0, QUAY + 0.15, QUAY + 3.2, STEEL))
 for x0 in (-84.5, -80.5):
     shelter.append(box("seat", x0, x0 + 3.2, -90.6, -89.8, QUAY + 0.42, QUAY + 0.5, STEEL))
+    for lx in (x0 + 0.2, x0 + 2.8):
+        shelter.append(box("seat_leg", lx, lx + 0.2, -90.4, -90.0, QUAY + 0.15, QUAY + 0.42, STEEL))
 join("Nha_cho_pha", shelter)
 sign_text("Chu_nha_cho_pha", "BẾN PHÀ VẠN GIA", -78, -79.15, QUAY + 2.75, 0.62, WHITE, facing="north")
 
@@ -897,7 +900,7 @@ sign_text("Chu_nha_cho_pha", "BẾN PHÀ VẠN GIA", -78, -79.15, QUAY + 2.75, 0
 # 3. BẾN HÀNH KHÁCH trên mũi đất: nhà ga, quảng trường, cầu dẫn ra phao nổi cho ca nô
 # =====================================================================
 PLAZA = [(-30, -24), (52, -24), (54, -9), (44, -1), (1, -1), (-5, -7), (-32, -16)]
-prism("Quang_truong", PLAZA, QUAY, QUAY + 0.05, PAVING, PAVING)
+prism("Quang_truong", PLAZA, QUAY + 0.01, QUAY + 0.05, PAVING, PAVING)
 # Nhà ga hành khách 2 tầng, mặt kính nhìn ra biển, mái đua rộng
 TX0, TX1, TY0, TY1 = -22.0, 30.0, -48.0, -28.0
 terminal = [box("hall", TX0, TX1, TY0, TY1, QUAY, QUAY + 9.5, WHITE),
@@ -1014,8 +1017,11 @@ fix_normals(sweep("De_chan_song", resample(BREAKWATER, 6), [(-10, -4), (-2.5, 5.
 rocks = []
 for x, y in resample(BREAKWATER, 4):
     for _ in range(2):
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=random.uniform(0.9, 1.6),
-                                              location=(x + random.uniform(-6, 6), y + random.uniform(-6, 6), random.uniform(1.0, 4.2)))
+        rx, ry, radius = x + random.uniform(-6, 6), y + random.uniform(-6, 6), random.uniform(0.9, 1.6)
+        off = poly_distance(BREAKWATER, rx, ry, closed=False)
+        slope_z = 5.0 if off <= 2.5 else 5.0 - (off - 2.5) / 7.5 * 9.0
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=radius,
+                                              location=(rx, ry, max(slope_z, 0.2) + radius * random.uniform(0.1, 0.4)))
         bpy.context.object.data.materials.append(STONE)
         rocks.append(bpy.context.object)
 join("Da_de_chan_song", rocks)
@@ -1023,7 +1029,8 @@ join("Den_dau_de", [cyl("tower", -505, -14, 5, 11, 0.9, WHITE, vertices=10), cyl
                     ball(-505, -14, 11.5, 0.6, LAMP_GLOW)])
 join("Lan_ca", [box("roof", -548, -512, -96, -84, QUAY + 4.0, QUAY + 4.4, ROOF_GREEN),
                 *[box("post", x - 0.2, x + 0.2, y - 0.2, y + 0.2, QUAY, QUAY + 4.0, STEEL) for x in (-547, -530, -513) for y in (-95, -85)],
-                box("table", -544, -516, -91, -89, QUAY + 0.8, QUAY + 0.95, STEEL)])
+                box("table", -544, -516, -91, -89, QUAY + 0.8, QUAY + 0.95, STEEL),
+                *[box("table_leg", x - 0.1, x + 0.1, -90.6, -89.4, QUAY, QUAY + 0.8, STEEL) for x in (-543, -530, -517)]])
 sign_text("Chu_neo_dau", "KHU NEO ĐẬU TÀU CÁ VẠN GIA", -530, -83.8, QUAY + 4.6, 0.9, SIGN_BLUE, facing="north")
 fish_bitts = [cyl("b", x, -73.2, QUAY, QUAY + 0.6, 0.25, BOLLARD, vertices=8) for x in range(-552, -470, 8)]
 join("Coc_neo_cau_ca", fish_bitts)
