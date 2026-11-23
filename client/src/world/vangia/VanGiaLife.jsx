@@ -295,6 +295,9 @@ const PEOPLE = [
   { model: 'portNhanVienBen', route: [[-10, -31], [22, -31]], speed: 1.0, pause: 6 },
   // Ngư dân đi dọc cầu cá ở khu neo đậu
   { model: 'portNguDan', route: [[-545, 77], [-492, 77]], speed: 0.9, pause: 8 },
+  // Bác ngư dân ngồi ghế nhựa câu cá ở mép cầu cá (mép ở z = 72), nhìn ra biển. Chỗ ngồi ở đầu Đông cầu cá,
+  // ngoài dãy thuyền đậu (thuyền cuối ở x = -490), để cần câu vươn ra mặt nước trống.
+  { model: 'portNguDanCauCa', route: [[-476, 73.6]], facing: Math.PI },
   // Chị bán hàng đứng trong ki-ốt cạnh quảng trường, nhìn ra biển
   { model: 'portBanHang', route: [[-31, 27.6]], facing: Math.PI },
 ];

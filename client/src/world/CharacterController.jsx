@@ -34,7 +34,9 @@ const MOVE_KEYS = new Set([
 export function CharacterController({ tourist = true }) {
   const group = useRef(null);
   const { camera, gl } = useThree();
-  const { scene: sourceScene, animations } = useGLTF(tourist ? MODEL_URLS.tourist : MODEL_URLS.student);
+  const avatarGender = useStore((state) => state.avatarGender);
+  const touristUrl = avatarGender === 'female' ? MODEL_URLS.touristFemale : MODEL_URLS.tourist;
+  const { scene: sourceScene, animations } = useGLTF(tourist ? touristUrl : MODEL_URLS.student);
   const scene = useMemo(() => clone(sourceScene), [sourceScene]);
   const motion = useMemo(() => tourist ? createAvatarMotion(scene) : null, [scene, tourist]);
   // Undo last frame's procedural pose before Drei advances the animation mixer.
@@ -100,6 +102,19 @@ export function CharacterController({ tourist = true }) {
   }, [playerTeleport, player, tourist, motion]);
 
   useEffect(() => {
+    // Da bị đồ che thì ẩn, để da không lộ qua vải khi cử động:
+    // bàn chân (Body_Feet) khi đi giày kín, cẳng chân (Body_Legs) khi mặc quần dài.
+    let closedShoes = false;
+    let longBottom = false;
+    scene.traverse((child) => {
+      if (!child.visible) return;
+      if (child.name.startsWith('Shoes_') && !child.name.includes('sandal')) closedShoes = true;
+      if (child.name.startsWith('Bottom_') && !child.name.includes('shorts')) longBottom = true;
+    });
+    scene.traverse((child) => {
+      if (child.name.startsWith('Body_Feet')) child.visible = !closedShoes;
+      if (child.name.startsWith('Body_Legs')) child.visible = !longBottom;
+    });
     scene.traverse((child) => {
       if (!child.isMesh) return;
       const mat = Array.isArray(child.material) ? child.material[0] : child.material;

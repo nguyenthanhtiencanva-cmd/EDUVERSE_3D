@@ -27,7 +27,10 @@ const MODELS = [
   // Mặt đường, sinh bởi `npm run roadmesh:build`. Không lượng tử hóa (meshopt) để mặt đường không lệch khỏi địa hình.
   { source: 'vinh_thuc_roads.glb', output: 'vinh_thuc_roads.glb', meshopt: false },
   { source: 'hai_dang_vinh_thuc_v2.glb', output: 'hai_dang.glb', texture: 1024 },
-  { source: 'tourist_salomon_glasses.glb', output: 'tourist.glb', texture: 1024 },
+  // Du khách nam/nữ dạng bộ đồ lắp ghép (assets/characters/generate_tourist_avatars.py).
+  // Bản Meshy cũ (tourist_salomon_glasses.glb) vẫn giữ trong assets/web-models để quay lại khi cần.
+  { source: 'tourist_male.glb', output: 'tourist.glb', texture: 512 },
+  { source: 'tourist_female.glb', output: 'tourist_female.glb', texture: 512 },
   { source: 'student_character.glb', output: 'student.glb' },
   // 4 mẫu học sinh Phân hiệu Vĩnh Trung (Blender + MPFB2). Giữ nguyên node Student_Backpack & skeleton.
   { source: 'student_primary_boy.glb', output: 'student_primary_boy.glb', texture: 512 },
@@ -40,6 +43,8 @@ const MODELS = [
   { source: 'cang_van_gia_dong.glb', output: 'cang_van_gia_dong.glb' },
   // Người dân Cảng Vạn Gia dựng bằng Meshy (scripts/generate-port-people-meshy.mjs), có Idle + Walk + Run.
   { source: 'port_ngu_dan.glb', output: 'port_ngu_dan.glb', texture: 1024 },
+  // Bác ngư dân ngồi câu ở cầu cá (assets/characters/generate_fisherman_npc.py)
+  { source: 'port_ngu_dan_cau_ca.glb', output: 'port_ngu_dan_cau_ca.glb', texture: 512 },
   { source: 'port_ban_hang.glb', output: 'port_ban_hang.glb', texture: 1024 },
   { source: 'port_nhan_vien_ben.glb', output: 'port_nhan_vien_ben.glb', texture: 1024 },
   { source: 'port_khach_du_lich.glb', output: 'port_khach_du_lich.glb', texture: 1024 },

@@ -27,7 +27,29 @@ function guessQuality() {
 
 const savedQuality = readSavedQuality();
 
+// Nhân vật du khách người chơi chọn (nam/nữ); lưu trong trình duyệt. ?avatar=nu|nam để xem nhanh.
+const AVATAR_KEY = 'eduverse-avatar';
+function readAvatarGender() {
+  try {
+    const param = new URLSearchParams(window.location.search).get('avatar');
+    if (param === 'nu' || param === 'female') return 'female';
+    if (param === 'nam' || param === 'male') return 'male';
+    return JSON.parse(localStorage.getItem(AVATAR_KEY) || '{}').gender === 'female' ? 'female' : 'male';
+  } catch {
+    return 'male';
+  }
+}
+
 export const useStore = create((set) => ({
+  avatarGender: readAvatarGender(),
+  setAvatarGender: (avatarGender) => {
+    try {
+      localStorage.setItem(AVATAR_KEY, JSON.stringify({ gender: avatarGender }));
+    } catch {
+      // Không lưu được thì vẫn áp dụng cho phiên này.
+    }
+    set({ avatarGender });
+  },
   // Mức chất lượng hình ảnh: 'low' | 'medium' | 'high'.
   // Khi người dùng chưa tự chọn (qualityAuto), ứng dụng tự hạ mức nếu máy chạy chậm.
   quality: savedQuality || guessQuality(),

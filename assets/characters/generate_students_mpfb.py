@@ -308,8 +308,11 @@ def copy_posed_bone_points(source_rig):
     return pts
 
 
-def extract_clean_mpfb_student(spec):
-    """Sinh người Châu Á bằng MPFB2 + mắt + skin thật, chỉnh dáng đứng +Y, chuẩn hóa chiều cao."""
+def extract_clean_mpfb_student(spec, extra_assets=None):
+    """Sinh người Châu Á bằng MPFB2 + mắt + skin thật, chỉnh dáng đứng +Y, chuẩn hóa chiều cao.
+
+    extra_assets: {khoá: (đường dẫn .mhclo, loại)} tóc, quần áo, giày MakeHuman mặc thêm (du khách). Khi có,
+    trả thêm dict {khoá: object} đã cùng tư thế, cùng xoay và tỉ lệ với thân; da dưới đồ KHÔNG bị xoá."""
     addon_utils.enable(EXTENSION_ID, default_set=True)
     human_mod = importlib.import_module(f"{EXTENSION_ID}.services.humanservice")
     target_mod = importlib.import_module(f"{EXTENSION_ID}.services.targetservice")
@@ -338,16 +341,23 @@ def extract_clean_mpfb_student(spec):
     if EYE_MHCLO.exists():
         eyes_obj = hs.add_mhclo_asset(str(EYE_MHCLO), body, asset_type="Eyes", subdiv_levels=0, set_up_rigging=False)
 
+    extras = {}
+    for key, (mhclo, asset_type) in (extra_assets or {}).items():
+        extras[key] = hs.add_mhclo_asset(str(mhclo), body, asset_type=asset_type, subdiv_levels=0)
+
     activate(body)
     bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
     for mod in tuple(body.modifiers):
         if mod.type == "MASK":
-            bpy.ops.object.modifier_apply(modifier=mod.name)
+            if str(mod.vertex_group).startswith("Delete."):
+                body.modifiers.remove(mod)  # giữ da dưới đồ: web tự ẩn theo món đang mặc
+            else:
+                bpy.ops.object.modifier_apply(modifier=mod.name)
 
     pose_mpfb_source_rig(source_rig)
     bone_pts = copy_posed_bone_points(source_rig)
 
-    for obj_item in ([body, eyes_obj] if eyes_obj else [body]):
+    for obj_item in ([body, eyes_obj] if eyes_obj else [body]) + list(extras.values()):
         activate(obj_item)
         for mod in tuple(obj_item.modifiers):
             if mod.type == "ARMATURE":
@@ -381,7 +391,12 @@ def extract_clean_mpfb_student(spec):
         bm.free()
 
     # Đọc giới hạn đầu, mắt, chân trước khi xoay & scale
-    for ob in ([body, eyes_obj] if eyes_obj else [body]):
+    for ob in extras.values():  # đồ MakeHuman nhập từ OBJ có thể mang phép xoay/cha: nướng vào lưới
+        world = ob.matrix_world.copy()
+        ob.parent = None
+        ob.data.transform(world)
+        ob.matrix_world = Matrix()
+    for ob in ([body, eyes_obj] if eyes_obj else [body]) + list(extras.values()):
         ob.parent = None
         for mod in tuple(ob.modifiers):
             ob.modifiers.remove(mod)
@@ -398,7 +413,7 @@ def extract_clean_mpfb_student(spec):
     def norm_pt(v):
         return Vector((v.x * scale_f, v.y * scale_f, (v.z - min_z) * scale_f))
 
-    for ob in ([body, eyes_obj] if eyes_obj else [body]):
+    for ob in ([body, eyes_obj] if eyes_obj else [body]) + list(extras.values()):
         for v in ob.data.vertices:
             v.co = norm_pt(v.co)
         ob.data.update()
@@ -420,6 +435,8 @@ def extract_clean_mpfb_student(spec):
         eyes_obj.name = f"{spec['id']}_Eyes"
 
     body.name = f"{spec['id']}_BodyRef"
+    if extra_assets is not None:
+        return body, eyes_obj, scaled_pts, extras
     return body, eyes_obj, scaled_pts
 
 
