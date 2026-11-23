@@ -1,47 +1,54 @@
 {
-  "_ghi_chu": "Các điểm tham quan trong cảnh Cảng Vạn Gia 1:1. Thầy cô sửa chữ trực tiếp ở đây, không cần đụng code. 'position' là tọa độ [x, z] trong cảnh (mét), 'huongDan' là lời chỉ đường tới điểm này. Nội dung là bản nháp dựng theo mô hình, cần thầy kiểm tra lại cho đúng thực tế.",
+  "_ghi_chu": "Các điểm tham quan trong cảnh Cảng Vạn Gia 1:1, dựng theo định hướng quy hoạch đến năm 2030 (xem docs/cang-van-gia/NGHIEN_CUU_CANG_VAN_GIA.md). Thầy cô sửa chữ trực tiếp ở đây, không cần đụng code. 'position' là tọa độ [x, z] trong cảnh (mét): x hướng Đông, z hướng Nam, gốc ở điểm bến Vạn Gia thật trên bản đồ. 'huongDan' là lời chỉ đường tới điểm này.",
   "stops": [
     {
-      "id": "vg-cau-dan",
-      "title": "Bến tàu khách",
-      "position": [0, 27],
-      "huongDan": "Bạn vừa xuống tàu. Đi dọc cầu dẫn vào bờ.",
-      "description": "Cầu dẫn bê tông thấp chạy ra biển để tàu khách và xuồng cập mạn. Hai bên cầu treo lốp xe cũ làm đệm chắn va, giúp vỏ tàu không bị trầy khi cập bến lúc sóng lớn."
+      "id": "vg-ben-ca-no",
+      "title": "Bến phao ca nô khách",
+      "position": [6, -31],
+      "huongDan": "Bạn vừa xuống ca nô ở phao nổi. Đi theo cầu dẫn vào bờ.",
+      "description": "Ca nô chở khách từ bến Mũi Ngọc (Móng Cái) ra đảo mất khoảng 15 phút. Phao nổi lên xuống theo thủy triều, nên lúc nước lớn hay nước ròng khách vẫn bước lên bờ dễ dàng. Năm 2026, mỗi ngày có khoảng 450 lượt khách qua lại, cuối tuần lên tới 600–700 lượt."
     },
     {
-      "id": "vg-bien-chao",
-      "title": "Biển chào mừng đảo Vĩnh Thực",
-      "position": [5, -1],
-      "huongDan": "Leo bậc lên mặt bến, nhìn biển đỏ chào mừng bên phải.",
-      "description": "Lên hết bậc là tới mặt bến. Biển xanh ghi tên Cảng Vạn Gia và biển đỏ \"Nhiệt liệt chào mừng đến với đảo Vĩnh Thực\" là thứ đầu tiên du khách nhìn thấy khi lên đảo."
+      "id": "vg-nha-ga",
+      "title": "Nhà ga hành khách",
+      "position": [4, 16],
+      "huongDan": "Lên hết cầu dẫn là tới quảng trường. Nhà ga mặt kính ở ngay phía trước.",
+      "description": "Theo quy hoạch, bến cảng Vạn Gia có bến hành khách. Trong cảnh này, nhà ga được dựng minh họa: khách mua vé và chờ tàu trong sảnh mát, nhìn qua vách kính ra biển. Biển đỏ trên quảng trường chào đón du khách đến đảo Vĩnh Thực."
     },
     {
-      "id": "vg-nha-cho",
-      "title": "Nhà chờ và phòng vé",
-      "position": [30, -7],
-      "huongDan": "Qua vạch sang đường, rẽ phải tới nhà chờ mái tôn xanh.",
-      "description": "Nhà chờ mái tôn có ghế ngồi cho khách đợi tàu, phòng vé ở góc trong cùng. Trước nhà chờ là chỗ đỗ xe đón khách đi vào các thôn trên đảo."
+      "id": "vg-kiem-soat",
+      "title": "Trạm kiểm soát liên hợp",
+      "position": [80, 11],
+      "huongDan": "Từ quảng trường đi về phía Đông, tới ngôi nhà vàng có cột cờ cao.",
+      "description": "Vạn Gia là cửa khẩu cảng ở vùng biển biên giới. Hải quan và Biên phòng cửa khẩu cảng Vạn Gia kiểm soát người, tàu thuyền và hàng hóa ra vào. Năm 2023 có hơn 22.000 lượt phương tiện vào cảng, phần lớn là xuồng nhỏ."
     },
     {
-      "id": "vg-hang-quan",
-      "title": "Dãy hàng quán ven kè",
-      "position": [-35, -1.5],
-      "huongDan": "Quay lại mép bến, đi về phía tây dưới các mái bạt.",
-      "description": "Dọc kè đá có các quán nhỏ che bạt, bày bàn ghế nhựa thấp nhìn ra biển. Đây là nơi khách nghỉ chân, uống nước trong lúc chờ tàu."
+      "id": "vg-ben-pha",
+      "title": "Bến phà Vạn Gia",
+      "position": [-93, 74],
+      "huongDan": "Theo đường ven bờ đi về phía Tây, xuống khu có các làn xe xếp hàng.",
+      "description": "Bến nghiêng bằng bê tông dốc xuống nước để phà một lưỡi hạ cầu cho ô tô, xe máy lên xuống. Xã Vĩnh Thực công bố mở bến thủy nội địa này ngày 12/11/2026, với tổng diện tích 16.000 m². Tuyến phà nối đảo với Mũi Ngọc, Núi Đỏ trên đất liền."
     },
     {
-      "id": "vg-hai-quan",
-      "title": "Nhà hải quan và Trạm Vạn Gia",
-      "position": [-80, -8],
-      "huongDan": "Tiếp tục đi về phía tây tới dãy nhà vàng mái đỏ.",
-      "description": "Nhà hải quan ba tầng và các dãy nhà vàng của Trạm Vạn Gia nằm sát bến. Vĩnh Thực là đảo biên giới gần Trung Quốc, nên việc quản lý tàu thuyền ra vào ở đây rất quan trọng."
+      "id": "vg-ben-tong-hop",
+      "title": "Bến tổng hợp và cẩu chân đế",
+      "position": [-290, 62],
+      "huongDan": "Qua cổng cảng, đi ra mép bến dài có các cẩu vàng.",
+      "description": "Quy hoạch cảng biển Quảng Ninh (Quyết định 1061/QĐ-BXD, 2026) cho bến Vạn Gia tiếp nhận tàu hàng đến 20.000 tấn. Trong cảnh có hai bến: bến số 1 dài 178 m, bến số 2 dài 180 m. Cẩu chân đế chạy trên ray, nhấc hàng từ hầm tàu lên bờ. Luồng Vạn Gia hiện rộng 120 m, sâu khoảng 6 m, sẽ được nạo vét cho tàu lớn."
     },
     {
-      "id": "vg-cau-cang",
-      "title": "Cầu cảng bê tông",
-      "position": [-114, 24],
-      "huongDan": "Đi ra cầu cảng dài có lan can trắng ở cuối bến.",
-      "description": "Cầu cảng bê tông vươn ra chỗ nước sâu, đầu cầu rộng để tàu công tác và tàu hàng cập. Mép đầu cầu sơn vạch vàng đen để dễ nhìn thấy khi tàu vào bến."
+      "id": "vg-kho-bai",
+      "title": "Kho hàng và bãi container",
+      "position": [-240, 80],
+      "huongDan": "Quay lưng ra biển, đi tới bãi container nhiều màu và hai kho mái tôn.",
+      "description": "Hàng dỡ từ tàu được cất vào kho có mái che hoặc xếp container ngoài bãi, rồi xe tải chở đi qua đường khu cảng. Cát, đá xây dựng chở ra đảo được đổ thành đống ở cuối bãi. Kích thước kho bãi trong cảnh là ước lượng minh họa."
+    },
+    {
+      "id": "vg-neo-dau",
+      "title": "Khu neo đậu tàu cá Vạn Gia",
+      "position": [-520, 78],
+      "huongDan": "Đi tiếp về phía Tây, qua hết mép bến tổng hợp là tới cầu cá.",
+      "description": "Bản đồ quy hoạch giao thông của xã có khu neo đậu tàu Vạn Gia ở phía Tây cảng. Đê chắn sóng bằng đá che cho thuyền cá khỏi sóng gió. Ngư dân cập cầu cá để bán hải sản dưới mái lán."
     }
   ]
 }

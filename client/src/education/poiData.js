@@ -70,7 +70,7 @@ export const ISLAND_POI_LIST = [
     details: [
       { label: 'Vị trí bản đồ', value: 'Bờ Bắc đảo Vĩnh Thực (Đầu tuyến đường biển nét đứt hướng Đông Bắc)' },
       { label: 'Tuyến kết nối', value: 'Bến Mũi Ngọc ↔ Cảng Vạn Gia (~15–20 phút xuồng cao tốc)' },
-      { label: 'Tham quan 1:1', value: 'Xuống tàu ở cầu dẫn, đi bộ qua bến tàu khách, nhà chờ, dãy hàng quán, nhà hải quan và cầu cảng bê tông (6 điểm)' },
+      { label: 'Tham quan 1:1 (quy hoạch 2030)', value: 'Xuống ca nô ở phao nổi, đi qua nhà ga hành khách, trạm kiểm soát, bến phà, bến tổng hợp, kho bãi và khu neo đậu tàu cá (7 điểm)' },
     ],
   },
   {

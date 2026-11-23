@@ -10,6 +10,7 @@ import {
 } from '../src/player/interactions.js';
 import { firstPersonHeading, stepSpeed } from '../src/player/thirdPersonMovement.js';
 import { LIGHTHOUSE_WORLD, TOWER, getSpiralPose } from '../src/world/lighthouse/layout.js';
+import VAN_GIA_DATA from '../src/education/van-gia-stops.json' with { type: 'json' };
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -79,13 +80,17 @@ test('lighthouse spiral door prioritizes stairs interaction on ground and balcon
 });
 
 test('vangia and campus interactables match NPCs/boards and reference real public images', () => {
-  const vgVendor = findNearbyInteraction({
+  const vgFisher = findNearbyInteraction({
     worldScope: 'vangia',
     cameraMode: 'fps',
-    playerPosition: [-49.0, 1.4, -4.1],
+    playerPosition: [-524.0, 1.4, 76.0],
   });
-  assert.equal(vgVendor?.id, 'vg-npc-vendor');
-  assert.equal(vgVendor?.kind, 'npc');
+  assert.equal(vgFisher?.id, 'vg-npc-fisher');
+  assert.equal(vgFisher?.kind, 'npc');
+
+  // Mỗi điểm [E] ở Cảng Vạn Gia gắn với một điểm tham quan có thật trong van-gia-stops.json
+  const vgStops = new Set(VAN_GIA_DATA.stops.map((stop) => stop.id));
+  for (const item of INTERACTABLES.vangia) assert.ok(vgStops.has(item.stopId), `${item.id} -> ${item.stopId}`);
 
   const cpPlay = findNearbyInteraction({
     worldScope: 'campus',

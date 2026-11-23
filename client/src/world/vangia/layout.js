@@ -1,28 +1,34 @@
 import * as THREE from 'three';
 import STOP_DATA from '../../education/van-gia-stops.json';
 
-// Mô hình dựng trong Blender với 1 đơn vị = 1 m, gốc tọa độ ở giữa kè, mặt bến cao 3,2 m.
-// Dời cả cảnh để đầu bậc lên xuống tàu khách nằm ở gốc (0, 0, 0): bóng đổ và camera xoay quanh khu đông khách nhất.
-// Đổi tọa độ Blender (x, y, z) sang cảnh: (x - 50, z - 3.2, 2 - y).
-export const VAN_GIA_OFFSET = new THREE.Vector3(-50, -3.2, 2);
+// Mô hình dựng trong Blender (assets/landmarks/cang_van_gia/build_cang_van_gia.py), 1 đơn vị = 1 m.
+// Gốc tọa độ ở điểm bến Vạn Gia thật trên OpenStreetMap; Blender X hướng Đông, Y hướng Bắc (ra biển), mặt bến cao 3,5 m.
+// Sau khi xuất glTF và dời xuống 3,5 m: cảnh (x, y, z) = (X Blender, Z Blender - 3,5, -Y Blender),
+// tức x hướng Đông, z hướng Nam, mặt bến ở y = 0.
+export const VAN_GIA_QUAY = 3.5;
+export const VAN_GIA_OFFSET = new THREE.Vector3(0, -VAN_GIA_QUAY, 0);
 
-// Khu vực đi bộ: toàn bộ bến, cầu cảng, cầu dẫn và chân đồi phía sau.
-export const VAN_GIA_BOUNDS = { minX: -155, maxX: 68, minZ: -30, maxZ: 44 };
+// Khu vực đi bộ: phao ca nô (phía Bắc) tới đường khu cảng (phía Nam), khu neo đậu tàu cá (phía Tây) tới đường ven bờ (phía Đông).
+export const VAN_GIA_BOUNDS = { minX: -560, maxX: 418, minZ: -40, maxZ: 455 };
 
-// Mặt nước không cản đường và không có mặt đất để đứng: đi ra mép bến không có lan can thì dừng lại.
-export const VAN_GIA_PASS_THROUGH = /^MAT_(Nuoc_bien|Den_sang|Vach_son)/;
+// Mặt nước và đáy biển không cản đường và không có mặt đất để đứng: đi ra mép bến không có lan can thì dừng lại.
+export const VAN_GIA_PASS_THROUGH = /^MAT_(Nuoc_bien|Day_bien|Den_sang|Vach_)/;
 
-// Xuống tàu ở đầu cầu dẫn, quay mặt vào bờ (hướng -Z).
-export const VAN_GIA_SPAWN = { position: [0, -2.75, 38], yaw: Math.PI, level: 'ground' };
+// Xuống ca nô ở phao nổi, quay mặt vào bờ (hướng +Z, phía Nam).
+export const VAN_GIA_SPAWN = { position: [6, -2.5, -31], yaw: 0, level: 'ground' };
+
+// Đổi tọa độ Blender (mặt bằng) sang cảnh: [x, z] = [X, -Y].
+export const fromBlender = (x, y) => [x, -y];
 
 export const VAN_GIA_STOPS = STOP_DATA.stops;
-const STOP_RADIUS = 7;
+const STOP_RADIUS = 8;
 
 export function nearbyVanGiaStop([x, , z]) {
   return VAN_GIA_STOPS.find((stop) => Math.hypot(stop.position[0] - x, stop.position[1] - z) < STOP_RADIUS) || null;
 }
 
-const PROGRESS_KEY = 'eduverse-van-gia-stops';
+// Đổi khóa lưu khi dựng lại cảng theo quy hoạch 2030: các điểm cũ không còn.
+const PROGRESS_KEY = 'eduverse-van-gia-stops-2030';
 
 export function readVanGiaProgress() {
   try {

@@ -1,99 +1,125 @@
-"""Dựng mô hình Cảng Vạn Gia (đảo Vĩnh Thực) bằng Blender, tỷ lệ 1 đơn vị = 1 m.
+"""Dựng Cảng Vạn Gia (đảo Vĩnh Thực) theo định hướng quy hoạch đến 2030, tỷ lệ 1 đơn vị = 1 m.
 
 Chạy:  Blender --background --python build_cang_van_gia.py
-Kết quả (cùng thư mục): cang_van_gia.blend, cang_van_gia.glb, preview_*.png
+Kết quả (cùng thư mục): cang_van_gia.blend, cang_van_gia.glb (tĩnh), cang_van_gia_dong.glb (vật thể động), preview_*.png
 
-Bố cục theo ảnh vệ tinh và ảnh chụp từ biển do thầy cung cấp (11/2026): biển ở phía -Y, đất liền +Y.
-Nhìn từ biển, trái sang phải: cầu cảng bê tông, trạm Vạn Gia, nhà hải quan, kè đá có hàng quán,
-biệt thự vàng trên đồi, bậc lên xuống bến tàu khách với biển cổ động, cột viễn thông phía sau.
-Kích thước lấy theo thước 20 m của ảnh vệ tinh; chi tiết công trình là ước lượng từ ảnh.
+Hệ tọa độ: gốc ở điểm bến Vạn Gia trên OpenStreetMap (21,392989 B, 107,945384 Đ), trục X hướng Đông,
+trục Y hướng Bắc (ra biển), Z là cao độ so với mực nước. Xem docs/cang-van-gia/NGHIEN_CUU_CANG_VAN_GIA.md.
+
+Căn cứ:
+- Vị trí, đường bờ, đường trục: OpenStreetMap và ảnh vệ tinh (hiện trạng). Đồi: Copernicus DEM 30 m của dự án.
+- Chức năng: QĐ 1061/QĐ-BXD (29/6/2026) — bến Vạn Ninh, Vạn Gia có bến tổng hợp, hành khách, bến cho phương tiện
+  thủy nội địa, tiếp nhận tàu đến 20.000 tấn; vùng nước Mũi Chùa – Vạn Gia neo chờ, chuyển tải; luồng Vạn Gia.
+- Bản đồ quy hoạch giao thông xã: Bến cảng Vạn Gia ở chỗ đường trục Bắc–Nam chạm bờ, Khu neo đậu tàu Vạn Gia phía Tây.
+- QĐ 228 (D1): đường khu vực cảng Vạn Gia rộng 20,5–25 m. Bến thủy nội địa 2026: bến nghiêng cho phà một lưỡi.
+Kích thước cầu cảng, kho, nhà ga là ƯỚC LƯỢNG theo cỡ tàu, không có bản vẽ thiết kế.
 """
 import math
 import os
 import random
+import struct
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 OUT = os.path.dirname(os.path.abspath(__file__))
-random.seed(7)
-QUAY = 3.2  # Cao độ mặt bến so với mực nước (m)
+ROOT = os.path.abspath(os.path.join(OUT, "..", "..", ".."))
+random.seed(11)
+QUAY = 3.5  # Cao độ mặt bến so với mực nước (m)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 # ---------- Vật liệu ----------
 _materials = {}
-def mat(name, color, roughness=0.8, emission=0.0, alpha=1.0):
+
+
+def principled(m):
+    return next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+
+
+def mat(name, color, roughness=0.8, emission=0.0, metallic=0.0):
     # Tiền tố MAT_: bản web gộp mesh theo vật liệu, code nhận biết các phần qua tên vật liệu.
     name = f"MAT_{name}"
     if name in _materials:
         return _materials[name]
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf = principled(m)
     bsdf.inputs["Base Color"].default_value = (*color, 1)
     bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
     if emission:
         bsdf.inputs["Emission Color"].default_value = (*color, 1)
         bsdf.inputs["Emission Strength"].default_value = emission
-    if alpha < 1:
-        bsdf.inputs["Alpha"].default_value = alpha
-        m.blend_method = "BLEND" if hasattr(m, "blend_method") else m.blend_method
     _materials[name] = m
     return m
+
 
 def rgb(hex_code):
     hex_code = hex_code.lstrip("#")
     return tuple(((int(hex_code[i:i + 2], 16) / 255) ** 2.2) for i in (0, 2, 4))
 
+
 M = lambda name, code, **kw: mat(name, rgb(code), **kw)
 STONE = M("Da_ke", "#7C7568", roughness=0.95)
-CONCRETE = M("Be_tong", "#B9B4A6", roughness=0.9)
+CONCRETE = M("Be_tong", "#C4BFB2", roughness=0.9)
 CONCRETE_DARK = M("Be_tong_cu", "#8F8A7C", roughness=0.95)
-ROAD = M("Mat_duong", "#6F6E6A", roughness=0.95)
+PAVING = M("Gach_lat", "#D9C9A8", roughness=0.9)
+ROAD = M("Mat_duong", "#5E5E5C", roughness=0.95)
 WHITE = M("Son_trang", "#F2F0E8")
 CREAM = M("Tuong_kem", "#EFE3BF")
 YELLOW_WALL = M("Tuong_vang", "#E9C24F")
 PINK_BAND = M("Mang_hong", "#D9705F")
 ROOF_RED = M("Mai_ngoi_do", "#C24A2E", roughness=0.7)
 ROOF_GREEN = M("Mai_ton_xanh", "#2F7F6B", roughness=0.6)
+ROOF_STEEL = M("Mai_ton_kho", "#8FA6B8", roughness=0.5)
 ROOF_DARK = M("Mai_bat", "#2B3A4A", roughness=0.8)
 GLASS = M("Kinh", "#27405C", roughness=0.2)
-GRASS = M("Co_doi", "#3F7A35", roughness=1.0)
+GRASS = M("Co_doi", "#4E8A3C", roughness=1.0)
+SEABED = M("Day_bien", "#6F8F7E", roughness=1.0)  # Web: không cản đường, không làm mặt đất
 LEAF = M("La_cay", "#2E6B2C", roughness=1.0)
 LEAF_LIGHT = M("La_cay_nhat", "#4C8F3A", roughness=1.0)
 TRUNK = M("Than_cay", "#5E4630", roughness=1.0)
 SEA = M("Nuoc_bien", "#2E7F86", roughness=0.12)  # Web: không cản đường, không có mặt đất để đứng
 BENCH_STONE = M("Ghe_da", "#D8D2C2", roughness=0.9)
 BOLLARD = M("Coc_neo", "#2F3236", roughness=0.6)
-BIN_GREEN = M("Thung_rac", "#2F8F4E", roughness=0.6)
 LAMP_GLOW = M("Den_sang", "#FFF1B8", roughness=0.4, emission=1.5)
 ROAD_LINE = M("Vach_son", "#F4F1E6", roughness=0.8)
-POT = M("Chau_cay", "#A8553A", roughness=0.9)
+YELLOW_LINE = M("Vach_vang", "#F2C230", roughness=0.8)
 WOOD = M("Go", "#8A5A35", roughness=0.85)
-SHUTTER = M("Cua_chop", "#3E7D5A", roughness=0.7)
 FLAG_RED = M("Co_do", "#DA251D", roughness=0.8)
 FLAG_STAR = M("Sao_vang", "#FFDE00", roughness=0.8)
 BOAT_BLUE = M("Thuyen_xanh", "#2443B8", roughness=0.5)
 BOAT_RED = M("Thuyen_do", "#C5322A", roughness=0.5)
 BOAT_YELLOW = M("Thuyen_vang", "#F0B81E", roughness=0.5)
 BOAT_WHITE = M("Thuyen_trang", "#F5F5F0", roughness=0.4)
+BOAT_GREEN = M("Thuyen_xanh_la", "#2E7D5B", roughness=0.6)
 ENGINE = M("May_thuyen", "#3A3F47", roughness=0.5)
 ORANGE = M("Ao_phao", "#F26A1B")
-BUOY = M("Phao_vang", "#F4C21A", roughness=0.5)
+BUOY_RED = M("Phao_do", "#D7261E", roughness=0.5)
+BUOY_GREEN = M("Phao_xanh", "#1E9A4B", roughness=0.5)
 BLACK = M("Lop_xe", "#1B1B1B", roughness=0.9)
-BILLBOARD_RED = M("Bien_do", "#D21F1B", roughness=0.6)
-BILLBOARD_GOLD = M("Chu_vang", "#FFD54A", roughness=0.6, emission=0.15)
 SIGN_BLUE = M("Bien_xanh", "#1F5FBF", roughness=0.6)
 SIGN_TEAL = M("Bien_P", "#27A3A0", roughness=0.6)
-STEEL = M("Thep", "#B8BCC2", roughness=0.4)
-MAST_RED = M("Cot_do", "#D3382C", roughness=0.6)
+STEEL = M("Thep", "#B8BCC2", roughness=0.4, metallic=0.3)
+CRANE_YELLOW = M("Cau_vang", "#F2B705", roughness=0.5)
+CRANE_RED = M("Cau_do", "#C8352B", roughness=0.5)
+HULL_RED = M("Vo_tau_do", "#8E2A22", roughness=0.6)
+HULL_NAVY = M("Vo_tau_xanh", "#1D3557", roughness=0.6)
+HULL_GREEN = M("Vo_tau_luc", "#2F5D50", roughness=0.6)
+DECK_GREEN = M("Boong_tau", "#5B7F5A", roughness=0.7)
 VAN_WHITE = M("Xe_trang", "#F4F4F2", roughness=0.4)
-AWNING = M("Bat_quan", "#2B3A55", roughness=0.9)
+BUS_GREEN = M("Xe_dien", "#3BAA6A", roughness=0.4)
 SOLAR = M("Pin_mat_troi", "#1E2B4A", roughness=0.25)
+CONTAINER_COLORS = [M(f"Container_{i}", c, roughness=0.7) for i, c in
+                    enumerate(("#B5462F", "#2D6FA3", "#3C8D5A", "#D9A532", "#8C8F94", "#E6E2D8"))]
+SAND = M("Cat_vat_lieu", "#C9AE7A", roughness=1.0)
+GRAVEL = M("Da_vat_lieu", "#8E8C86", roughness=1.0)
 
-# ---------- Hàm dựng hình ----------
+# ---------- Hình học cơ bản ----------
+
+
 def box(name, x0, x1, y0, y1, z0, z1, material):
     bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
     obj = bpy.context.object
@@ -101,6 +127,7 @@ def box(name, x0, x1, y0, y1, z0, z1, material):
     obj.scale = (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0))
     obj.data.materials.append(material)
     return obj
+
 
 def cyl(name, x, y, z0, z1, radius, material, vertices=12, radius_top=None):
     bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius, radius2=radius if radius_top is None else radius_top,
@@ -110,15 +137,77 @@ def cyl(name, x, y, z0, z1, radius, material, vertices=12, radius_top=None):
     obj.data.materials.append(material)
     return obj
 
-def hip_roof(name, x0, x1, y0, y1, z, height, material, overhang=0.5):
-    """Mái dốc bốn phía: chóp 4 cạnh xoay 45° rồi kéo theo kích thước nhà."""
-    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=math.sqrt(0.5), radius2=0.18, depth=1,
-                                    location=((x0 + x1) / 2, (y0 + y1) / 2, z + height / 2), rotation=(0, 0, math.pi / 4))
-    obj = bpy.context.object
-    obj.name = name
-    obj.scale = (x1 - x0 + 2 * overhang, y1 - y0 + 2 * overhang, height)
-    obj.data.materials.append(material)
+
+def seg_box(name, p, q, width, z0, z1, material):
+    """Hộp chạy dọc đoạn thẳng p→q (mặt bằng), rộng `width`."""
+    (ax, ay), (bx, by) = p, q
+    length = math.hypot(bx - ax, by - ay)
+    obj = box(name, -length / 2, length / 2, -width / 2, width / 2, z0, z1, material)
+    obj.rotation_euler = (0, 0, math.atan2(by - ay, bx - ax))
+    obj.location = ((ax + bx) / 2, (ay + by) / 2, (z0 + z1) / 2)
     return obj
+
+
+def strut(name, x, y, z, heading, pitch, length, width, material):
+    """Thanh thẳng từ điểm gốc (x, y, z), hướng `heading` (độ, ngược kim đồng hồ từ trục Đông), nghiêng lên `pitch` độ."""
+    h, p = math.radians(heading), math.radians(pitch)
+    obj = box(name, -length / 2, length / 2, -width / 2, width / 2, -width / 2, width / 2, material)
+    obj.rotation_euler = (0, -p, h)
+    obj.location = (x + math.cos(p) * math.cos(h) * length / 2, y + math.cos(p) * math.sin(h) * length / 2, z + math.sin(p) * length / 2)
+    return obj
+
+
+def hip_roof(name, x0, x1, y0, y1, z, height, material, overhang=0.5):
+    """Mái dốc bốn phía: bốn góc chân mái và đường nóc chạy theo cạnh dài."""
+    x0, x1, y0, y1 = x0 - overhang, x1 + overhang, y0 - overhang, y1 + overhang
+    xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+    if x1 - x0 >= y1 - y0:
+        half = (y1 - y0) / 2
+        r0, r1 = (x0 + half, ym, z + height), (x1 - half, ym, z + height)
+    else:
+        half = (x1 - x0) / 2
+        r0, r1 = (xm, y0 + half, z + height), (xm, y1 - half, z + height)
+    verts = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), r0, r1]
+    if x1 - x0 >= y1 - y0:
+        faces = [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4), (3, 2, 1, 0)]
+    else:
+        faces = [(1, 2, 5, 4), (3, 0, 4, 5), (0, 1, 4), (2, 3, 5), (3, 2, 1, 0)]
+    return mesh_obj(name, verts, faces, material)
+
+
+def gable_roof(name, x0, x1, y0, y1, z, height, material, overhang=0.6):
+    """Mái hai dốc, đỉnh chạy theo trục X."""
+    x0, x1, y0, y1 = x0 - overhang, x1 + overhang, y0 - overhang, y1 + overhang
+    ym = (y0 + y1) / 2
+    verts = [(x0, y0, z), (x1, y0, z), (x1, ym, z + height), (x0, ym, z + height), (x1, y1, z), (x0, y1, z)]
+    faces = [(0, 1, 2, 3), (3, 2, 4, 5), (0, 3, 5), (1, 4, 2), (0, 5, 4, 1)]
+    return mesh_obj(name, verts, faces, material)
+
+
+def mesh_obj(name, verts, faces, material, materials=None, face_mats=None):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    for m in (materials or [material]):
+        obj.data.materials.append(m)
+    if face_mats:
+        for polygon, index in zip(mesh.polygons, face_mats):
+            polygon.material_index = index
+    return obj
+
+
+def fix_normals(obj):
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return obj
+
 
 def join(name, objects):
     objects = [o for o in objects if o]
@@ -133,128 +222,847 @@ def join(name, objects):
     obj.name = name
     return obj
 
-def railing(name, x0, x1, y, z, post_gap=2.0, height=1.0, along="x", material=WHITE):
-    parts = []
-    length = x1 - x0
-    count = max(1, round(length / post_gap))
-    for i in range(count + 1):
-        p = x0 + length * i / count
-        if along == "x":
-            parts.append(box("post", p - 0.07, p + 0.07, y - 0.07, y + 0.07, z, z + height, material))
-        else:
-            parts.append(box("post", y - 0.07, y + 0.07, p - 0.07, p + 0.07, z, z + height, material))
-    for level in (0.45, 0.95):
-        if along == "x":
-            parts.append(box("rail", x0, x1, y - 0.05, y + 0.05, z + height * level - 0.04, z + height * level + 0.04, material))
-        else:
-            parts.append(box("rail", y - 0.05, y + 0.05, x0, x1, z + height * level - 0.04, z + height * level + 0.04, material))
-    return join(name, parts)
 
-def hill_height(x, y):
-    """Cao độ mặt đất phía sau bến. Khu bến tàu khách (x từ 35 đến 80) gần như bằng phẳng."""
-    if y <= 14:
-        return QUAY
-    flat = 1 / (1 + math.exp(-(x - 34) / 5)) * (1 / (1 + math.exp((x - 84) / 5)))
-    slope = 0.5 * (1 - 0.82 * flat)
-    wave = 1 + 0.18 * math.sin(x * 0.07) + 0.12 * math.sin(x * 0.19 + y * 0.11)
-    return QUAY + min(42, (y - 14) * slope * wave)
+def turn(obj, cx, cy, degrees):
+    """Xoay lưới của vật thể quanh điểm (cx, cy) trong mặt bằng; vật thể phải có location = 0."""
+    obj.data.transform(Matrix.Translation((cx, cy, 0)) @ Matrix.Rotation(math.radians(degrees), 4, "Z") @ Matrix.Translation((-cx, -cy, 0)))
+    obj.data.update()
+    return obj
 
-def window(x0, x1, y, z0, z1, facing, shutters=None):
-    """Cửa sổ có khung trắng, kính lùi vào, bậu cửa và (tùy chọn) hai cánh chớp.
-    facing: 'front' (mặt -Y), 'left' (mặt -X), 'right' (mặt +X). (x0, x1) là khoảng theo chiều ngang của mặt tường."""
-    parts = []
-    def rect(a0, a1, d0, d1, b0, b1, material):
-        # a: theo chiều ngang của mặt tường, d: chiều sâu ra khỏi tường (dương = ra ngoài), b: cao độ
-        if facing == "front":
-            return box("w", a0, a1, y - d1, y - d0, b0, b1, material)
-        if facing == "left":
-            return box("w", y - d1, y - d0, a0, a1, b0, b1, material)
-        return box("w", y + d0, y + d1, a0, a1, b0, b1, material)
-    parts.append(rect(x0 - 0.12, x1 + 0.12, -0.02, 0.06, z0 - 0.12, z1 + 0.12, WHITE))  # khung
-    parts.append(rect(x0, x1, 0.06, 0.08, z0, z1, GLASS))  # kính (nhô nhẹ khỏi khung để thấy rõ)
-    parts.append(rect(x0 - 0.2, x1 + 0.2, -0.02, 0.18, z0 - 0.22, z0 - 0.1, WHITE))  # bậu cửa
-    parts.append(rect(x0 - 0.15, x1 + 0.15, -0.02, 0.22, z1 + 0.12, z1 + 0.26, WHITE))  # gờ chắn mưa
-    if shutters:
-        leaf = (x1 - x0) / 2
-        parts.append(rect(x0 - 0.12 - leaf, x0 - 0.14, 0.0, 0.07, z0, z1, shutters))
-        parts.append(rect(x1 + 0.14, x1 + 0.12 + leaf, 0.0, 0.07, z0, z1, shutters))
+
+def apply_location(obj):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return obj
+
+
+FONT = bpy.data.fonts.load("/System/Library/Fonts/Supplemental/Arial Bold.ttf")
+
+
+def sign_text(name, body, x, y, z, size, material, facing="north", align="CENTER", flat=False):
+    """Chữ nổi. facing: hướng người đọc đứng (north = đọc từ phía biển, south = đọc từ phía đất liền)."""
+    bpy.ops.object.text_add(location=(x, y, z))
+    text = bpy.context.object
+    text.name = name
+    text.data.body = body
+    text.data.size = size
+    text.data.extrude = 0.0 if flat else 0.02
+    text.data.resolution_u = 2
+    text.data.align_x = align
+    text.data.align_y = "CENTER" if flat else "BOTTOM_BASELINE"
+    text.data.font = FONT
+    rz = {"north": math.pi, "south": 0.0, "east": math.pi / 2, "west": -math.pi / 2}[facing]
+    text.rotation_euler = (0 if flat else math.pi / 2, 0, rz)
+    text.data.materials.append(material)
+    bpy.ops.object.convert(target="MESH")
+    return text
+
+
+# ---------- Hình học mặt bằng ----------
+
+
+def inside(poly, x, y):
+    result = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            result = not result
+        j = i
+    return result
+
+
+def seg_distance(px, py, a, b):
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy or 1)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy), t
+
+
+def poly_distance(poly, x, y, closed=True):
+    pairs = list(zip(poly, poly[1:] + poly[:1])) if closed else list(zip(poly, poly[1:]))
+    return min(seg_distance(x, y, a, b)[0] for a, b in pairs)
+
+
+def resample(points, step):
+    out = [points[0]]
+    for a, b in zip(points, points[1:]):
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        n = max(1, round(length / step))
+        for i in range(1, n + 1):
+            out.append((a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n))
+    return out
+
+
+def sweep(name, points, profile, z_of, material, closed_ends=True):
+    """Kéo mặt cắt `profile` [(độ lệch ngang, cao độ tương đối)] theo đường `points`; z_of(i) là cao độ tim tại điểm i."""
+    verts, faces = [], []
+    n = len(profile)
+    for i, (x, y) in enumerate(points):
+        a = points[max(i - 1, 0)]
+        b = points[min(i + 1, len(points) - 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy) or 1
+        nx, ny = -dy / length, dx / length  # pháp tuyến bên trái
+        for off, dz in profile:
+            verts.append((x + nx * off, y + ny * off, z_of(i) + dz))
+    for i in range(len(points) - 1):
+        for k in range(n - 1):
+            a = i * n + k
+            faces.append((a, a + n, a + n + 1, a + 1))
+    if closed_ends and n > 2:
+        faces.append(tuple(range(n - 1, -1, -1)))
+        last = (len(points) - 1) * n
+        faces.append(tuple(range(last, last + n)))
+    return mesh_obj(name, verts, faces, material)
+
+
+def prism(name, poly, z0, z1, top, side):
+    """Khối lăng trụ từ đa giác mặt bằng (mặt trên `top`, thành bên `side`)."""
+    n = len(poly)
+    verts = [(x, y, z1) for x, y in poly] + [(x, y, z0) for x, y in poly]
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+    mats = [0, 1]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, n + i, n + j, j))
+        mats.append(1)
+    area = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n))
+    if area < 0:  # đa giác thuận chiều kim đồng hồ: lật pháp tuyến
+        faces = [tuple(reversed(f)) for f in faces]
+    obj = mesh_obj(name, verts, faces, None, materials=[top, side], face_mats=mats)
+    return obj
+
+
+# ---------- Địa hình thật (Copernicus DEM của dự án) ----------
+LAT0, LON0 = 21.392989, 107.945384
+KX = 111320 * math.cos(math.radians(LAT0))
+KY = 110574
+_meta_path = os.path.join(ROOT, "client", "public", "terrain", "vinh-thuc.json")
+_dem_path = os.path.join(ROOT, "client", "public", "terrain", "vinh-thuc.f32")
+import json
+DEM_META = json.load(open(_meta_path))
+DEM_W, DEM_H = DEM_META["width"], DEM_META["height"]
+DEM = open(_dem_path, "rb").read()
+
+
+def dem_at(x, y):
+    lat = LAT0 + y / KY
+    lon = LON0 + x / KX
+    fx = (lon - DEM_META["west"]) / (DEM_META["east"] - DEM_META["west"]) * (DEM_W - 1)
+    fy = (DEM_META["north"] - lat) / (DEM_META["north"] - DEM_META["south"]) * (DEM_H - 1)
+    c0, r0 = int(fx), int(fy)
+    tx, ty = fx - c0, fy - r0
+    def v(c, r):
+        return struct.unpack_from("<f", DEM, 4 * (r * DEM_W + c))[0]
+    top = v(c0, r0) * (1 - tx) + v(c0 + 1, r0) * tx
+    bottom = v(c0, r0 + 1) * (1 - tx) + v(c0 + 1, r0 + 1) * tx
+    return top * (1 - ty) + bottom * ty
+
+
+# ---------- Mặt bằng quy hoạch (tọa độ m, gốc ở điểm bến OSM) ----------
+# Đường bờ sau khi xây cảng: bờ tự nhiên theo OSM ở hai đầu, các khu bến lấn biển ở giữa.
+LAND = [(-780, -80), (-620, -82), (-556, -84), (-556, -72), (-470, -72), (-470, -40), (-112, -40), (-112, -70),
+        (-66, -70), (-62, -32), (-36, -15), (-5, -5), (0, 2), (44, 2), (60, -8), (140, -12), (340, -6), (420, -4),
+        (420, -460), (-780, -460)]
+# Khu bến tổng hợp: lấn biển 30–45 m trước bãi hàng hiện có, mép bến thẳng dài 358 m (y = -40).
+P_CARGO = [(-470, -40), (-112, -40), (-112, -150), (-160, -190), (-260, -190), (-340, -150), (-470, -120)]
+# Khu bến phà (bến thủy nội địa) và bãi chờ xe, trong vụng giữa bến tổng hợp và mũi đất.
+P_FERRY = [(-112, -70), (-66, -70), (-60, -100), (-70, -150), (-112, -150)]
+# Mũi đất bến hành khách: san nền ở cao độ bến, đồi phía sau giữ nguyên.
+P_TERMINAL = [(-66, -70), (-62, -32), (-36, -15), (-5, -5), (0, 2), (44, 2), (60, -8), (140, -12), (140, -45),
+              (60, -62), (-20, -65), (-60, -100)]
+# Đường ven bờ phía Đông (đường dọc bờ Bắc ra mũi Đông theo quy hoạch).
+P_EAST = [(140, -12), (340, -6), (420, -4), (420, -34), (340, -32), (140, -45)]
+# Cầu cá của khu neo đậu tàu cá.
+P_FISH = [(-556, -72), (-470, -72), (-470, -100), (-556, -96)]
+PLATFORMS = [P_CARGO, P_FERRY, P_TERMINAL, P_EAST, P_FISH]
+
+# Đường khu cảng rộng 24 m (QĐ 228: 20,5–25 m) theo đường trục OSM về trung tâm xã.
+ROAD_MAIN = [(-90, -145), (-95, -195), (-98, -250), (-90, -300), (-82, -350), (-79, -455)]
+ROAD_MAIN_S = resample(ROAD_MAIN, 5)
+
+
+def _smooth_profile():
+    raw = [dem_at(x, y) for x, y in ROAD_MAIN_S]
+    out = []
+    for i in range(len(raw)):
+        window = raw[max(0, i - 6): i + 7]
+        s = i * 5
+        out.append(QUAY + max(0.0, sum(window) / len(window) - QUAY) * min(1.0, s / 45))
+    return out
+
+
+ROAD_MAIN_Z = _smooth_profile()
+
+
+def road_main_z(x, y):
+    best, best_i = 1e9, 0
+    for i, (px, py) in enumerate(ROAD_MAIN_S):
+        d = (px - x) ** 2 + (py - y) ** 2
+        if d < best:
+            best, best_i = d, i
+    return math.sqrt(best), ROAD_MAIN_Z[best_i]
+
+
+COAST = LAND[:-2]  # đường bờ (bỏ hai góc khép kín phía Nam)
+
+
+def ground(x, y):
+    """Cao độ mặt đất tự nhiên/san nền tại (x, y) — dùng cho lưới địa hình, cây và nhà ngoài khu bến."""
+    if not inside(LAND, x, y):
+        return -2.5
+    for poly in PLATFORMS:
+        if inside(poly, x, y):
+            # Lưới địa hình nằm khuất dưới mặt bến; sát mép nước thì hạ xuống đáy để tam giác không chìa ra khỏi kè.
+            return -3.0 if poly_distance(COAST, x, y, closed=False) < 10 else QUAY - 0.4
+    h = max(dem_at(x, y), 1.0)
+    d_plat = min(poly_distance(p, x, y) for p in PLATFORMS)
+    if d_plat < 30:
+        h = max(h, QUAY - 0.4 - max(0.0, d_plat - 4) * 0.12)
+    d_road, z_road = road_main_z(x, y)
+    if d_road < 15:
+        h = z_road - 0.3
+    elif d_road < 32:
+        t = (d_road - 15) / 17
+        h = (z_road - 0.3) * (1 - t) + h * t
+    return h
+
+
+def on_platform(x, y, margin=0.0):
+    return any(inside(p, x, y) for p in PLATFORMS) or (margin and min(poly_distance(p, x, y) for p in PLATFORMS) < margin)
+
+
+# ---------- Biển, đáy biển, địa hình ----------
+bpy.ops.mesh.primitive_plane_add(size=1, location=(-150, 450, 0))
+sea = bpy.context.object
+sea.name = "Mat_bien"
+sea.scale = (2600, 1900, 1)
+sea.data.materials.append(SEA)
+
+STEP = 8
+XS = list(range(-780, 421, STEP))
+YS = list(range(-456, 49, STEP))
+land_verts, land_faces = [], []
+for y in YS:
+    for x in XS:
+        land_verts.append((x, y, ground(x, y)))
+for j in range(len(YS) - 1):
+    for i in range(len(XS) - 1):
+        a = j * len(XS) + i
+        quad = (a, a + 1, a + 1 + len(XS), a + len(XS))
+        land_faces.append(quad)
+terrain = mesh_obj("Dia_hinh", land_verts, land_faces, None, materials=[GRASS, SEABED])
+for polygon in terrain.data.polygons:
+    zs = [land_verts[v][2] for v in polygon.vertices]
+    polygon.material_index = 1 if max(zs) < 0.2 else 0
+    polygon.use_smooth = True
+
+# Các khu bến: lăng trụ bê tông, thành kè đá xuống đáy biển
+prism("Nen_ben_tong_hop", P_CARGO, -6, QUAY, CONCRETE, STONE)
+prism("Nen_ben_pha", P_FERRY, -5, QUAY, CONCRETE, STONE)
+prism("Nen_ben_hanh_khach", P_TERMINAL, -5, QUAY, CONCRETE, STONE)
+prism("Nen_duong_ven_bo", P_EAST, -4, QUAY, CONCRETE, STONE)
+prism("Nen_cau_ca", P_FISH, -4, QUAY, CONCRETE, STONE)
+
+# ---------- Đường ----------
+flat = lambda z: (lambda i: z)
+
+
+def road(name, points, width, z_of=None, step=6, lines=True, sidewalk=0.0, median=0.0):
+    pts = resample(points, step)
+    z_of = z_of or flat(QUAY + 0.03)
+    parts = [sweep(name + "_mat", pts, [(-width / 2, 0), (width / 2, 0)], z_of, ROAD, closed_ends=False)]
+    if sidewalk:
+        for side in (-1, 1):
+            a, b = sorted((side * width / 2, side * (width / 2 + sidewalk)))
+            parts.append(sweep(name + "_he", pts, [(a, 0.15), (b, 0.15), (b, -0.6), (a, -0.6)], z_of, PAVING))
+    if median:
+        parts.append(sweep(name + "_dai", pts, [(-median / 2, 0.2), (median / 2, 0.2), (median / 2, -0.3), (-median / 2, -0.3)], z_of, GRASS))
+    if lines:
+        offsets = [0.0] if not median else [-(median / 2 + (width / 2 - median / 2) / 2), median / 2 + (width / 2 - median / 2) / 2]
+        dashes = []
+        for k in range(0, len(pts) - 1, 2):
+            for off in offsets:
+                p, q = pts[k], pts[k + 1]
+                dx, dy = q[0] - p[0], q[1] - p[1]
+                length = math.hypot(dx, dy) or 1
+                nx, ny = -dy / length * off, dx / length * off
+                dashes.append(seg_box("dash", (p[0] + nx, p[1] + ny), (p[0] + nx + dx * 0.5, p[1] + ny + dy * 0.5), 0.15,
+                                      z_of(k) + 0.01, z_of(k) + 0.03, ROAD_LINE))
+        parts.append(join(name + "_vach", dashes))
     return parts
 
-def building(name, x0, x1, y0, y1, floors, wall, roof, base=None, floor_height=3.3, roof_height=2.2, band=None, flat=False,
-             shutters=None, balcony=False, tank=False, door=True, porch=False):
-    """Nhà phố ven biển: bệ móng, cửa sổ khung trắng ở mặt trước và hai hông, cửa ra vào có mái đón,
-    ban công lan can ở các tầng trên (balcony), sảnh cột (porch), bồn nước inox trên mái bằng (tank)."""
-    z0 = hill_height((x0 + x1) / 2, y0) if base is None else base
-    z1 = z0 + floors * floor_height
-    parts = [box("wall", x0, x1, y0, y1, z0 - 1.5, z1, wall),
-             box("plinth", x0 - 0.12, x1 + 0.12, y0 - 0.12, y1 + 0.12, z0 - 1.5, z0 + 0.45, CONCRETE_DARK)]
-    width, depth = x1 - x0, y1 - y0
-    columns = max(2, int(width // 2.8))
-    side_columns = max(1, int(depth // 3.2))
-    door_column = columns // 2 if door else -1
-    for floor in range(floors):
-        zw = z0 + floor * floor_height + 1.0
-        for c in range(columns):
-            cx = x0 + width * (c + 0.5) / columns
-            if floor == 0 and c == door_column:
-                # Cửa ra vào: cánh cửa kính khung gỗ, bậc thềm và mái đón nhỏ
-                parts += [box("door_frame", cx - 0.85, cx + 0.85, y0 - 0.06, y0 + 0.02, z0, z0 + 2.55, WOOD),
-                          box("door_glass", cx - 0.7, cx + 0.7, y0 - 0.09, y0 - 0.05, z0 + 0.1, z0 + 2.4, GLASS),
-                          box("step", cx - 1.3, cx + 1.3, y0 - 0.9, y0, z0 - 0.3, z0 + 0.12, CONCRETE),
-                          box("canopy", cx - 1.4, cx + 1.4, y0 - 1.2, y0, z0 + 2.75, z0 + 2.9, roof if not flat else WHITE)]
-                continue
-            parts += window(cx - 0.6, cx + 0.6, y0, zw, zw + 1.45, "front", shutters)
-        for c in range(side_columns):
-            cy = y0 + depth * (c + 0.5) / side_columns
-            parts += window(cy - 0.5, cy + 0.5, x0, zw, zw + 1.45, "left", shutters)
-            parts += window(cy - 0.5, cy + 0.5, x1, zw, zw + 1.45, "right", shutters)
-        if band and floor > 0:
-            parts.append(box("band", x0 - 0.15, x1 + 0.15, y0 - 0.5, y0 + 0.1, z0 + floor * floor_height - 0.25, z0 + floor * floor_height + 0.1, band))
-        if balcony and floor > 0:
-            # Ban công giữa mặt tiền: sàn đua ra 1,2 m, lan can trắng
-            bx0, bx1 = x0 + width * 0.25, x1 - width * 0.25
-            zb = z0 + floor * floor_height
-            parts += [box("balcony", bx0, bx1, y0 - 1.25, y0, zb - 0.18, zb, WHITE)]
-            parts.append(railing("balcony_rail", bx0, bx1, y0 - 1.18, zb, post_gap=0.9, height=0.95))
-            parts.append(railing("balcony_rail_l", y0 - 1.18, y0, bx0 + 0.06, zb, post_gap=0.9, height=0.95, along="y"))
-            parts.append(railing("balcony_rail_r", y0 - 1.18, y0, bx1 - 0.06, zb, post_gap=0.9, height=0.95, along="y"))
-    if porch:
-        # Sảnh có 4 cột tròn và mái bằng đỡ phía trên lối vào
-        px0, px1 = x0 + width * 0.3, x1 - width * 0.3
-        parts.append(box("porch_roof", px0 - 0.4, px1 + 0.4, y0 - 2.6, y0, z0 + 3.0, z0 + 3.35, WHITE))
-        for px in (px0, px0 + (px1 - px0) / 3, px0 + 2 * (px1 - px0) / 3, px1):
-            parts.append(cyl("column", px, y0 - 2.2, z0, z0 + 3.0, 0.2, WHITE, vertices=10))
-    if flat:
-        parts.append(box("parapet", x0 - 0.2, x1 + 0.2, y0 - 0.2, y1 + 0.2, z1, z1 + 0.6, wall))
-        parts.append(box("parapet_cap", x0 - 0.25, x1 + 0.25, y0 - 0.25, y1 + 0.25, z1 + 0.6, z1 + 0.7, WHITE))
-        if tank:
-            # Bồn nước inox nằm ngang trên chân đỡ, rất quen thuộc ở nhà dân ven biển
-            tx, ty = x1 - 2.0, y1 - 2.0
-            parts.append(box("tank_stand", tx - 1.0, tx + 1.0, ty - 0.6, ty + 0.6, z1, z1 + 0.6, STEEL))
-            bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.55, depth=2.0, location=(tx, ty, z1 + 1.15), rotation=(0, math.pi / 2, 0))
-            bpy.context.object.data.materials.append(STEEL)
-            parts.append(bpy.context.object)
-    else:
-        parts.append(hip_roof("roof", x0, x1, y0, y1, z1, roof_height, roof))
-        # Diềm mái: viền mỏng dưới mép mái cho mái có độ dày
-        parts.append(box("eave", x0 - 0.5, x1 + 0.5, y0 - 0.5, y1 + 0.5, z1 - 0.12, z1 + 0.02, WHITE))
-    return join(name, parts)
 
-def tree(x, y, size=1.0, pine=False):
-    z = hill_height(x, y)
+road_parts = []
+# Đường khu cảng 24 m: 2 làn xe mỗi chiều (2 × 7,5 m), dải phân cách 2 m, vỉa hè 3,5 m mỗi bên.
+road_parts += road("Duong_khu_cang", ROAD_MAIN, 17, z_of=lambda i: ROAD_MAIN_Z[min(i, len(ROAD_MAIN_Z) - 1)] + 0.02,
+                   step=5, sidewalk=3.5, median=2)
+# Đường trong cảng (trên mặt bến)
+R_PLAT = [(420, -18), (340, -24), (140, -37), (60, -53), (-20, -56), (-58, -78), (-74, -115), (-90, -145)]
+road_parts += road("Duong_ven_bo", R_PLAT, 12)
+CARGO_ROAD = [(-88, -140), (-330, -140), (-440, -112)]
+road_parts += road("Duong_noi_bo_cang", CARGO_ROAD, 10)
+road_parts += road("Duong_sau_bai", [(-118, -76), (-462, -76)], 10)
+road_parts += road("Duong_cau_ca", [(-470, -78), (-552, -78)], 6, lines=False)
+join("Duong", road_parts)
+
+# Cây trên dải phân cách đường khu cảng
+median_trees = []
+
+
+def tree(x, y, size=1.0, pine=False, base=None):
+    z = ground(x, y) if base is None else base
     parts = [cyl("trunk", x, y, z - 0.5, z + 2.6 * size, 0.22 * size, TRUNK, vertices=6)]
     if pine:
-        for i, (radius, zz) in enumerate(((2.2, 2.0), (1.7, 3.6), (1.1, 5.0))):
-            parts.append(cyl("leaf", x, y, z + zz * size, z + (zz + 2.4) * size, radius * size, LEAF, vertices=7, radius_top=0.05))
+        for radius, zz in ((2.2, 2.0), (1.5, 3.8)):
+            parts.append(cyl("leaf", x, y, z + zz * size, z + (zz + 2.6) * size, radius * size, LEAF, vertices=7, radius_top=0.05))
     else:
-        for dx, dy, dz, r in ((0, 0, 4.2, 2.6), (1.4, 0.5, 3.6, 1.9), (-1.2, -0.6, 3.8, 2.0), (0.2, 1.1, 5.2, 1.7)):
+        for dx, dy, dz, r in ((0, 0, 4.0, 2.5), (1.1, 0.6, 3.4, 1.8)):
             bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r * size, location=(x + dx * size, y + dy * size, z + dz * size))
             leaf = bpy.context.object
             leaf.data.materials.append(LEAF_LIGHT if random.random() < 0.4 else LEAF)
             parts.append(leaf)
     return parts
 
-def hull_mesh(name, length, width, height, material, bottom=None):
+
+for i in range(4, len(ROAD_MAIN_S) - 1, 3):
+    x, y = ROAD_MAIN_S[i]
+    median_trees += tree(x, y, size=0.8, base=ROAD_MAIN_Z[i] + 0.2)
+
+# ---------- Đồ dùng chung ----------
+
+
+def railing_path(name, points, z, height=1.05, post_gap=2.0, material=WHITE):
+    parts = []
+    for a, b in zip(points, points[1:]):
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        n = max(1, round(length / post_gap))
+        for i in range(n + 1):
+            t = i / n
+            parts.append(cyl("post", a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z, z + height, 0.06, material, vertices=6))
+        for level in (0.5, 0.97):
+            parts.append(seg_box("rail", a, b, 0.08, z + height * level - 0.04, z + height * level + 0.04, material))
+    return join(name, parts)
+
+
+def lamp_posts(name, points, height=8.0):
+    poles, lamps = [], []
+    for x, y in points:
+        z = ground(x, y) if not on_platform(x, y) else QUAY
+        poles.append(cyl("pole", x, y, z, z + height, 0.09, STEEL, vertices=8))
+        lamps.append(box("lamp", x - 0.3, x + 0.3, y - 0.3, y + 0.3, z + height - 0.15, z + height + 0.05, LAMP_GLOW))
+    return join(name + "_cot", poles), join(name + "_bong", lamps)
+
+
+def car(x, y, heading, color, length=4.4, width=1.8, z=QUAY):
+    parts = [box("body", -length / 2, length / 2, -width / 2, width / 2, z + 0.35, z + 1.0, color),
+             box("cabin", -length * 0.25, length * 0.2, -width / 2 + 0.1, width / 2 - 0.1, z + 1.0, z + 1.5, GLASS),
+             box("wheels_f", length * 0.25, length * 0.4, -width / 2 - 0.02, width / 2 + 0.02, z, z + 0.6, BLACK),
+             box("wheels_r", -length * 0.4, -length * 0.25, -width / 2 - 0.02, width / 2 + 0.02, z, z + 0.6, BLACK)]
+    obj = join("Xe", parts)
+    turn(obj, 0, 0, heading)
+    obj.data.transform(Matrix.Translation((x, y, 0)))
+    return obj
+
+
+def truck(x, y, heading, color, z=QUAY):
+    parts = [box("cab", 3.2, 5.2, -1.15, 1.15, z + 0.5, z + 3.0, color),
+             box("glass", 4.6, 5.25, -1.0, 1.0, z + 1.9, z + 2.7, GLASS),
+             box("bed", -4.2, 3.1, -1.2, 1.2, z + 0.9, z + 3.2, CONTAINER_COLORS[5]),
+             box("wheels", -3.8, 4.6, -1.25, 1.25, z, z + 0.9, BLACK)]
+    obj = join("Xe_tai", parts)
+    turn(obj, 0, 0, heading)
+    obj.data.transform(Matrix.Translation((x, y, 0)))
+    return obj
+
+
+def window_band(x0, x1, y, z0, z1, facing="north"):
+    """Dải cửa sổ kính có khung trắng trên mặt tường song song trục X (facing: north = mặt +Y)."""
+    s = 1 if facing == "north" else -1
+    return [box("frame", x0 - 0.1, x1 + 0.1, y - 0.02 * s, y + 0.06 * s, z0 - 0.1, z1 + 0.1, WHITE),
+            box("glass", x0, x1, y + 0.06 * s, y + 0.09 * s, z0, z1, GLASS)]
+
+
+def office(name, x0, x1, y0, y1, floors, wall, roof, z=QUAY, band=None, facing="north", flat=False, floor_height=3.6):
+    """Nhà làm việc kiểu công sở Việt Nam: tường màu, dải cửa sổ mỗi tầng ở mặt trước và mặt sau, mái ngói hoặc mái bằng."""
+    top = z + floors * floor_height
+    front = y1 if facing == "north" else y0
+    back = y0 if facing == "north" else y1
+    parts = [box("wall", x0, x1, y0, y1, z - 1.0, top, wall),
+             box("plinth", x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, z - 0.9, z + 0.5, CONCRETE_DARK)]
+    for f in range(floors):
+        zf = z + f * floor_height
+        bays = max(2, int((x1 - x0) // 4))
+        for b in range(bays):
+            bx = x0 + (x1 - x0) * (b + 0.5) / bays
+            if f == 0 and b == bays // 2:
+                continue
+            parts += window_band(bx - 1.2, bx + 1.2, front, zf + 1.0, zf + 2.5, facing)
+            parts += window_band(bx - 1.2, bx + 1.2, back, zf + 1.0, zf + 2.5, "south" if facing == "north" else "north")
+        if band and f > 0:
+            s = 1 if facing == "north" else -1
+            parts.append(box("band", x0 - 0.15, x1 + 0.15, front - 0.1 * s, front + 0.4 * s, zf - 0.2, zf + 0.15, band))
+    # Sảnh vào có mái đón và 4 cột
+    cx = (x0 + x1) / 2
+    s = 1 if facing == "north" else -1
+    parts.append(box("door", cx - 1.6, cx + 1.6, front - 0.05 * s, front + 0.08 * s, z, z + 2.8, GLASS))
+    parts.append(box("porch_roof", cx - 4, cx + 4, front, front + 3.2 * s, z + 3.3, z + 3.6, WHITE))
+    for px in (cx - 3.6, cx - 1.2, cx + 1.2, cx + 3.6):
+        parts.append(cyl("column", px, front + 2.9 * s, z, z + 3.3, 0.2, WHITE, vertices=8))
+    if flat:
+        parts.append(box("parapet", x0 - 0.2, x1 + 0.2, y0 - 0.2, y1 + 0.2, top, top + 0.8, wall))
+        parts.append(box("cap", x0 - 0.25, x1 + 0.25, y0 - 0.25, y1 + 0.25, top + 0.8, top + 0.9, WHITE))
+    else:
+        parts.append(hip_roof("roof", x0, x1, y0, y1, top, 2.6, roof, overhang=0.7))
+        parts.append(box("eave", x0 - 0.7, x1 + 0.7, y0 - 0.7, y1 + 0.7, top - 0.12, top + 0.02, WHITE))
+    return join(name, parts)
+
+
+def ball(x, y, z, radius, material):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=radius, location=(x, y, z))
+    obj = bpy.context.object
+    obj.data.materials.append(material)
+    return obj
+
+
+def star_mesh(name, cx, y, cz, radius, material):
+    verts = [(cx, y, cz)]
+    for k in range(10):
+        r = radius if k % 2 == 0 else radius * 0.38
+        a = math.pi / 2 + k * math.pi / 5
+        verts.append((cx + r * math.cos(a), y, cz + r * math.sin(a)))
+    faces = [(0, 1 + k, 1 + (k + 1) % 10) for k in range(10)]
+    return mesh_obj(name, verts, faces, material)
+
+
+FLAGS = []
+
+
+def flag_pole(fx, fy, height=10.0, z=QUAY):
+    index = len(FLAGS) + 1
+    join(f"Cot_co_{index}", [cyl("pole", fx, fy, z, z + height, 0.08, STEEL, vertices=8),
+                             box("base", fx - 0.6, fx + 0.6, fy - 0.6, fy + 0.6, z, z + 0.35, CONCRETE),
+                             ball(fx, fy, z + height + 0.05, 0.13, STEEL)])
+    # Lá cờ: lưới chia ô để web uốn sóng; gốc tọa độ ở mép cán cờ, lá cờ kéo theo +X
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=12, y_subdivisions=6, size=1, location=(0, 0, 0))
+    cloth = bpy.context.object
+    cloth.scale = (2.7, 1.8, 1)
+    cloth.rotation_euler = (math.pi / 2, 0, 0)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    for v in cloth.data.vertices:
+        v.co.x += 1.35
+    cloth.data.materials.append(FLAG_RED)
+    stars = [star_mesh("star", 1.35, side * 0.02, 0.0, 0.54, FLAG_STAR) for side in (-1, 1)]
+    cloth = join(f"Co_{index}", [cloth] + stars)
+    cloth.location = (fx + 0.08, fy, z + height - 1.0)
+    FLAGS.append(cloth)
+
+
+# =====================================================================
+# 1. BẾN TỔNG HỢP (phía Tây): 2 cầu bến, tàu đến 20.000 tấn (QĐ 1061/QĐ-BXD)
+# =====================================================================
+QUAY_Y = -40.0
+BERTHS = [(-470, -292, "BẾN SỐ 1", "20.000 DWT"), (-292, -112, "BẾN SỐ 2", "10.000 DWT")]
+# Đệm va cao su, cọc bích và vạch vàng mép bến
+fenders, bitts, stripes = [], [], []
+for x in range(-464, -112, 12):
+    fenders.append(box("fender", x - 0.8, x + 0.8, QUAY_Y, QUAY_Y + 0.9, 0.4, QUAY - 0.3, BLACK))
+for x in range(-458, -112, 12):
+    bitts.append(cyl("bitt", x, QUAY_Y - 1.4, QUAY, QUAY + 0.6, 0.28, BOLLARD, vertices=10))
+    bitts.append(cyl("bitt_cap", x, QUAY_Y - 1.4, QUAY + 0.6, QUAY + 0.75, 0.4, BOLLARD, vertices=10))
+for i, x in enumerate(range(-470, -112, 2)):
+    stripes.append(box("s", x, x + 2, QUAY_Y - 0.35, QUAY_Y, QUAY, QUAY + 0.03, YELLOW_LINE if i % 2 == 0 else BLACK))
+join("Dem_va_ben", fenders)
+join("Coc_bich_ben", bitts)
+join("Mep_vang_den_ben", stripes)
+# Tên bến sơn trên mặt bến
+for x0, x1, label, size in BERTHS:
+    sign_text(f"Chu_{label.replace(' ', '_')}", label, (x0 + x1) / 2, -62, QUAY + 0.03, 3.2, YELLOW_LINE, facing="north", flat=True)
+    sign_text(f"Chu_co_tau_{label[-1]}", f"TÀU ĐẾN {size}", (x0 + x1) / 2, -67.5, QUAY + 0.03, 1.6, YELLOW_LINE, facing="north", flat=True)
+# Vạch chia bến
+join("Vach_chia_ben", [box("v", -292.3, -291.7, -70, QUAY_Y - 0.4, QUAY, QUAY + 0.03, YELLOW_LINE)])
+
+# Ray và cẩu chân đế (cần trục cổng) trên mép bến
+RAIL_A, RAIL_B = -44.5, -56.5
+join("Ray_cau", [box("ray", -468, -114, y - 0.15, y + 0.15, QUAY, QUAY + 0.12, STEEL) for y in (RAIL_A, RAIL_B)])
+
+
+def portal_crane(name, x, boom_heading=90, boom_pitch=28, colour=CRANE_YELLOW):
+    z = QUAY
+    parts = []
+    for dx in (-5, 5):
+        for y in (RAIL_A, RAIL_B):
+            parts.append(box("leg", x + dx - 0.6, x + dx + 0.6, y - 0.6, y + 0.6, z + 1.2, z + 11, colour))
+            parts.append(box("bogie", x + dx - 1.6, x + dx + 1.6, y - 0.8, y + 0.8, z, z + 1.2, ENGINE))
+    parts += [box("girder", x - 6, x + 6, RAIL_B - 1, RAIL_A + 1, z + 11, z + 12.5, colour),
+              cyl("ring", x, (RAIL_A + RAIL_B) / 2, z + 12.5, z + 13.5, 3.2, ENGINE, vertices=16),
+              box("house", x - 4, x + 4, RAIL_B + 1, RAIL_A - 1, z + 13.5, z + 19.5, colour),
+              box("cabin", x - 1.5, x + 1.5, RAIL_A - 1, RAIL_A + 1.2, z + 15, z + 18, WHITE),
+              box("cabin_glass", x - 1.3, x + 1.3, RAIL_A + 1.2, RAIL_A + 1.3, z + 16, z + 17.6, GLASS),
+              box("a_frame", x - 0.6, x + 0.6, RAIL_B + 2, RAIL_B + 3.2, z + 19.5, z + 26, colour)]
+    # Cần (boom) vươn ra phía biển
+    length = 34
+    pitch = math.radians(boom_pitch)
+    by = (RAIL_A + RAIL_B) / 2 + 2
+    parts.append(strut("boom", x, by, z + 19, boom_heading, boom_pitch, length, 1.4, CRANE_RED))
+    tip_x = x + length * math.cos(pitch) * math.cos(math.radians(boom_heading))
+    tip_y = by + length * math.cos(pitch) * math.sin(math.radians(boom_heading))
+    tip_z = z + 19 + length * math.sin(pitch)
+    parts.append(seg_box("hook_line", (tip_x, tip_y), (tip_x + 0.05, tip_y), 0.08, tip_z - 16, tip_z, STEEL))
+    parts.append(box("hook", tip_x - 0.6, tip_x + 0.6, tip_y - 0.6, tip_y + 0.6, tip_z - 17, tip_z - 16, BLACK))
+    return join(name, parts)
+
+
+for i, (x, heading) in enumerate(((-420, 86), (-345, 92), (-230, 84), (-160, 95))):
+    portal_crane(f"Cau_chan_de_{i + 1}", x, boom_heading=heading, boom_pitch=24 + 4 * (i % 2))
+
+
+# Tàu hàng đang làm hàng tại bến (tĩnh)
+def ship_hull(name, length, beam, depth, draft, colour_top, colour_bottom):
+    """Vỏ tàu hàng: mũi thon ở +X, đáy phẳng; nửa dưới sơn đỏ chống hà."""
+    l, w = length / 2, beam / 2
+    outline = [(-l, -w), (l * 0.55, -w), (l * 0.85, -w * 0.6), (l, 0), (l * 0.85, w * 0.6), (l * 0.55, w), (-l, w)]
+    def ring(z, scale):
+        return [(x * (1 if x < 0 else scale), y * scale, z) for x, y in outline]
+    levels = [(-draft, 0.82), (-draft + 1.2, 0.97), (0.0, 1.0), (depth - draft, 1.0)]
+    verts = []
+    for z, s in levels:
+        verts += ring(z, s)
+    n = len(outline)
+    faces, mats = [tuple(range(n - 1, -1, -1))], [1]
+    for k in range(len(levels) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i))
+            mats.append(1 if k < 2 else 0)
+    faces.append(tuple(range(3 * n, 4 * n)))
+    mats.append(2)
+    return mesh_obj(name, verts, faces, None, materials=[colour_top, HULL_RED, DECK_GREEN], face_mats=mats)
+
+
+def cargo_ship(name, cx, cy, length, beam, depth, draft, colour, label):
+    deck = depth - draft
+    l = length / 2
+    parts = [ship_hull("hull", length, beam, depth, draft, colour, HULL_RED)]
+    # Thượng tầng ở đuôi tàu (phía -X)
+    sx0, sx1 = -l + 4, -l + 4 + length * 0.12
+    parts += [box("bridge", sx0, sx1, -beam * 0.38, beam * 0.38, deck, deck + 12, WHITE),
+              box("bridge_wings", sx1 - 3, sx1 + 0.2, -beam / 2, beam / 2, deck + 10, deck + 11.9, WHITE),
+              box("bridge_glass", sx1 + 0.2, sx1 + 0.28, -beam * 0.36, beam * 0.36, deck + 10.3, deck + 11.6, GLASS),
+              box("funnel", sx0 + 1, sx0 + 5, -1.8, 1.8, deck + 12, deck + 16, colour),
+              box("funnel_band", sx0 + 0.95, sx0 + 5.05, -1.85, 1.85, deck + 14, deck + 15, CRANE_RED)]
+    for k in range(4):
+        zk = deck + 1.5 + k * 2.6
+        parts += window_band(sx0 + 1, sx1 - 1, -beam * 0.38, zk, zk + 1.1, "south")
+        parts += window_band(sx0 + 1, sx1 - 1, beam * 0.38, zk, zk + 1.1, "north")
+    # Nắp hầm hàng và cần cẩu boong
+    holds = 4
+    hx0, hx1 = sx1 + 4, l * 0.62
+    span = (hx1 - hx0) / holds
+    for h in range(holds):
+        a = hx0 + h * span + 1.5
+        parts.append(box("hatch", a, a + span - 3, -beam * 0.36, beam * 0.36, deck, deck + 1.6, HULL_NAVY if colour != HULL_NAVY else HULL_GREEN))
+    for h in range(1, holds):
+        px = hx0 + h * span - 0.75
+        parts += [box("crane_post", px - 0.7, px + 0.7, beam * 0.2, beam * 0.2 + 1.4, deck, deck + 9, CRANE_YELLOW)]
+        parts.append(strut("jib", px, beam * 0.2 + 0.7, deck + 8, 150, 35, 18, 0.7, CRANE_YELLOW))
+    parts.append(box("forecastle", l * 0.68, l * 0.9, -beam * 0.3, beam * 0.3, deck, deck + 2.4, colour))
+    parts.append(cyl("mast", l * 0.72, 0, deck + 2.4, deck + 10, 0.25, WHITE, vertices=8))
+    texts = []
+    for side, facing in ((-1, "south"), (1, "north")):
+        t = sign_text("label", label, l * 0.45, side * (beam / 2 + 0.05), deck - 2.2, 1.6, WHITE, facing=facing)
+        texts.append(t)
+    ship = join(name, parts + texts)
+    ship.location = (cx, cy, 0)
+    return ship
+
+
+cargo_ship("Tau_hang_20000_tan", -381, QUAY_Y + 1.0 + 12.5, 160, 25, 13.5, 8.5, HULL_NAVY, "VAN GIA STAR")
+cargo_ship("Tau_hang_10000_tan", -205, QUAY_Y + 1.0 + 10.2, 125, 20, 11, 7.0, HULL_GREEN, "MONG CAI 18")
+
+# Kho hàng mái tôn (2 kho 80 × 36 m)
+for i, (x0, x1) in enumerate(((-430, -350), (-330, -250))):
+    y0, y1 = -126, -90
+    parts = [box("wall", x0, x1, y0, y1, QUAY, QUAY + 9, CREAM),
+             box("stripe", x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, QUAY + 7.6, QUAY + 8.4, SIGN_BLUE),
+             gable_roof("roof", x0, x1, y0, y1, QUAY + 9, 4.5, ROOF_STEEL, overhang=0.8)]
+    for dx in range(8, 80, 16):
+        parts.append(box("door", x0 + dx - 3, x0 + dx + 3, y1, y1 + 0.12, QUAY + 1.1, QUAY + 6, ROOF_STEEL))
+        parts.append(box("door_back", x0 + dx - 3, x0 + dx + 3, y0 - 0.12, y0, QUAY, QUAY + 6, ROOF_STEEL))
+    parts.append(box("dock", x0, x1, y1, y1 + 3, QUAY, QUAY + 1.1, CONCRETE_DARK))
+    join(f"Kho_hang_{i + 1}", parts)
+    sign_text(f"Chu_kho_{i + 1}", f"KHO {i + 1}", (x0 + x1) / 2, y1 + 0.15, QUAY + 6.5, 1.8, SIGN_BLUE, facing="north")
+
+# Bãi container
+containers = []
+for col in range(9):
+    for row in range(5):
+        if row % 2 and col % 2:
+            continue  # hàng container 40 feet chiếm hai ô
+        x = -228 + col * 11
+        y = -128 + row * 7.5
+        stack = random.choice((1, 1, 2, 2, 3))
+        for s in range(stack):
+            c = random.choice(CONTAINER_COLORS)
+            containers.append(box("ct", x, x + 6.1 * (2 if row % 2 else 1) - 0.2, y, y + 2.44, QUAY + s * 2.6, QUAY + s * 2.6 + 2.59, c))
+join("Bai_container", containers)
+# Bãi vật liệu rời (cát, đá) — hàng dân sinh xây dựng chở ra đảo
+for i, (x, y, r, m) in enumerate(((-300, -157, 6, SAND), (-280, -160, 5, GRAVEL), (-440, -140, 6, SAND))):
+    cyl(f"Dong_vat_lieu_{i + 1}", x, y, QUAY, QUAY + r * 0.55, r, m, vertices=10, radius_top=0.4)
+
+# Nhà điều hành cảng và cổng cảng
+office("Nha_dieu_hanh_cang", -205, -175, -170, -152, 3, CREAM, ROOF_RED, band=SIGN_BLUE, flat=True)
+sign_text("Chu_dieu_hanh", "BAN QUẢN LÝ CẢNG VẠN GIA", -190, -151.9, QUAY + 11.2, 1.0, SIGN_BLUE, facing="north")
+gate = [box("pillar_n", -121, -117, -130, -128, QUAY, QUAY + 7.5, WHITE),
+        box("pillar_s", -121, -117, -152, -150, QUAY, QUAY + 7.5, WHITE),
+        box("beam", -121.5, -116.5, -152, -128, QUAY + 6, QUAY + 7.8, SIGN_BLUE),
+        box("booth", -126, -122, -149, -146, QUAY, QUAY + 2.8, CREAM),
+        box("barrier", -121, -120.8, -145.5, -134, QUAY + 0.9, QUAY + 1.05, CRANE_RED)]
+join("Cong_cang", gate)
+sign_text("Chu_cong_cang_dong", "CẢNG VẠN GIA", -116.4, -140, QUAY + 6.25, 1.25, WHITE, facing="east")
+sign_text("Chu_cong_cang_tay", "CẢNG VẠN GIA", -121.6, -140, QUAY + 6.25, 1.25, WHITE, facing="west")
+# Hàng rào cảng dọc mép trong
+fence_pts = [(-117, -152), (-160, -189), (-260, -189), (-340, -149), (-469, -119)]
+railing_path("Hang_rao_cang", fence_pts, QUAY, height=2.0, post_gap=3.0, material=STEEL)
+
+# Cột đèn pha cao trên bãi
+mast_parts = []
+for x, y in ((-440, -80), (-300, -80), (-160, -80), (-240, -138)):
+    mast_parts.append(cyl("mast", x, y, QUAY, QUAY + 25, 0.35, STEEL, vertices=8, radius_top=0.2))
+    mast_parts.append(box("head", x - 1.8, x + 1.8, y - 0.6, y + 0.6, QUAY + 25, QUAY + 26.4, LAMP_GLOW))
+join("Cot_den_pha_bai", mast_parts)
+
+# =====================================================================
+# 2. BẾN PHÀ (bến thủy nội địa): bến nghiêng bê tông cho phà một lưỡi
+# =====================================================================
+RAMP_X0, RAMP_X1 = -100.0, -86.0
+RAMP_TOP_Y, RAMP_BOTTOM_Y, RAMP_BOTTOM_Z = -70.0, -36.0, -1.4
+# Bến nghiêng chia hai đoạn ở mép nước: đoạn khô đi bộ được; đoạn ngập dùng vật liệu đáy biển (web: không làm mặt đất),
+# để người đi bộ dừng ở mép nước thay vì lội xuống biển.
+RAMP_WATER_Y = RAMP_TOP_Y + (RAMP_BOTTOM_Y - RAMP_TOP_Y) * (QUAY - 0.15) / (QUAY - RAMP_BOTTOM_Z)
+RAMP_SUBMERGED = M("Day_bien_ben_nghieng", "#A7A396", roughness=0.95)
+
+
+def ramp_slab(name, y0, z0, y1, z1, material):
+    obj = mesh_obj(name, [
+        (RAMP_X0, y0, z0), (RAMP_X1, y0, z0), (RAMP_X1, y1, z1), (RAMP_X0, y1, z1),
+        (RAMP_X0, y0, -5), (RAMP_X1, y0, -5), (RAMP_X1, y1, -5), (RAMP_X0, y1, -5)],
+        [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], material)
+    return fix_normals(obj)
+
+
+ramp = ramp_slab("Ben_nghieng_pha", RAMP_TOP_Y, QUAY, RAMP_WATER_Y, 0.15, CONCRETE)
+ramp_slab("Ben_nghieng_pha_ngap", RAMP_WATER_Y, 0.15, RAMP_BOTTOM_Y, RAMP_BOTTOM_Z, RAMP_SUBMERGED)
+# Gờ chắn hai bên bến nghiêng
+for i, x in enumerate((RAMP_X0 - 0.6, RAMP_X1)):
+    fix_normals(sweep(f"Go_ben_nghieng_{i + 1}", [(x + 0.3, RAMP_TOP_Y), (x + 0.3, RAMP_BOTTOM_Y)], [(-0.3, 0), (0.3, 0), (0.3, 0.6), (-0.3, 0.6)],
+          lambda k: QUAY if k == 0 else RAMP_BOTTOM_Z, CONCRETE_DARK))
+join("Coc_neo_ben_pha", [cyl("b", x, -68, QUAY, QUAY + 0.7, 0.3, BOLLARD, vertices=10) for x in (-104, -82)])
+# Đèn báo hiệu đầu bến (xanh, đỏ)
+join("Den_bao_ben_pha", [cyl("pole_l", -103, -42, 0, QUAY + 4, 0.2, WHITE, vertices=8), ball(-103, -42, QUAY + 4.3, 0.4, BUOY_GREEN),
+                         cyl("pole_r", -83, -42, 0, QUAY + 4, 0.2, WHITE, vertices=8), ball(-83, -42, QUAY + 4.3, 0.4, BUOY_RED)])
+# Làn chờ xuống phà: 5 làn × 4 m, xe xếp hàng
+lane_lines = [box("lane", x - 0.08, x + 0.08, -122, -76, QUAY + 0.03, QUAY + 0.05, ROAD_LINE) for x in range(-108, -87, 4)]
+lane_lines += [box("stop", -108, -88, -77, -76.6, QUAY + 0.03, QUAY + 0.05, YELLOW_LINE)]
+join("Vach_lan_cho_pha", lane_lines)
+sign_text("Chu_lan_cho_pha", "LÀN CHỜ PHÀ", -98, -124.5, QUAY + 0.04, 1.4, ROAD_LINE, facing="north", flat=True)
+vehicles = []
+palette = [VAN_WHITE, BOAT_RED, SIGN_BLUE, BOAT_YELLOW, CONTAINER_COLORS[4], WHITE]
+for lane, x in enumerate(range(-106, -89, 4)):
+    for k in range(3 if lane != 2 else 2):
+        y = -80 - k * 7.5
+        if lane == 2:
+            vehicles.append(truck(x, y - 2, 90, CONTAINER_COLORS[1]))
+        else:
+            vehicles.append(car(x, y, 90, random.choice(palette)))
+join("Xe_cho_pha", vehicles)
+# Nhà chờ cho khách đi bộ và quầy vé phà
+shelter = [box("floor", -86, -70, -92, -80, QUAY, QUAY + 0.15, CONCRETE),
+           box("back", -86, -70, -92, -91.6, QUAY, QUAY + 3.2, CREAM),
+           box("roof", -86.6, -69.4, -92.6, -79.2, QUAY + 3.2, QUAY + 3.5, ROOF_GREEN),
+           box("ticket", -74, -70, -91.6, -86, QUAY, QUAY + 2.8, CREAM),
+           box("ticket_glass", -74.1, -73.9, -90.5, -87, QUAY + 1.0, QUAY + 2.2, GLASS)]
+for x in range(-85, -70, 3):
+    shelter.append(box("post", x - 0.08, x + 0.08, -80.2, -80.0, QUAY, QUAY + 3.2, STEEL))
+for x0 in (-84.5, -80.5):
+    shelter.append(box("seat", x0, x0 + 3.2, -90.6, -89.8, QUAY + 0.42, QUAY + 0.5, STEEL))
+join("Nha_cho_pha", shelter)
+sign_text("Chu_nha_cho_pha", "BẾN PHÀ VẠN GIA", -78, -79.15, QUAY + 2.75, 0.62, WHITE, facing="north")
+
+# =====================================================================
+# 3. BẾN HÀNH KHÁCH trên mũi đất: nhà ga, quảng trường, cầu dẫn ra phao nổi cho ca nô
+# =====================================================================
+PLAZA = [(-30, -24), (52, -24), (54, -9), (44, -1), (1, -1), (-5, -7), (-32, -16)]
+prism("Quang_truong", PLAZA, QUAY, QUAY + 0.05, PAVING, PAVING)
+# Nhà ga hành khách 2 tầng, mặt kính nhìn ra biển, mái đua rộng
+TX0, TX1, TY0, TY1 = -22.0, 30.0, -48.0, -28.0
+terminal = [box("hall", TX0, TX1, TY0, TY1, QUAY, QUAY + 9.5, WHITE),
+            box("front_glass", TX0 + 2, TX1 - 2, TY1, TY1 + 0.12, QUAY + 0.2, QUAY + 8.6, GLASS),
+            box("mullion_floor", TX0 + 2, TX1 - 2, TY1 + 0.13, TY1 + 0.3, QUAY + 4.4, QUAY + 4.8, WHITE),
+            box("roof", TX0 - 4, TX1 + 4, TY0 - 2, TY1 + 6, QUAY + 9.5, QUAY + 10.3, ROOF_DARK),
+            box("fascia", TX0 - 4, TX1 + 4, TY1 + 6.0, TY1 + 6.3, QUAY + 8.4, QUAY + 10.5, WHITE),
+            box("side_glass_w", TX0 - 0.12, TX0, TY0 + 3, TY1 - 3, QUAY + 1, QUAY + 8, GLASS),
+            box("side_glass_e", TX1, TX1 + 0.12, TY0 + 3, TY1 - 3, QUAY + 1, QUAY + 8, GLASS)]
+for x in (TX0 - 2, TX0 + 10, (TX0 + TX1) / 2, TX1 - 10, TX1 + 2):
+    terminal.append(cyl("column", x, TY1 + 4.6, QUAY, QUAY + 9.5, 0.35, WHITE, vertices=10))
+for x in range(int(TX0) + 6, int(TX1) - 2, 6):
+    terminal.append(box("mullion", x - 0.1, x + 0.1, TY1 + 0.1, TY1 + 0.25, QUAY, QUAY + 8.65, WHITE))
+terminal += window_band(TX0 + 3, TX1 - 3, TY0, QUAY + 5.5, QUAY + 7.8, "south")
+join("Nha_ga_hanh_khach", terminal)
+sign_text("Chu_nha_ga_1", "CẢNG HÀNH KHÁCH VẠN GIA", (TX0 + TX1) / 2, TY1 + 6.35, QUAY + 8.85, 0.95, SIGN_BLUE, facing="north")
+sign_text("Chu_nha_ga_2", "VAN GIA PASSENGER PORT", (TX0 + TX1) / 2, TY0 - 2.05, QUAY + 9.6, 0.7, WHITE, facing="south")
+
+# Cầu dẫn và phao nổi cho ca nô khách
+GANG_X = 6.0
+PONTOON = (-14.0, 26.0, 26.0, 36.0)  # x0, x1, y0, y1
+PONTOON_TOP = 1.0
+fix_normals(sweep("Cau_dan_phao", [(GANG_X, 0.0), (GANG_X, PONTOON[2] + 0.6)], [(-1.8, 0), (1.8, 0), (1.8, -0.4), (-1.8, -0.4)],
+                  lambda k: QUAY if k == 0 else PONTOON_TOP + 0.03, CONCRETE))
+for side in (-1.75, 1.75):
+    railing_path(f"Lan_can_cau_dan_{'t' if side < 0 else 'd'}", [(GANG_X + side, 0.0), (GANG_X + side, PONTOON[2])], 0, height=1.0)
+for obj in [o for o in scene.objects if o.name.startswith("Lan_can_cau_dan")]:
+    # nghiêng lan can theo dốc cầu dẫn
+    for v in obj.data.vertices:
+        t = (v.co.y - 0.0) / PONTOON[2]
+        v.co.z += QUAY * (1 - t) + PONTOON_TOP * t
+join("Phao_noi_ca_no", [box("deck", PONTOON[0], PONTOON[1], PONTOON[2], PONTOON[3], 0.2, PONTOON_TOP, CONCRETE),
+                        box("float", PONTOON[0] + 0.4, PONTOON[1] - 0.4, PONTOON[2] + 0.4, PONTOON[3] - 0.4, -0.8, 0.2, CONCRETE_DARK),
+                        *[box("fender", x - 0.6, x + 0.6, PONTOON[3], PONTOON[3] + 0.5, 0.0, 0.9, BLACK) for x in range(-12, 26, 4)],
+                        *[cyl("bitt", x, PONTOON[3] - 0.8, PONTOON_TOP, PONTOON_TOP + 0.5, 0.2, BOLLARD, vertices=8) for x in (-10, 0, 12, 22)]])
+railing_path("Lan_can_phao", [(PONTOON[0] + 0.3, PONTOON[2] + 0.3), (PONTOON[0] + 0.3, PONTOON[3] - 0.3)], PONTOON_TOP)
+railing_path("Lan_can_phao_2", [(PONTOON[1] - 0.3, PONTOON[2] + 0.3), (PONTOON[1] - 0.3, PONTOON[3] - 0.3)], PONTOON_TOP)
+
+# Lan can dọc mép mũi đất (ngắt ở cầu dẫn)
+edge_w = [(-61, -32), (-36, -14), (-5, -4), (0, 1.2), (GANG_X - 2.2, 1.2)]
+edge_e = [(GANG_X + 2.2, 1.2), (44, 1.2), (59, -8), (139, -11.2), (339, -5.2), (419, -3.4)]
+railing_path("Lan_can_mui_dat_tay", edge_w, QUAY)
+railing_path("Lan_can_mui_dat_dong", edge_e, QUAY)
+railing_path("Lan_can_vung_pha", [(-65, -69), (-61, -33)], QUAY)
+
+# Biển chào, cột cờ, bồn hoa, ghế đá trên quảng trường
+# Biển chào đặt lệch sang phía Đông quảng trường, để lối từ cầu dẫn vào nhà ga thông thoáng
+join("Bien_chao_mung", [box("base", 25, 47, -12.5, -10.5, QUAY, QUAY + 0.9, STONE),
+                        box("board", 26, 46, -11.8, -11.2, QUAY + 0.9, QUAY + 4.6, BOAT_RED)])
+sign_text("Chu_chao_1", "CẢNG VẠN GIA", 36, -11.15, QUAY + 3.25, 1.05, FLAG_STAR, facing="north")
+sign_text("Chu_chao_2", "ĐẢO VĨNH THỰC · QUẢNG NINH", 36, -11.15, QUAY + 1.75, 0.6, WHITE, facing="north")
+for fx in (-20.0, -15.0, 32.0):
+    flag_pole(fx, -20.0)
+planters, benches = [], []
+for x in (-26, -8, 22, 42):
+    planters.append(box("planter", x - 2, x + 2, -22, -18, QUAY, QUAY + 0.6, STONE))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1.5, location=(x, -20, QUAY + 1.5))
+    bpy.context.object.data.materials.append(LEAF_LIGHT)
+    planters.append(bpy.context.object)
+for x in (-12, -2, 26, 36, 48):
+    benches += [box("seat", x, x + 2.2, -6.6, -6.0, QUAY + 0.4, QUAY + 0.5, BENCH_STONE),
+                box("leg", x + 0.2, x + 0.5, -6.55, -6.05, QUAY, QUAY + 0.4, BENCH_STONE),
+                box("leg", x + 1.7, x + 2.0, -6.55, -6.05, QUAY, QUAY + 0.4, BENCH_STONE)]
+join("Bon_hoa", planters)
+join("Ghe_da", benches)
+# Ki-ốt nước giải khát cạnh quảng trường
+join("Ki_ot", [box("kiosk", -34, -28, -30, -26, QUAY, QUAY + 2.8, BOAT_YELLOW),
+               box("awning", -34.5, -27.5, -26, -24.4, QUAY + 2.3, QUAY + 2.5, BOAT_RED),
+               box("counter", -33.6, -28.4, -26.2, -25.8, QUAY + 0.9, QUAY + 1.0, WHITE)])
+
+# Trạm kiểm soát liên hợp cửa khẩu (Hải quan – Biên phòng – Kiểm dịch)
+office("Tram_kiem_soat_lien_hop", 66, 104, -36, -18, 3, YELLOW_WALL, ROOF_RED, band=PINK_BAND)
+sign_text("Chu_kiem_soat", "TRẠM KIỂM SOÁT LIÊN HỢP", 85, -17.85, QUAY + 11.0, 0.9, SIGN_BLUE, facing="north")
+flag_pole(85.0, -12.0, height=12.0)
+
+# Bãi đỗ xe, điểm dừng xe điện
+stalls = [box("stall", x - 0.06, x + 0.06, -28, -20, QUAY + 0.03, QUAY + 0.05, ROAD_LINE) for x in range(150, 242, 3)]
+join("Vach_bai_do", stalls)
+sign_text("Chu_bai_do", "P", 146, -24, QUAY + 0.04, 4, SIGN_TEAL, facing="north", flat=True)
+parked = []
+for k, x in enumerate(range(151, 240, 3)):
+    if random.random() < 0.6:
+        parked.append(car(x + 1.5, -24, 90 if k % 2 else -90, random.choice(palette)))
+join("Xe_do_bai", parked)
+bus_stop = [box("roof", 112, 124, -34.5, -31.0, QUAY + 2.8, QUAY + 3.0, ROOF_GREEN),
+            box("back", 112, 124, -31.2, -31.0, QUAY, QUAY + 2.8, GLASS),
+            box("seat", 113, 123, -32.0, -31.4, QUAY + 0.45, QUAY + 0.52, STEEL)]
+join("Nha_cho_xe_dien", bus_stop)
+bus = [box("body", -5, 5, -1.25, 1.25, QUAY + 0.4, QUAY + 3.1, BUS_GREEN),
+       box("glass", -4.6, 4.6, -1.3, 1.3, QUAY + 1.6, QUAY + 2.6, GLASS),
+       box("roof", -4.8, 4.8, -1.2, 1.2, QUAY + 3.1, QUAY + 3.3, WHITE),
+       box("wheels", -3.8, 3.8, -1.3, 1.3, QUAY, QUAY + 0.8, BLACK)]
+bus_obj = join("Xe_dien_cho_khach", bus)
+turn(bus_obj, 0, 0, 11)
+bus_obj.data.transform(Matrix.Translation((118, -38.6, 0)))
+
+def coast_road_y(x):
+    """Tim đường ven bờ R_PLAT tại hoành độ x (đoạn từ x = -20 về phía Đông)."""
+    pts = sorted(p for p in R_PLAT if p[0] >= -20)
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        if ax <= x <= bx:
+            return ay + (by - ay) * (x - ax) / (bx - ax)
+    return pts[-1][1]
+
+
+lamp_posts("Den_duong", [(x, coast_road_y(x) - 7.0) for x in range(-10, 420, 24)] + [(x, -66) for x in range(-450, -120, 40)])
+lamp_posts("Den_khu_cang", [(ROAD_MAIN_S[i][0] + 10, ROAD_MAIN_S[i][1]) for i in range(2, len(ROAD_MAIN_S), 6)], height=9)
+
+# =====================================================================
+# 4. KHU NEO ĐẬU TÀU CÁ (phía Tây, theo bản đồ quy hoạch giao thông xã)
+# =====================================================================
+BREAKWATER = [(-560, -84), (-560, -14), (-505, -14)]
+fix_normals(sweep("De_chan_song", resample(BREAKWATER, 6), [(-10, -4), (-2.5, 5.0), (2.5, 5.0), (10, -4)], lambda i: 0.0, STONE))
+rocks = []
+for x, y in resample(BREAKWATER, 4):
+    for _ in range(2):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=random.uniform(0.9, 1.6),
+                                              location=(x + random.uniform(-6, 6), y + random.uniform(-6, 6), random.uniform(1.0, 4.2)))
+        bpy.context.object.data.materials.append(STONE)
+        rocks.append(bpy.context.object)
+join("Da_de_chan_song", rocks)
+join("Den_dau_de", [cyl("tower", -505, -14, 5, 11, 0.9, WHITE, vertices=10), cyl("band", -505, -14, 8, 9.5, 0.95, BUOY_GREEN, vertices=10),
+                    ball(-505, -14, 11.5, 0.6, LAMP_GLOW)])
+join("Lan_ca", [box("roof", -548, -512, -96, -84, QUAY + 4.0, QUAY + 4.4, ROOF_GREEN),
+                *[box("post", x - 0.2, x + 0.2, y - 0.2, y + 0.2, QUAY, QUAY + 4.0, STEEL) for x in (-547, -530, -513) for y in (-95, -85)],
+                box("table", -544, -516, -91, -89, QUAY + 0.8, QUAY + 0.95, STEEL)])
+sign_text("Chu_neo_dau", "KHU NEO ĐẬU TÀU CÁ VẠN GIA", -530, -83.8, QUAY + 4.6, 0.9, SIGN_BLUE, facing="north")
+fish_bitts = [cyl("b", x, -73.2, QUAY, QUAY + 0.6, 0.25, BOLLARD, vertices=8) for x in range(-552, -470, 8)]
+join("Coc_neo_cau_ca", fish_bitts)
+
+# =====================================================================
+# 5. CÂY TRÊN ĐỒI
+# =====================================================================
+tree_parts = list(median_trees)
+placed = 0
+attempts = 0
+while placed < 300 and attempts < 6000:
+    attempts += 1
+    x = random.uniform(-770, 410)
+    y = random.uniform(-450, -10)
+    if not inside(LAND, x, y) or on_platform(x, y, margin=5):
+        continue
+    d_road, _ = road_main_z(x, y)
+    if d_road < 17:
+        continue
+    z = ground(x, y)
+    if z < 1.5:
+        continue
+    tree_parts += tree(x, y, size=random.uniform(0.9, 1.5), pine=random.random() < 0.45, base=z)
+    placed += 1
+join("Cay_coi", tree_parts)
+
+# Sà lan, tàu hàng neo chờ ngoài khu neo chuyển tải (xa bờ, tĩnh)
+for i, (x, y, h) in enumerate(((-420, 430, 8), (-150, 520, 4), (260, 470, 12))):
+    s = cargo_ship(f"Tau_neo_cho_{i + 1}", 0, 0, 90 if i != 1 else 70, 15, 7, 4.5, (HULL_NAVY, HULL_GREEN, HULL_NAVY)[i], ("HAI AN 09", "VINH THUC 27", "QUANG NINH 05")[i])
+    s.location = (0, 0, 0)
+    turn(apply_location(s), 0, 0, h)
+    s.data.transform(Matrix.Translation((x, y, 0)))
+
+# =====================================================================
+# 6. VẬT THỂ ĐỘNG: cờ, phà, ca nô, thuyền cá, phao luồng (xuất riêng cang_van_gia_dong.glb)
+# =====================================================================
+
+
+def hull_mesh(name, length, width, height, material):
     """Thân thuyền mũi nhọn: mũi ở +X."""
     l, w, h = length / 2, width / 2, height
     top = [(-l, -w), (l * 0.45, -w), (l, 0), (l * 0.45, w), (-l, w)]
@@ -265,412 +1073,130 @@ def hull_mesh(name, length, width, height, material, bottom=None):
     for i in range(n):
         j = (i + 1) % n
         faces.append((i, n + i, n + j, j))
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(obj)
-    obj.data.materials.append(material)
-    return obj
+    return mesh_obj(name, verts, faces, material)
+
 
 def place(obj, x, y, z, heading):
     obj.location = (x, y, z)
     obj.rotation_euler = (0, 0, math.radians(heading))
     return obj
 
-def open_boat(name, x, y, heading, length=7.5):
-    """Xuồng xanh mở, máy ngoài phía đuôi, như trong ảnh."""
-    parts = [hull_mesh("hull", length, 2.1, 0.85, BOAT_BLUE)]
-    parts.append(box("keel", -length * 0.46, length * 0.2, -0.62, 0.62, -0.12, 0.02, BOAT_RED))
-    parts.append(box("deck", -length * 0.44, length * 0.38, -0.85, 0.85, 0.5, 0.56, CONCRETE_DARK))
-    parts.append(box("engine", -length * 0.5 - 0.55, -length * 0.5 + 0.05, -0.28, 0.28, 0.55, 1.35, ENGINE))
-    parts.append(box("engine_leg", -length * 0.5 - 0.35, -length * 0.5 - 0.15, -0.1, 0.1, -0.4, 0.6, ENGINE))
-    parts.append(box("vest", -0.5, 0.2, -0.5, 0.1, 0.56, 0.86, ORANGE))
+
+def open_boat(name, x, y, heading, length=7.5, colour=BOAT_BLUE):
+    parts = [hull_mesh("hull", length, 2.1, 0.85, colour),
+             box("keel", -length * 0.46, length * 0.2, -0.62, 0.62, -0.12, 0.02, BOAT_RED),
+             box("deck", -length * 0.44, length * 0.38, -0.85, 0.85, 0.5, 0.56, CONCRETE_DARK),
+             box("engine", -length * 0.5 - 0.55, -length * 0.5 + 0.05, -0.28, 0.28, 0.55, 1.35, ENGINE),
+             box("vest", -0.5, 0.2, -0.5, 0.1, 0.56, 0.86, ORANGE)]
     return place(join(name, parts), x, y, 0.0, heading)
 
-def passenger_boat(name, x, y, heading, color, label, length=13.0):
-    """Tàu khách cao tốc có cabin kín (vàng 'VĨNH THỰC', đỏ trắng)."""
-    parts = [hull_mesh("hull", length, 3.2, 1.3, color)]
-    parts.append(box("stripe", -length * 0.46, length * 0.36, -1.63, 1.63, 0.95, 1.2, BOAT_WHITE))
-    parts.append(box("cabin", -length * 0.36, length * 0.22, -1.35, 1.35, 1.3, 2.75, BOAT_WHITE))
-    parts.append(box("windows", -length * 0.33, length * 0.19, -1.38, 1.38, 1.85, 2.45, GLASS))
-    parts.append(box("roof", -length * 0.38, length * 0.25, -1.45, 1.45, 2.75, 2.93, color))
-    parts.append(box("engine", -length * 0.5 - 0.6, -length * 0.5 + 0.1, -0.9, 0.9, 0.7, 1.6, ENGINE))
+
+def fishing_boat(name, x, y, heading, length=14.0, colour=BOAT_GREEN):
+    """Tàu cá vỏ gỗ có cabin ở đuôi, cột cờ và cần lưới."""
+    parts = [hull_mesh("hull", length, 4.0, 1.9, colour),
+             box("rail", -length * 0.5, length * 0.42, -2.0, 2.0, 1.9, 2.1, BOAT_RED),
+             box("deck", -length * 0.48, length * 0.4, -1.8, 1.8, 1.6, 1.7, WOOD),
+             box("cabin", -length * 0.46, -length * 0.15, -1.4, 1.4, 1.7, 3.9, BOAT_WHITE),
+             box("cabin_roof", -length * 0.48, -length * 0.13, -1.6, 1.6, 3.9, 4.1, colour),
+             box("glass", -length * 0.155, -length * 0.145, -1.2, 1.2, 2.8, 3.5, GLASS),
+             box("mast", length * 0.1, length * 0.1 + 0.2, -0.1, 0.1, 1.7, 7.5, WOOD),
+             box("boom", length * 0.1, length * 0.45, -0.08, 0.08, 6.0, 6.15, WOOD)]
+    return place(join(name, parts), x, y, 0.0, heading)
+
+
+def passenger_boat(name, x, y, heading, colour, label, length=13.0):
+    parts = [hull_mesh("hull", length, 3.2, 1.3, colour),
+             box("stripe", -length * 0.46, length * 0.36, -1.63, 1.63, 0.95, 1.2, BOAT_WHITE),
+             box("cabin", -length * 0.36, length * 0.22, -1.35, 1.35, 1.3, 2.75, BOAT_WHITE),
+             box("windows", -length * 0.33, length * 0.19, -1.38, 1.38, 1.85, 2.45, GLASS),
+             box("roof", -length * 0.38, length * 0.25, -1.45, 1.45, 2.75, 2.93, colour),
+             box("engine", -length * 0.5 - 0.6, -length * 0.5 + 0.1, -0.9, 0.9, 0.7, 1.6, ENGINE)]
     texts = []
     for side in (-1, 1):
-        bpy.ops.object.text_add(location=(-length * 0.2, side * 1.64, 0.98))
+        bpy.ops.object.text_add(location=(-length * 0.2 if side < 0 else length * 0.12, side * 1.64, 0.98))
         text = bpy.context.object
         text.data.body = label
         text.data.size = 0.42
-        text.data.extrude = 0.01
+        text.data.extrude = 0.0
+        text.data.resolution_u = 2
         text.data.font = FONT
         text.rotation_euler = (math.pi / 2, 0, 0 if side < 0 else math.pi)
-        if side > 0:
-            text.location.x = length * 0.12
         text.data.materials.append(BLACK)
         bpy.ops.object.convert(target="MESH")
         texts.append(text)
-    # Chữ gộp vào thân tàu, để cả chiếc tàu dập dềnh cùng nhau trên web. Gốc tọa độ ở giữa thân tàu.
-    boat = join(name, parts + texts)
-    return place(boat, x, y, 0.0, heading)
+    return place(join(name, parts + texts), x, y, 0.0, heading)
 
-FONT = bpy.data.fonts.load("/System/Library/Fonts/Supplemental/Arial Bold.ttf")
 
-def sign_text(name, body, x, y, z, size, material, align="CENTER"):
-    bpy.ops.object.text_add(location=(x, y, z))
-    text = bpy.context.object
-    text.name = name
-    text.data.body = body
-    text.data.size = size
-    text.data.extrude = 0.02
-    text.data.align_x = align
-    text.data.font = FONT
-    text.rotation_euler = (math.pi / 2, 0, 0)
-    text.data.materials.append(material)
-    bpy.ops.object.convert(target="MESH")
-    return text
+def ferry(name, x, y, heading):
+    """Phà một lưỡi: sàn phẳng chở xe, lưỡi (cầu lên xuống) ở mũi +X, ca-bin lái lệch một bên."""
+    parts = [box("hull", -20, 17, -6, 6, -1.4, 1.3, BOAT_BLUE),
+             box("sheer", -20.05, 17.05, -6.05, 6.05, 0.6, 1.28, BOAT_WHITE),
+             box("deck", -19.6, 16.6, -5.6, 5.6, 1.3, 1.4, CONCRETE_DARK),
+             box("bulwark_l", -20, 17, -6, -5.6, 1.3, 2.3, BOAT_WHITE),
+             box("bulwark_r", -20, 17, 5.6, 6, 1.3, 2.3, BOAT_WHITE),
+             box("wheelhouse", -16, -8, 3.2, 5.9, 2.3, 7.2, BOAT_WHITE),
+             box("wheelhouse_glass", -16.05, -7.95, 3.15, 5.95, 5.6, 6.6, GLASS),
+             box("wheelhouse_roof", -16.4, -7.6, 3.0, 6.1, 7.2, 7.5, BOAT_RED)]
+    blade = box("blade", 0, 6, -5.2, 5.2, -0.15, 0.15, CONCRETE_DARK)
+    blade.rotation_euler = (0, math.radians(-55), 0)
+    blade.location = (17, 0, 1.3)
+    parts.append(blade)
+    parts.append(car(-12, -2.6, 0, BOAT_RED, z=1.4))
+    parts.append(car(-5, -2.6, 0, VAN_WHITE, z=1.4))
+    parts.append(car(2, -2.6, 0, SIGN_BLUE, z=1.4))
+    parts.append(truck(-3, 2.0, 0, CONTAINER_COLORS[2], z=1.4))
+    texts = []
+    for side, facing in ((-1, "south"), (1, "north")):
+        texts.append(sign_text("label", "PHÀ VĨNH THỰC 01", -2, side * 6.07, -0.2, 0.75, BOAT_WHITE, facing=facing))
+    obj = join(name, parts + texts)
+    return place(obj, x, y, 0.0, heading)
 
-# ---------- Biển và nền đất ----------
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -150, 0))
-sea = bpy.context.object
-sea.name = "Mat_bien"
-sea.scale = (700, 420, 1)
-sea.data.materials.append(SEA)
 
-# Đồi phía sau bến
-xs = [x for x in range(-110, 121, 5)]
-ys = [y for y in range(14, 131, 4)]
-verts = [(x, y, hill_height(x, y)) for y in ys for x in xs]
-faces = []
-for j in range(len(ys) - 1):
-    for i in range(len(xs) - 1):
-        a = j * len(xs) + i
-        faces.append((a, a + 1, a + 1 + len(xs), a + len(xs)))
-hill = bpy.data.meshes.new("Doi")
-hill.from_pydata(verts, [], faces)
-hill.update()
-hill_obj = bpy.data.objects.new("Doi_sau_ben", hill)
-scene.collection.objects.link(hill_obj)
-hill_obj.data.materials.append(GRASS)
-for polygon in hill.polygons:
-    polygon.use_smooth = True
-
-# Mặt bến, đường ven bờ và kè đá
-box("Nen_ben", -110, 120, 0.6, 14.5, -2.5, QUAY - 0.05, CONCRETE_DARK)
-box("Mat_ben", -110, 120, 0.0, 6.0, QUAY - 0.15, QUAY, CONCRETE)
-box("Duong_ven_bo", -110, 120, 6.0, 12.5, QUAY - 0.15, QUAY + 0.02, ROAD)
-box("Ke_da_trai", -110, 46.5, -0.6, 0.6, -2.5, QUAY, STONE)
-box("Ke_da_phai", 53.5, 120, -0.6, 0.6, -2.5, QUAY, STONE)
-# Bãi đá chân kè, lộ khi nước ròng
-box("Bai_da_chan_ke", -40, 44, -4.5, -0.6, -2.5, 0.25, CONCRETE_DARK)
-for i in range(40):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=random.uniform(0.35, 0.9),
-                                          location=(random.uniform(-40, 44), random.uniform(-4.4, -0.9), 0.25))
-    bpy.context.object.scale.z = 0.5
-    bpy.context.object.data.materials.append(STONE)
-    bpy.context.object.name = f"Da_{i:02d}"
-join("Da_chan_ke", [o for o in scene.objects if o.name.startswith("Da_")])
-
-# Lốp chắn va treo trên kè
-tyres = []
-for x in list(range(20, 46, 3)) + list(range(55, 80, 4)):
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.42, minor_radius=0.16, major_segments=12, minor_segments=6,
-                                     location=(x, -0.72, 1.6), rotation=(math.pi / 2, 0, 0))
-    bpy.context.object.data.materials.append(BLACK)
-    tyres.append(bpy.context.object)
-join("Lop_chan_va", tyres)
-
-# Lan can trắng dọc mép bến (ngắt ở bậc lên xuống)
-railing("Lan_can_trai", -52, 46.5, 0.35, QUAY)
-railing("Lan_can_phai", 53.5, 110, 0.35, QUAY)
-
-# ---------- Bến tàu khách: bậc lên xuống và cầu dẫn thấp ----------
-# 11 bậc cao 0,25 m, sâu 0,6 m, từ mặt bến xuống đúng mặt cầu dẫn (0,45 m).
-# Bậc dốc hơn (sâu dưới ~0,55 m) thì người đi bộ trên web bị bậc thứ hai phía trước chặn như tường.
-JETTY_TOP = 0.45
-STEP_COUNT = 11
-STEP_RISE = (QUAY - JETTY_TOP) / STEP_COUNT
-STEP_DEPTH = 0.6
-steps = []
-for i in range(STEP_COUNT):
-    steps.append(box("step", 46.5, 53.5, -0.6 - (i + 1) * STEP_DEPTH, 0.6, -2.5, QUAY - (i + 1) * STEP_RISE, CONCRETE))
-join("Bac_len_xuong", steps)
-STAIR_FOOT = -0.6 - STEP_COUNT * STEP_DEPTH
-box("Cau_dan_thap", 48.2, 51.8, -42, STAIR_FOOT, -2.5, JETTY_TOP, CONCRETE)
-jetty_tyres = []
-for y in range(-40, int(STAIR_FOOT), 4):
-    for x in (48.05, 51.95):
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.36, minor_radius=0.14, major_segments=12, minor_segments=6,
-                                         location=(x, y, 0.2), rotation=(0, math.pi / 2, 0))
-        bpy.context.object.data.materials.append(BLACK)
-        jetty_tyres.append(bpy.context.object)
-join("Lop_cau_dan", jetty_tyres)
-
-# Chốt kiểm soát, biển cổ động, biển xanh, nhà chờ mái tôn xanh, biển P
-join("Chot_kiem_soat", [box("b", 40.5, 43.3, 3.0, 5.6, QUAY, QUAY + 2.7, CREAM),
-                        box("g", 40.9, 42.9, 2.94, 3.0, QUAY + 1.1, QUAY + 2.1, GLASS),
-                        hip_roof("r", 40.5, 43.3, 3.0, 5.6, QUAY + 2.7, 0.7, ROOF_DARK, overhang=0.3)])
-join("Bien_co_dong", [box("board", 60, 69, 4.3, 4.55, QUAY + 2.2, QUAY + 6.6, BILLBOARD_RED),
-                      box("picture", 60.5, 68.5, 4.24, 4.3, QUAY + 2.5, QUAY + 4.6, BILLBOARD_GOLD),
-                      box("leg1", 61, 61.3, 4.3, 4.6, QUAY, QUAY + 2.2, STEEL), box("leg2", 67.7, 68, 4.3, 4.6, QUAY, QUAY + 2.2, STEEL)])
-sign_text("Chu_bien_co_dong_1", "NHIỆT LIỆT CHÀO MỪNG", 64.5, 4.22, QUAY + 5.75, 0.55, BILLBOARD_GOLD)
-sign_text("Chu_bien_co_dong_2", "ĐẾN VỚI ĐẢO VĨNH THỰC", 64.5, 4.22, QUAY + 4.95, 0.55, BILLBOARD_GOLD)
-join("Bien_xanh", [box("board", 55.5, 58.6, 4.3, 4.45, QUAY + 2.6, QUAY + 4.6, SIGN_BLUE),
-                   box("leg", 56.9, 57.1, 4.3, 4.5, QUAY, QUAY + 2.6, STEEL)])
-sign_text("Chu_bien_xanh_1", "CẢNG", 57.05, 4.26, QUAY + 3.8, 0.55, WHITE)
-sign_text("Chu_bien_xanh_2", "VẠN GIA", 57.05, 4.26, QUAY + 3.05, 0.5, WHITE)
-# Nhà chờ mái tôn xanh: mặt trước để trống cho khách đi vào ngồi; tường hậu và hai đầu hồi kín,
-# góc phải có phòng vé nhỏ.
-shelter = [box("back", 71, 92, 13.6, 14, QUAY, QUAY + 3.0, CONCRETE),
-           box("side_l", 71, 71.4, 8.5, 14, QUAY, QUAY + 3.0, CONCRETE),
-           box("side_r", 91.6, 92, 8.5, 14, QUAY, QUAY + 3.0, CONCRETE),
-           box("floor", 71, 92, 7.5, 14, QUAY, QUAY + 0.12, CONCRETE),
-           box("roof", 70.4, 92.6, 6.6, 14.6, QUAY + 3.0, QUAY + 3.35, ROOF_GREEN),
-           box("fascia", 70.4, 92.6, 6.55, 6.7, QUAY + 2.55, QUAY + 3.0, ROOF_GREEN)]
-for x in range(72, 92, 4):
-    shelter.append(box("post", x - 0.09, x + 0.09, 7.0, 7.18, QUAY, QUAY + 3.0, STEEL))
-for x0 in (73, 78.5, 84):
-    shelter += [box("seat", x0, x0 + 4.2, 11.6, 12.4, QUAY + 0.42, QUAY + 0.5, STEEL),
-                box("seat_back", x0, x0 + 4.2, 12.35, 12.45, QUAY + 0.5, QUAY + 0.95, STEEL),
-                box("seat_leg", x0 + 0.2, x0 + 0.4, 11.8, 12.2, QUAY, QUAY + 0.42, STEEL),
-                box("seat_leg", x0 + 3.8, x0 + 4.0, 11.8, 12.2, QUAY, QUAY + 0.42, STEEL)]
-shelter += [box("ticket", 88.5, 91.6, 9.2, 13.6, QUAY, QUAY + 2.6, CREAM),
-            box("ticket_glass", 89.0, 91.2, 9.14, 9.2, QUAY + 1.0, QUAY + 2.0, GLASS),
-            box("ticket_desk", 88.8, 91.4, 8.9, 9.2, QUAY + 0.95, QUAY + 1.0, WHITE)]
-join("Nha_cho_mai_ton", shelter)
-sign_text("Chu_nha_cho", "NHÀ CHỜ TÀU KHÁCH", 79.5, 6.5, QUAY + 2.62, 0.34, WHITE)
-sign_text("Chu_phong_ve", "PHÒNG VÉ", 90.05, 9.1, QUAY + 2.15, 0.22, SIGN_BLUE)
-join("Bien_P", [box("p1", 93.5, 96.2, 5.0, 5.2, QUAY + 5.2, QUAY + 7.0, SIGN_TEAL), box("p2", 94.3, 96.2, 5.0, 5.2, QUAY + 3.2, QUAY + 5.0, SIGN_TEAL),
-                box("pole", 94.9, 95.1, 5.05, 5.25, QUAY, QUAY + 5.2, STEEL)])
-sign_text("Chu_P", "P", 94.85, 4.96, QUAY + 5.5, 1.3, WHITE)
-# Xe khách đỗ chờ
-for i, x in enumerate((44.5, 47.4, 54.5)):
-    join(f"Xe_khach_{i + 1}", [box("body", x, x + 2.1, 6.6, 11.8, QUAY + 0.35, QUAY + 2.45, VAN_WHITE),
-                               box("glass", x + 0.15, x + 1.95, 6.54, 6.6, QUAY + 1.35, QUAY + 2.2, GLASS),
-                               box("wheel1", x - 0.05, x + 2.15, 7.4, 8.1, QUAY, QUAY + 0.7, BLACK), box("wheel2", x - 0.05, x + 2.15, 10.3, 11.0, QUAY, QUAY + 0.7, BLACK)])
-
-# ---------- Kè có hàng quán và nhà trên đồi ----------
-for i, x in enumerate(range(-6, 34, 10)):
-    join(f"Hang_quan_{i + 1}", [box("awning", x, x + 8.5, 1.6, 5.8, QUAY + 2.6, QUAY + 2.8, AWNING if i % 2 == 0 else ROOF_GREEN),
-                                box("p1", x + 0.2, x + 0.35, 1.8, 1.95, QUAY, QUAY + 2.6, STEEL), box("p2", x + 8.1, x + 8.25, 1.8, 1.95, QUAY, QUAY + 2.6, STEEL),
-                                box("p3", x + 0.2, x + 0.35, 5.4, 5.55, QUAY, QUAY + 2.6, STEEL), box("p4", x + 8.1, x + 8.25, 5.4, 5.55, QUAY, QUAY + 2.6, STEEL),
-                                box("table", x + 2.5, x + 6, 3.0, 4.2, QUAY + 0.7, QUAY + 0.8, WHITE),
-                                box("table_leg", x + 4.1, x + 4.4, 3.45, 3.75, QUAY, QUAY + 0.7, STEEL),
-                                # Ghế nhựa thấp kiểu quán ven biển
-                                *[box("stool", sx - 0.22, sx + 0.22, sy - 0.22, sy + 0.22, QUAY, QUAY + 0.42, BOAT_BLUE if i % 2 else BOAT_RED)
-                                  for sx in (x + 3.0, x + 4.3, x + 5.6) for sy in (2.55, 4.65)],
-                                box("counter", x + 6.6, x + 8.0, 4.4, 5.5, QUAY, QUAY + 1.0, CREAM)])
-building("Biet_thu_vang", -2, 14, 22, 33, 3, YELLOW_WALL, ROOF_RED, band=WHITE, shutters=SHUTTER, balcony=True)
-building("Nha_mai_trang", -16, -6, 16, 24, 1, WHITE, ROOF_DARK, roof_height=2.6, shutters=SHUTTER)
-building("Nha_trang_nho", 20, 27, 20, 27, 2, WHITE, ROOF_RED, shutters=SHUTTER, balcony=True)
-building("Nha_trang_hien_dai", 36, 46, 22, 31, 3, WHITE, ROOF_DARK, flat=True, balcony=True, tank=True)
-
-# ---------- Trạm Vạn Gia và nhà hải quan (bên trái khi nhìn từ biển) ----------
-building("Nha_hai_quan", -30, -17, 14.5, 25, 3, YELLOW_WALL, ROOF_RED, base=QUAY, band=PINK_BAND, flat=True, porch=True)
-box("Mai_hien_hai_quan", -31, -16, 12.8, 14.6, QUAY + 6.5, QUAY + 6.9, ROOF_RED)
-sign_text("Chu_hai_quan", "HẢI QUAN", -23.5, 14.38, QUAY + 3.55, 0.7, SIGN_BLUE)
-tram = building("Tram_Van_Gia_vang", -47, -35, 15, 24, 2, YELLOW_WALL, ROOF_RED, base=QUAY, roof_height=3.0, shutters=SHUTTER)
-box("Pin_mat_troi", -45, -38, 15.2, 18.6, QUAY + 8.15, QUAY + 8.25, SOLAR).rotation_euler = (math.radians(-24), 0, 0)
-building("Tram_Van_Gia_kem", -60, -49, 15, 23, 2, CREAM, ROOF_RED, base=QUAY, shutters=SHUTTER)
-
-# Cột cờ trước nhà hải quan và trạm. Lá cờ là vật thể động (bay trong gió trên web), xem DYNAMIC bên dưới.
-def ball(x, y, z, radius, material):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=radius, location=(x, y, z))
-    obj = bpy.context.object
-    obj.data.materials.append(material)
-    return obj
-
-def star_mesh(name, cx, y, cz, radius, material):
-    """Ngôi sao năm cánh phẳng trong mặt phẳng XZ (đối diện trục Y)."""
-    verts = [(cx, y, cz)]
-    for k in range(10):
-        r = radius if k % 2 == 0 else radius * 0.38
-        a = math.pi / 2 + k * math.pi / 5
-        verts.append((cx + r * math.cos(a), y, cz + r * math.sin(a)))
-    faces = [(0, 1 + k, 1 + (k + 1) % 10) for k in range(10)]
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(obj)
-    obj.data.materials.append(material)
-    return obj
-
-FLAGS = []
-# Bãi bê tông giữa đường ven bờ (hết ở y = 12,5) và mặt nhà: cạnh nhà hải quan và giữa hai dãy nhà của trạm
-for i, (fx, fy) in enumerate(((-32.0, 13.6), (-48.0, 13.6))):
-    join(f"Cot_co_{i + 1}", [cyl("pole", fx, fy, QUAY, QUAY + 9.0, 0.07, STEEL, vertices=8),
-                             box("base", fx - 0.5, fx + 0.5, fy - 0.5, fy + 0.5, QUAY, QUAY + 0.3, CONCRETE),
-                             ball(fx, fy, QUAY + 9.05, 0.12, STEEL)])
-    # Lá cờ: lưới chia ô để web uốn sóng; gốc tọa độ ở mép cán cờ, lá cờ kéo theo +X
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=12, y_subdivisions=6, size=1, location=(0, 0, 0))
-    cloth = bpy.context.object
-    cloth.name = f"Co_{i + 1}"
-    cloth.scale = (2.4, 1.6, 1)
-    cloth.rotation_euler = (math.pi / 2, 0, 0)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    for v in cloth.data.vertices:
-        v.co.x += 1.2  # mép trái của lá cờ nằm ở gốc (cán cờ)
-    cloth.data.materials.append(FLAG_RED)
-    stars = [star_mesh("star", 1.2, side * 0.02, 0.0, 0.48, FLAG_STAR) for side in (-1, 1)]
-    cloth = join(f"Co_{i + 1}", [cloth] + stars)
-    cloth.location = (fx + 0.07, fy, QUAY + 8.7 - 0.8)
-    FLAGS.append(cloth)
-# Lán của ngư dân phía ngoài cùng
-for i, x in enumerate((-100, -90)):
-    join(f"Lan_ngu_dan_{i + 1}", [box("wall", x, x + 8, 4, 10, QUAY, QUAY + 2.4, CONCRETE_DARK), box("roof", x - 0.4, x + 8.4, 3.5, 10.5, QUAY + 2.4, QUAY + 2.65, ROOF_GREEN)])
-
-# ---------- Cầu cảng bê tông ----------
-PIER_X0, PIER_X1 = -66.5, -62.5
-deck = [box("walkway", PIER_X0, PIER_X1, -26, 0.6, QUAY - 0.5, QUAY, CONCRETE),
-        box("head", -86, PIER_X1, -34, -26, QUAY - 0.6, QUAY, CONCRETE)]
-for y in range(-24, 0, 6):
-    for x in (PIER_X0 + 0.5, PIER_X1 - 0.5):
-        deck.append(box("pile", x - 0.5, x + 0.5, y - 0.5, y + 0.5, -2.5, QUAY - 0.5, CONCRETE_DARK))
-for x in range(-85, -62, 5):
-    for y in (-33, -27):
-        deck.append(box("pile", x - 0.7, x + 0.7, y - 0.7, y + 0.7, -2.5, QUAY - 0.6, CONCRETE_DARK))
-    deck.append(box("beam", x - 0.7, x + 0.7, -33.7, -26.3, QUAY - 1.5, QUAY - 0.6, CONCRETE_DARK))
-join("Cau_cang_be_tong", deck)
-stripes = []
-for i, x in enumerate(range(-86, -63, 1)):
-    stripes.append(box("s", x, x + 1, -34.15, -34.0, QUAY - 0.45, QUAY, BUOY if i % 2 == 0 else BLACK))
-join("Mep_vang_den", stripes)
-railing("Lan_can_cau_1", -26, 0.3, PIER_X0 + 0.15, QUAY, along="y")
-railing("Lan_can_cau_2", -26, 0.3, PIER_X1 - 0.15, QUAY, along="y")
-railing("Lan_can_dau_cau", -86, -67.5, -26.2, QUAY)
-pier_tyres = []
-for x in range(-84, -63, 4):
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.5, minor_radius=0.19, major_segments=12, minor_segments=6,
-                                     location=(x, -34.3, 1.6), rotation=(math.pi / 2, 0, 0))
-    bpy.context.object.data.materials.append(BLACK)
-    pier_tyres.append(bpy.context.object)
-join("Lop_cau_cang", pier_tyres)
-# Cột đèn pha cao ở gốc cầu và cột đèn thấp
-join("Cot_den_pha", [cyl("pole", -58, 2.5, QUAY, QUAY + 17, 0.16, STEEL, radius_top=0.09), box("lamp", -59, -57, 2.2, 2.8, QUAY + 17, QUAY + 17.4, STEEL)])
-join("Cot_den_thap", [cyl("pole", -33, 2.5, QUAY, QUAY + 9, 0.1, STEEL), box("lamp", -33.6, -32.4, 2.3, 2.7, QUAY + 9, QUAY + 9.2, STEEL)])
-
-# ---------- Cột viễn thông sau bến ----------
-mast = []
-MX, MY = 62, 34
-mz = hill_height(MX, MY)
-for i in range(15):
-    z0 = mz + i * 3
-    w = 1.6 - i * 0.085
-    colour = MAST_RED if i % 2 == 0 else WHITE
-    for dx, dy in ((-1, -1), (1, -1), (0, 1)):
-        mast.append(box("leg", MX + dx * w / 2 - 0.07, MX + dx * w / 2 + 0.07, MY + dy * w / 2 - 0.07, MY + dy * w / 2 + 0.07, z0, z0 + 3, colour))
-    mast.append(box("brace", MX - w / 2, MX + w / 2, MY - w / 2 - 0.04, MY - w / 2 + 0.04, z0 + 2.9, z0 + 3.0, colour))
-mast.append(box("antenna", MX - 0.25, MX + 0.25, MY - 0.25, MY + 0.25, mz + 41, mz + 44, WHITE))
-join("Cot_vien_thong", mast)
-
-# ---------- Đồ vật trên bến, ở tầm mắt người đi bộ ----------
-# Cọc neo đen dọc mép bến khu tàu khách
-bollards = []
-for x in list(range(-48, 46, 8)) + list(range(57, 110, 8)):
-    bollards.append(cyl("bollard", x, 1.0, QUAY, QUAY + 0.55, 0.22, BOLLARD, vertices=10))
-    bollards.append(cyl("bollard_cap", x, 1.0, QUAY + 0.55, QUAY + 0.68, 0.3, BOLLARD, vertices=10))
-join("Coc_neo", bollards)
-
-# Ghế đá quay ra biển (bỏ khoảng có hàng quán và bậc lên xuống tàu)
-benches = []
-for x in (-44, -36, -26, -16, 36, 58, 70, 84, 98):
-    benches += [box("seat", x, x + 2.0, 4.6, 5.1, QUAY + 0.38, QUAY + 0.48, BENCH_STONE),
-                box("leg", x + 0.15, x + 0.45, 4.65, 5.05, QUAY, QUAY + 0.38, BENCH_STONE),
-                box("leg", x + 1.55, x + 1.85, 4.65, 5.05, QUAY, QUAY + 0.38, BENCH_STONE)]
-join("Ghe_da", benches)
-
-# Cột đèn đường dọc bến, có bóng sáng để dùng cho cảnh ban đêm
-poles, lamps = [], []
-for x in range(-54, 112, 14):
-    if 44 < x < 56:
-        continue
-    poles.append(cyl("pole", x, 5.7, QUAY, QUAY + 5.2, 0.07, STEEL, vertices=8))
-    poles.append(box("arm", x - 0.05, x + 0.05, 5.0, 5.75, QUAY + 5.1, QUAY + 5.2, STEEL))
-    lamps.append(box("lamp", x - 0.22, x + 0.22, 4.75, 5.15, QUAY + 4.95, QUAY + 5.1, LAMP_GLOW))
-join("Cot_den_ben", poles)
-join("Bong_den_ben", lamps)
-
-# Thùng rác và chậu cây
-bins = []
-for x in (-40, -12, 34, 56.5, 74, 96):
-    bins.append(cyl("bin", x, 5.3, QUAY, QUAY + 0.9, 0.3, BIN_GREEN, vertices=10))
-join("Thung_rac", bins)
-pots = []
-for x in (44.0, 55.8, 70.0, 92.6):
-    pots.append(cyl("pot", x, 5.6, QUAY, QUAY + 0.6, 0.45, POT, vertices=10))
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.6, location=(x, 5.6, QUAY + 1.05))
-    bpy.context.object.data.materials.append(LEAF_LIGHT)
-    pots.append(bpy.context.object)
-join("Chau_cay", pots)
-
-# Phao cứu sinh treo cạnh bậc xuống tàu
-for i, x in enumerate((45.6, 54.4)):
-    join(f"Gia_phao_{i + 1}", [box("post", x - 0.06, x + 0.06, 0.9, 1.02, QUAY, QUAY + 1.6, WOOD)])
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.34, minor_radius=0.09, major_segments=14, minor_segments=6,
-                                     location=(x, 0.84, QUAY + 1.25), rotation=(math.pi / 2, 0, 0))
-    bpy.context.object.data.materials.append(ORANGE)
-    bpy.context.object.name = f"Phao_cuu_sinh_{i + 1}"
-
-# Vạch giữa đường ven bờ và vạch qua đường từ bậc tàu sang nhà chờ
-lines = [box("dash", x, x + 3, 9.17, 9.33, QUAY + 0.02, QUAY + 0.04, ROAD_LINE) for x in range(-108, 118, 6) if not 46 < x < 56]
-lines += [box("zebra", x, x + 0.5, 6.1, 12.4, QUAY + 0.02, QUAY + 0.04, ROAD_LINE) for x in (47.0, 48.0, 49.0, 50.0, 51.0, 52.0)]
-join("Vach_duong", lines)
-
-# ---------- Cây ----------
-tree_parts = []
-for _ in range(190):
-    x = random.uniform(-108, 118)
-    y = random.uniform(16, 126)
-    near_building = any(ax - 4 < x < bx + 4 and ay - 4 < y < by + 6 for ax, bx, ay, by in
-                        ((-2, 14, 22, 33), (-16, -6, 16, 24), (20, 27, 20, 27), (36, 46, 22, 31), (-30, -17, 14, 25), (-47, -35, 15, 24), (-60, -49, 15, 23), (71, 92, 7, 14)))
-    if near_building or (36 < x < 100 and y < 22):
-        continue
-    tree_parts += tree(x, y, size=random.uniform(0.9, 1.5), pine=random.random() < 0.4)
-# Hàng cây che bóng dọc mép bến
-for x in (-10, 2, 15, 27, 36, 58, 66, 100, 108):
-    tree_parts += tree(x, 13.2, size=1.25)
-join("Cay_coi", tree_parts)
-
-# ---------- Thuyền ----------
-# Thuyền, phao và lá cờ là vật thể động: xuất riêng ra cang_van_gia_dong.glb để web cho dập dềnh, bay phấp phới.
 DYNAMIC = list(FLAGS)
-DYNAMIC.append(passenger_boat("Tau_Vinh_Thuc_08", 22, -19, 4, BOAT_YELLOW, "VĨNH THỰC 08"))
-# Tàu 06 là tàu khách ra vào: web cho chạy từ ngoài khơi vào cập cầu dẫn rồi rời bến.
-DYNAMIC.append(passenger_boat("Tau_Vinh_Thuc_06", -8, -60, 172, BOAT_YELLOW, "VĨNH THỰC 06"))
-DYNAMIC.append(passenger_boat("Tau_Khanh_Hai", 66, -9, 3, BOAT_RED, "KHÁNH HẢI", length=11))
-for i, (x, y, heading) in enumerate(((45.2, -12, 75), (45.0, -18, 80), (44.8, -24, 78), (44.9, -30, 82), (54.8, -14, 105), (55.0, -21, 100),
-                                     (38, -8, 8), (30, -46, 30), (84, -30, 200))):
-    DYNAMIC.append(open_boat(f"Xuong_xanh_{i + 1:02d}", x, y, heading))
-# Tàu công tác vỏ xanh cập cầu cảng
-tug = [hull_mesh("hull", 16, 4.6, 2.0, BOAT_BLUE)]
-tug.append(box("deck", -7.2, 5.5, -2.1, 2.1, 1.9, 2.05, CONCRETE_DARK))
-tug.append(box("cabin", -1.5, 4.0, -1.6, 1.6, 2.05, 4.6, BOAT_WHITE))
-tug.append(box("glass", -1.55, 4.05, -1.62, 1.62, 3.4, 4.1, GLASS))
-tug.append(box("mast", 1.1, 1.3, -0.1, 0.1, 4.6, 7.2, STEEL))
-tug.append(box("cargo", -6.5, -3, -1.2, 1.2, 2.05, 2.8, BOAT_BLUE))
-DYNAMIC.append(place(join("Tau_cong_tac", tug), -74, -37.4, -0.2, 180))
-# Phao neo: mỗi phao là một vật thể riêng, gốc ở tâm phao
-for i, (x, y) in enumerate(((8, -30), (10.2, -30.6), (35, -38), (-25, -48), (70, -40), (95, -22))):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.75, location=(x, y, 0.15))
-    buoy = bpy.context.object
-    buoy.name = f"Phao_neo_{i + 1}"
-    buoy.scale.x = 1.25
-    buoy.data.materials.append(BUOY)
-    DYNAMIC.append(buoy)
+# Phà một lưỡi: web cho chạy từ ngoài khơi vào cập bến nghiêng (mũi hướng Nam) rồi rời bến.
+DYNAMIC.append(ferry("Pha_Vinh_Thuc_01", -60, 330, -100))
+# Ca nô khách: tàu 06 chạy tuyến Mũi Ngọc ↔ Vạn Gia (web điều khiển), tàu 08 đậu ở phao.
+DYNAMIC.append(passenger_boat("Tau_Vinh_Thuc_06", 140, 380, 200, BOAT_YELLOW, "VĨNH THỰC 06"))
+DYNAMIC.append(passenger_boat("Tau_Vinh_Thuc_08", 22, 38.4, 180, BOAT_YELLOW, "VĨNH THỰC 08"))
+DYNAMIC.append(passenger_boat("Tau_Khanh_Hai", -19, 38.4, 0, BOAT_RED, "KHÁNH HẢI", length=11))
+# Thuyền cá trong khu neo đậu (sau đê chắn sóng)
+spots = [(-545, -62, 85), (-538, -62, 92), (-531, -62, 88), (-524, -61, 95), (-517, -62, 90), (-510, -61, 84), (-503, -62, 93),
+         (-490, -60, 80), (-546, -42, 10), (-540, -30, 15), (-525, -40, 200), (-512, -34, 170), (-498, -44, 130), (-485, -28, 60)]
+for i, (x, y, h) in enumerate(spots):
+    if i < 8:
+        DYNAMIC.append(fishing_boat(f"Tau_ca_{i + 1:02d}", x, y, h, length=random.uniform(12, 16),
+                                    colour=random.choice((BOAT_GREEN, BOAT_BLUE, HULL_GREEN))))
+    else:
+        DYNAMIC.append(open_boat(f"Xuong_{i + 1:02d}", x, y, h, colour=random.choice((BOAT_BLUE, BOAT_GREEN))))
+# Phao luồng Vạn Gia (đáy luồng 120 m, chạy dọc eo): phao đỏ phía Bắc, phao xanh phía bờ đảo.
+
+
+def lateral_buoy(name, x, y, colour, can=True):
+    parts = [cyl("float", x, y, -0.6, 1.0, 1.2, colour, vertices=12),
+             cyl("tower", x, y, 1.0, 3.2, 0.5, colour, vertices=8, radius_top=0.3 if can else 0.05),
+             ball(x, y, 3.5, 0.25, LAMP_GLOW)]
+    obj = join(name, parts)
+    return obj
+
+
+for i, x in enumerate(range(-650, 451, 220)):
+    DYNAMIC.append(lateral_buoy(f"Phao_luong_xanh_{i + 1}", x, 120, BUOY_GREEN, can=False))
+    DYNAMIC.append(lateral_buoy(f"Phao_luong_do_{i + 1}", x + 60, 240, BUOY_RED))
+DYNAMIC.append(lateral_buoy("Phao_vung_quay", -290, 60, M("Phao_vang", "#F4C21A", roughness=0.5)))
 
 # ---------- Ánh sáng, nền trời ----------
 world = bpy.data.worlds.new("Troi")
 scene.world = world
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.74, 0.95, 1)
-world.node_tree.nodes["Background"].inputs[1].default_value = 1.1
+bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
+bg.inputs[0].default_value = (0.55, 0.74, 0.95, 1)
+bg.inputs[1].default_value = 1.1
 sun_data = bpy.data.lights.new("Mat_troi", "SUN")
 sun_data.energy = 4.0
 sun_data.angle = math.radians(2)
 sun = bpy.data.objects.new("Mat_troi", sun_data)
 scene.collection.objects.link(sun)
-sun.rotation_euler = (math.radians(52), 0, math.radians(-150))
+sun.rotation_euler = (math.radians(50), 0, math.radians(30))
 
 # ---------- Lưu, xuất và dựng ảnh xem trước ----------
 # Vật thể động: đổ màu vật liệu vào màu đỉnh rồi dùng chung một vật liệu, để mỗi chiếc thuyền chỉ tốn
@@ -680,25 +1206,28 @@ DYNAMIC_MAT.use_nodes = True
 _nodes = DYNAMIC_MAT.node_tree.nodes
 _attr = _nodes.new("ShaderNodeVertexColor")
 _attr.layer_name = "Col"
-DYNAMIC_MAT.node_tree.links.new(_attr.outputs["Color"], _nodes["Principled BSDF"].inputs["Base Color"])
-_nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
+DYNAMIC_MAT.node_tree.links.new(_attr.outputs["Color"], principled(DYNAMIC_MAT).inputs["Base Color"])
+principled(DYNAMIC_MAT).inputs["Roughness"].default_value = 0.6
+
 
 def bake_vertex_colors(obj):
     mesh = obj.data
     colors = mesh.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
     for polygon in mesh.polygons:
         source = mesh.materials[polygon.material_index]
-        color = source.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value
+        color = principled(source).inputs["Base Color"].default_value
         for loop in polygon.loop_indices:
             colors.data[loop].color = color
     mesh.color_attributes.active_color = colors
     mesh.materials.clear()
     mesh.materials.append(DYNAMIC_MAT)
 
+
 for obj in DYNAMIC:
     bake_vertex_colors(obj)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "cang_van_gia.blend"))
+
 
 def export(filename, objects):
     bpy.ops.object.select_all(action="DESELECT")
@@ -711,6 +1240,7 @@ def export(filename, objects):
     except TypeError:
         bpy.ops.export_scene.gltf(**options)
 
+
 dynamic_names = {obj.name for obj in DYNAMIC}
 export("cang_van_gia.glb", [o for o in scene.objects if o.type == "MESH" and o.name not in dynamic_names])
 export("cang_van_gia_dong.glb", DYNAMIC)
@@ -719,24 +1249,23 @@ camera_data = bpy.data.cameras.new("May_anh")
 camera = bpy.data.objects.new("May_anh", camera_data)
 scene.collection.objects.link(camera)
 scene.camera = camera
-camera_data.clip_end = 2000
+camera_data.clip_end = 4000
 engines = [item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
-scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else ("BLENDER_EEVEE" if "BLENDER_EEVEE" in engines else engines[0])
 scene.render.resolution_x, scene.render.resolution_y = 1600, 900
 scene.view_settings.view_transform = "Standard"
 
 VIEWS = {
-    "1_toan_canh_tu_bien": ((5, -150, 26), (5, 10, 8), 35),
-    "2_tren_cao": ((40, -120, 110), (0, 5, 0), 30),
-    "3_ben_tau_khach": ((66, -52, 9), (55, 6, 6), 32),
-    "4_cau_cang_va_tram": ((-112, -78, 15), (-62, -6, 5), 32),
-    "5_ke_va_biet_thu": ((16, -62, 7), (8, 18, 10), 35),
-    # Tầm mắt người đi bộ (1,6 m) ở đầu bậc tàu khách, nhìn về nhà chờ và phòng vé
-    "6_tam_mat_dau_bac": ((47, 2.5, QUAY + 1.6), (72, 9, QUAY + 1.5), 24),
-    "7_tam_mat_hang_quan": ((-2, 3.4, QUAY + 1.6), (30, 4, QUAY + 1.4), 22),
-    # Kiến trúc: dãy nhà hải quan và trạm, biệt thự vàng có ban công
-    "8_hai_quan_va_tram": ((-30, -14, QUAY + 4), (-38, 18, QUAY + 5), 28),
-    "9_biet_thu_ban_cong": ((10, -6, QUAY + 5), (6, 26, QUAY + 9), 30),
+    "1_toan_canh_tu_bien": ((160, 460, 170), (-180, -70, 0), 26),
+    "2_tren_cao": ((-150, 80, 620), (-150, -70, 0), 22),
+    "3_ben_hanh_khach": ((70, 95, 28), (4, -22, 6), 26),
+    "4_ben_pha": ((-30, 30, 22), (-95, -80, 2), 26),
+    "5_ben_tong_hop": ((-180, 110, 45), (-340, -60, 10), 26),
+    "6_kho_bai": ((-120, -40, 35), (-330, -115, 5), 26),
+    "7_neo_dau_tau_ca": ((-440, 60, 30), (-530, -45, 1), 26),
+    # Tầm mắt người đi bộ (1,6 m): từ quảng trường nhìn nhà ga; trên mép bến tổng hợp nhìn tàu và cẩu
+    "8_tam_mat_quang_truong": ((4, -2, QUAY + 1.6), (4, -40, QUAY + 6), 22),
+    "9_tam_mat_ben_tong_hop": ((-260, -48, QUAY + 1.6), (-360, -30, QUAY + 9), 22),
 }
 for name, (position, target, lens) in VIEWS.items():
     camera.location = position
@@ -745,5 +1274,7 @@ for name, (position, target, lens) in VIEWS.items():
     scene.render.filepath = os.path.join(OUT, f"preview_{name}.png")
     bpy.ops.render.render(write_still=True)
 
-triangles = sum(len(p.vertices) - 2 for o in scene.objects if o.type == "MESH" for p in o.data.polygons)
-print(f"CANG_VAN_GIA_OK objects={len([o for o in scene.objects if o.type == 'MESH'])} triangles={triangles} engine={scene.render.engine}")
+meshes = [o for o in scene.objects if o.type == "MESH"]
+triangles = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes)
+dyn_tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in DYNAMIC)
+print(f"CANG_VAN_GIA_OK objects={len(meshes)} triangles={triangles} dynamic_triangles={dyn_tris} engine={scene.render.engine}")

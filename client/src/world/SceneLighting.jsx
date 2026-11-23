@@ -53,8 +53,13 @@ export function SceneLighting() {
     current.fogNear = 380;
     current.fogFar = 1500;
   }
-  // Cảng Vạn Gia trải dài hơn 200 m dọc bờ, cần vùng bóng rộng hơn trường.
-  const shadowExtent = isIsland ? 72 : worldScope === 'vangia' ? 80 : 55;
+  // Cảng Vạn Gia quy hoạch trải gần 1 km dọc bờ: lùi sương mù để thấy được cả bến tổng hợp lẫn khu neo đậu.
+  if (worldScope === 'vangia') {
+    current.fogNear = timeOfDay === 'night' ? 120 : 260;
+    current.fogFar = timeOfDay === 'night' ? 520 : 1200;
+  }
+  // Bóng đổ tập trung quanh bến hành khách (điểm xuống ca nô) để giữ bản đồ bóng đủ nét.
+  const shadowExtent = isIsland ? 72 : worldScope === 'vangia' ? 90 : 55;
 
   return (
     <>

@@ -117,32 +117,32 @@ export const PRESET_VIEWS = {
 
 export const ACTIVE_ISLAND_VIEWS = GEO_MAP_ENABLED ? GEO_ISLAND_PRESET_VIEWS : ISLAND_PRESET_VIEWS;
 
-// Cảng Vạn Gia 1:1. Gốc tọa độ ở đầu bậc tàu khách, biển ở phía +Z, đồi ở phía -Z.
+// Cảng Vạn Gia 1:1 (quy hoạch 2030). Gốc tọa độ ở điểm bến Vạn Gia thật, x hướng Đông, z hướng Nam (biển ở phía -Z).
 export const VAN_GIA_PRESET_VIEWS = {
   vg_overview: {
-    pos: new THREE.Vector3(-30, 38, 120),
-    target: new THREE.Vector3(-35, 2, -6),
+    pos: new THREE.Vector3(120, 150, -420),
+    target: new THREE.Vector3(-180, 0, 60),
     name: '⚓ Toàn cảng từ biển',
   },
   vg_terminal: {
-    pos: new THREE.Vector3(16, 7, 52),
-    target: new THREE.Vector3(5, 2, -4),
-    name: '🚤 Bến tàu khách',
+    pos: new THREE.Vector3(60, 22, -90),
+    target: new THREE.Vector3(4, 4, 22),
+    name: '🚤 Bến hành khách',
   },
-  vg_shelter: {
-    pos: new THREE.Vector3(12, 9, 20),
-    target: new THREE.Vector3(30, 1.5, -8),
-    name: '🎫 Nhà chờ & phòng vé',
+  vg_ferry: {
+    pos: new THREE.Vector3(-35, 18, -25),
+    target: new THREE.Vector3(-95, 0, 80),
+    name: '⛴️ Bến phà',
   },
-  vg_shops: {
-    pos: new THREE.Vector3(-30, 6, 40),
-    target: new THREE.Vector3(-38, 2, -4),
-    name: '☕ Kè & hàng quán',
+  vg_cargo: {
+    pos: new THREE.Vector3(-170, 40, -110),
+    target: new THREE.Vector3(-330, 6, 60),
+    name: '🏗️ Bến tổng hợp',
   },
-  vg_pier: {
-    pos: new THREE.Vector3(-150, 16, 66),
-    target: new THREE.Vector3(-108, 1, 6),
-    name: '🏗️ Cầu cảng & Trạm Vạn Gia',
+  vg_fishing: {
+    pos: new THREE.Vector3(-440, 28, -60),
+    target: new THREE.Vector3(-525, 0, 45),
+    name: '🎣 Khu neo đậu tàu cá',
   },
 };
 
@@ -230,7 +230,7 @@ export function CameraController() {
           enableDamping
           dampingFactor={0.06}
           minDistance={worldScope === 'island' ? 12 : 2.5}
-          maxDistance={worldScope === 'island' ? (GEO_MAP_ENABLED ? 600 : 180) : worldScope === 'lighthouse' || worldScope === 'vangia' ? 260 : 120}
+          maxDistance={worldScope === 'island' ? (GEO_MAP_ENABLED ? 600 : 180) : worldScope === 'vangia' ? 700 : worldScope === 'lighthouse' ? 260 : 120}
           maxPolarAngle={Math.PI / 2 - 0.05}
         />
       )}

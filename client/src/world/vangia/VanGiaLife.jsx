@@ -8,29 +8,49 @@ import { campusGroundAt } from '../campusCollision';
 import { useStore } from '../../store/useStore';
 import { VAN_GIA_OFFSET } from './layout';
 
-// Cảng Vạn Gia "sống": thuyền và phao dập dềnh, cờ bay, tàu khách ra vào cập cầu dẫn,
+// Cảng Vạn Gia "sống": thuyền và phao dập dềnh, cờ bay, phà và ca nô khách ra vào bến,
 // mòng biển lượn và người đi lại trên bến. Vật thể động nằm trong cang_van_gia_dong.glb
 // (sinh bởi assets/landmarks/cang_van_gia/build_cang_van_gia.py).
 
-const FERRY = 'Tau_Vinh_Thuc_06';
 const deg = (value) => (value * Math.PI) / 180;
-const FERRY_HEADING0 = deg(172); // Hướng của tàu 06 trong Blender (mũi tàu theo +X, quay quanh trục đứng)
-const DOCK_HEADING = deg(90); // Mũi tàu hướng vào bờ khi cập cầu dẫn
 
-// Tuyến tàu khách, tọa độ (x, z) trong hệ của mô hình Blender sau khi xuất glTF: (x Blender, -y Blender).
-const ROUTE_IN = [[-8, 60], [28, 72], [55.6, 56], [55.6, 33]]; // ngoài khơi -> cập mạn đông cầu dẫn
-const ROUTE_BACK = [[55.6, 33], [55.6, 45]]; // lùi ra khỏi cầu dẫn, mũi vẫn hướng vào bờ
-const ROUTE_OUT = [[55.6, 45], [30, 74], [-8, 60]]; // quay đầu ra khơi
-// Lịch một vòng (giây): chờ ngoài khơi, chạy vào, đậu đón khách, lùi ra, chạy ra khơi.
-const FERRY_PLAN = [
-  { until: 6, mode: 'wait', at: ROUTE_IN[0], heading: FERRY_HEADING0 },
-  { until: 34, mode: 'travel', path: ROUTE_IN },
-  { until: 56, mode: 'wait', at: ROUTE_IN[3], heading: DOCK_HEADING },
-  { until: 62, mode: 'reverse', path: ROUTE_BACK, heading: DOCK_HEADING },
-  { until: 88, mode: 'travel', path: ROUTE_OUT },
-  { until: 94, mode: 'wait', at: ROUTE_IN[0], heading: FERRY_HEADING0 },
-];
-const FERRY_CYCLE = FERRY_PLAN[FERRY_PLAN.length - 1].until;
+// Tàu chạy theo lịch: tọa độ (x, z) trong cảnh (x = X Blender, z = -Y Blender).
+// Hướng tàu đo như trong Blender: góc ngược chiều kim đồng hồ từ trục Đông, mũi tàu theo +X của mô hình.
+// Lịch một vòng (giây): chờ ngoài khơi, chạy vào, đậu đón khách, lùi ra, chạy ra khơi, chờ.
+function shuttle({ heading0, dockHeading, routeIn, routeBack, routeOut, times }) {
+  const [wait, inbound, docked, back, outbound, rest] = times;
+  let t = 0;
+  const plan = [
+    { until: (t += wait), mode: 'wait', at: routeIn[0], heading: heading0 },
+    { until: (t += inbound), mode: 'travel', path: routeIn },
+    { until: (t += docked), mode: 'wait', at: routeIn[routeIn.length - 1], heading: dockHeading },
+    { until: (t += back), mode: 'reverse', path: routeBack, heading: dockHeading },
+    { until: (t += outbound), mode: 'travel', path: routeOut },
+    { until: (t += rest), mode: 'wait', at: routeOut[routeOut.length - 1], heading: heading0 },
+  ];
+  return { heading0, plan, cycle: t };
+}
+
+const SHUTTLES = {
+  // Phà một lưỡi: vào vụng, mũi hướng Nam, hạ lưỡi lên bến nghiêng.
+  Pha_Vinh_Thuc_01: shuttle({
+    heading0: deg(-100),
+    dockHeading: deg(-90),
+    routeIn: [[-60, -330], [-82, -160], [-93, -70], [-93, 20]],
+    routeBack: [[-93, 20], [-93, -40]],
+    routeOut: [[-93, -40], [-50, -190], [-60, -330]],
+    times: [8, 70, 40, 16, 55, 8],
+  }),
+  // Ca nô khách tuyến Mũi Ngọc ↔ Vạn Gia: cập mạn phía Bắc phao nổi.
+  Tau_Vinh_Thuc_06: shuttle({
+    heading0: deg(200),
+    dockHeading: deg(180),
+    routeIn: [[140, -380], [60, -110], [22, -47], [0, -38.4]],
+    routeBack: [[0, -38.4], [10, -48]],
+    routeOut: [[10, -48], [60, -120], [140, -380]],
+    times: [6, 34, 24, 6, 30, 6],
+  }),
+};
 
 function pathLength(path) {
   let total = 0;
@@ -56,10 +76,10 @@ function samplePath(path, fraction) {
 const smooth = (t) => t * t * (3 - 2 * t);
 const angleDelta = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-// Vị trí và hướng mong muốn của tàu khách tại thời điểm `time` trong vòng.
-function ferryTarget(time) {
+// Vị trí và hướng mong muốn của một tàu tại thời điểm `time` trong vòng.
+function shuttleTarget({ plan, heading0 }, time) {
   let start = 0;
-  for (const step of FERRY_PLAN) {
+  for (const step of plan) {
     if (time < step.until) {
       const fraction = smooth((time - start) / (step.until - start));
       if (step.mode === 'wait') return { position: step.at, heading: step.heading };
@@ -72,7 +92,7 @@ function ferryTarget(time) {
     }
     start = step.until;
   }
-  return { position: ROUTE_IN[0], heading: FERRY_HEADING0 };
+  return { position: plan[0].at, heading: heading0 };
 }
 
 // Số giả ngẫu nhiên ổn định theo tên, để mỗi thuyền dập dềnh lệch nhịp nhau.
@@ -142,38 +162,37 @@ function Harbor() {
         pivot,
         base: pivot.position.clone(),
         phase: phaseOf(node.name),
-        kind: node.name === FERRY ? 'ferry' : node.name.startsWith('Phao_') ? 'buoy' : 'boat',
+        kind: SHUTTLES[node.name] ? 'shuttle' : node.name.startsWith('Phao_') ? 'buoy' : 'boat',
+        route: SHUTTLES[node.name] || null,
+        heading: SHUTTLES[node.name]?.heading0 ?? 0,
       });
     }
     scene.userData.vanGiaItems = list;
     return list;
   }, [scene]);
 
-  const ferry = useRef({ heading: FERRY_HEADING0 });
-
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
     flagTime.value = t;
     for (const item of items) {
-      const { pivot, base, phase, kind } = item;
+      const { pivot, base, phase, kind, route } = item;
       const speed = kind === 'buoy' ? 1.7 : 1.1;
       const lift = Math.sin(t * speed + phase) * (kind === 'buoy' ? 0.12 : 0.07);
       pivot.rotation.x = Math.sin(t * speed * 0.8 + phase) * 0.022;
       pivot.rotation.z = Math.sin(t * speed * 0.6 + phase * 1.7) * 0.03;
-      if (kind !== 'ferry') {
+      if (kind !== 'shuttle') {
         pivot.position.y = base.y + lift;
         continue;
       }
-      const target = ferryTarget(t % FERRY_CYCLE);
+      const target = shuttleTarget(route, t % route.cycle);
       pivot.position.set(target.position[0], base.y + lift * 0.6, target.position[1]);
-      const state = ferry.current;
       if (target.heading !== null) {
         // Bẻ lái từ từ, tối đa khoảng 30° mỗi giây
-        const turn = angleDelta(state.heading, target.heading);
-        state.heading += Math.sign(turn) * Math.min(Math.abs(turn), 0.55 * Math.min(delta, 0.1));
-        state.heading = Math.atan2(Math.sin(state.heading), Math.cos(state.heading)); // giữ trong (-π, π]
+        const turn = angleDelta(item.heading, target.heading);
+        item.heading += Math.sign(turn) * Math.min(Math.abs(turn), 0.55 * Math.min(delta, 0.1));
+        item.heading = Math.atan2(Math.sin(item.heading), Math.cos(item.heading)); // giữ trong (-π, π]
       }
-      pivot.rotation.y = state.heading - FERRY_HEADING0;
+      pivot.rotation.y = item.heading - route.heading0;
     }
   });
 
@@ -182,12 +201,13 @@ function Harbor() {
 
 // Mòng biển: một InstancedMesh hình chữ V, vỗ cánh bằng cách co giãn theo chiều đứng. Tọa độ cảnh (đã dời gốc).
 const GULLS = [
-  { center: [4, 18], radius: 14, height: 10, speed: 0.28, phase: 0 },
-  { center: [4, 18], radius: 20, height: 13, speed: -0.2, phase: 2 },
-  { center: [-12, 24], radius: 10, height: 8.5, speed: 0.34, phase: 4 },
-  { center: [-112, 16], radius: 12, height: 10, speed: 0.3, phase: 1 },
-  { center: [-112, 16], radius: 18, height: 13, speed: -0.22, phase: 3 },
-  { center: [26, 8], radius: 16, height: 14, speed: 0.2, phase: 5 },
+  { center: [6, -30], radius: 14, height: 10, speed: 0.28, phase: 0 },
+  { center: [6, -30], radius: 22, height: 14, speed: -0.2, phase: 2 },
+  { center: [-93, -10], radius: 16, height: 11, speed: 0.3, phase: 4 },
+  { center: [-300, -20], radius: 18, height: 16, speed: 0.24, phase: 1 },
+  { center: [-300, -20], radius: 26, height: 20, speed: -0.18, phase: 3 },
+  { center: [-520, 45], radius: 15, height: 9, speed: 0.32, phase: 5 },
+  { center: [-520, 45], radius: 21, height: 12, speed: -0.25, phase: 6 },
 ];
 
 // Hình con mòng biển (đầu chim theo +Z, sải cánh 2 m, lớn hơn chim thật một chút để còn thấy từ xa):
@@ -266,17 +286,17 @@ function Gulls() {
 }
 
 // Người dân Cảng Vạn Gia (mô hình Meshy, scripts/generate-port-people-meshy.mjs), tọa độ cảnh (đã dời gốc;
-// mặt bến cao 0). Mỗi người đi qua lại giữa các điểm, dừng một lúc ở hai đầu; một điểm duy nhất = đứng yên.
+// mặt bến cao 0, z hướng Nam). Mỗi người đi qua lại giữa các điểm, dừng một lúc ở hai đầu; một điểm duy nhất = đứng yên.
 // Mô hình Meshy nhìn về +Z khi chưa xoay, giống nhân vật khách du lịch của người chơi.
 const PEOPLE = [
-  // Khách vừa lên bờ: từ đầu bậc tàu khách qua vạch sang đường tới nhà chờ
-  { model: 'portKhachDuLich', route: [[1, -1], [8, -5], [27, -8]], speed: 1.05, pause: 5 },
-  // Nhân viên bến tàu đi lại trên cầu dẫn
-  { model: 'portNhanVienBen', route: [[0, 11], [0, 36]], speed: 1.0, pause: 6 },
-  // Ngư dân dạo ra cầu cảng bê tông
-  { model: 'portNguDan', route: [[-114.5, 3], [-114.5, 26]], speed: 0.9, pause: 8 },
-  // Chị bán hàng đứng sau quầy của quán đầu tiên ven kè, nhìn ra biển
-  { model: 'portBanHang', route: [[-49, -4.1]], facing: 0 },
+  // Khách vừa lên bờ: từ phao nổi theo cầu dẫn lên quảng trường trước nhà ga
+  { model: 'portKhachDuLich', route: [[6, -22], [6, -1], [4, 14]], speed: 1.05, pause: 5 },
+  // Nhân viên bến đi dọc phao nổi
+  { model: 'portNhanVienBen', route: [[-10, -31], [22, -31]], speed: 1.0, pause: 6 },
+  // Ngư dân đi dọc cầu cá ở khu neo đậu
+  { model: 'portNguDan', route: [[-545, 77], [-492, 77]], speed: 0.9, pause: 8 },
+  // Chị bán hàng đứng trong ki-ốt cạnh quảng trường, nhìn ra biển
+  { model: 'portBanHang', route: [[-31, 27.6]], facing: Math.PI },
 ];
 
 function Person({ person, source, animations }) {

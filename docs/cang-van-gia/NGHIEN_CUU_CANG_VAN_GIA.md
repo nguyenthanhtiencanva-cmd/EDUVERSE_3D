@@ -131,9 +131,9 @@ Số thứ tự trùng với sơ đồ.
 | Sà lan, tàu hàng neo ngoài eo | Ảnh [ẢNH], QĐ 1061 [XM] | Dài 50–80 m, đặt xa bờ 400–600 m, chỉ làm cảnh nền |
 | Tàu công vụ (hải quan, biên phòng) | Báo [XM về có lực lượng]; cỡ [ĐOÁN] | Tàu vỏ xanh hoặc xám, dài 15–25 m |
 
-## 5. So với cảnh 1:1 hiện có
+## 5. So với cảnh 1:1 cũ (trước 23/11/2026)
 
-Cảnh hiện có gồm `assets/landmarks/cang_van_gia/build_cang_van_gia.py`, `client/src/world/vangia/` và `client/src/education/van-gia-stops.json`. Cảnh dựng một mặt bến thẳng dài khoảng 223 m, có bậc xuống bến tàu khách, cầu dẫn, dãy hải quan và trạm, hàng quán ven kè, cầu cảng bê tông có lan can, đồi phía sau.
+Cảnh cũ gồm `assets/landmarks/cang_van_gia/build_cang_van_gia.py`, `client/src/world/vangia/` và `client/src/education/van-gia-stops.json`. Cảnh dựng một mặt bến thẳng dài khoảng 223 m, có bậc xuống bến tàu khách, cầu dẫn, dãy hải quan và trạm, hàng quán ven kè, cầu cảng bê tông có lan can, đồi phía sau.
 
 Đối chiếu với ảnh vệ tinh:
 
@@ -156,6 +156,27 @@ Khung cảnh đề xuất rộng khoảng 600 × 350 m (x từ −300 đến +25
 | Dãy nhà ống | 15–20 căn, mặt tiền 4–6 m | Dùng lại kiểu nhà trong `VINH_THUC_HOUSES_PLAN.md` |
 
 Giữ gốc tọa độ theo quy tắc dự án. Nếu dựng lại, nên đặt gốc cảnh ở điểm bến OSM (0, 0) để khớp với ghim trên bản đồ đảo.
+
+## 6b. Cảnh 1:1 đã dựng lại theo quy hoạch 2030 (23/11/2026)
+
+Thầy chọn dựng **cảng tương lai theo quy hoạch**. Cảnh cũ có bờ thẳng 223 m nên đã được thay hẳn. Script dựng: `assets/landmarks/cang_van_gia/build_cang_van_gia.py`. Gốc tọa độ đặt ở điểm bến OSM, trục X hướng Đông, Y hướng Bắc, mặt bến cao 3,5 m. Trên web: x hướng Đông, z hướng Nam.
+
+| Hạng mục trong cảnh | Căn cứ | Mức |
+|---|---|---|
+| Vị trí cảng, đường bờ hai đầu, đường trục Bắc–Nam | OSM, ảnh vệ tinh | [XM] |
+| Đồi phía sau | Copernicus DEM 30 m của dự án | [XM] |
+| Bến tổng hợp cho tàu đến 20.000 tấn, bến hành khách, bến thủy nội địa | QĐ 1061/QĐ-BXD | [XM] về chức năng |
+| Mép bến tổng hợp 358 m: bến 1 dài 178 m (20.000 DWT), bến 2 dài 180 m (10.000 DWT); lấn biển 30–45 m trước bãi hiện có | Ước theo cỡ tàu (tàu 20.000 DWT dài khoảng 160 m) | [ĐOÁN] |
+| 4 cẩu chân đế, 2 kho 80 × 36 m, bãi container, nhà điều hành, cổng cảng | Bố trí điển hình của bến tổng hợp | [ĐOÁN] |
+| Bến nghiêng cho phà một lưỡi, 14 × 34 m, dốc khoảng 1:7,5, có 5 làn chờ | Bến thủy nội địa 2026 (bến nghiêng BTXM) | Loại bến [XM]; kích thước và vị trí trong vụng [ĐOÁN] |
+| Nhà ga hành khách, quảng trường, phao nổi cho ca nô | Bến hành khách trong QĐ 1061 | [ĐOÁN] về hình dáng |
+| Trạm kiểm soát liên hợp (Hải quan, Biên phòng) | Có lực lượng tại cảng | [XM] về chức năng, không ghi đất quốc phòng |
+| Đường khu cảng 24 m (2 × 7,5 m, dải giữa 2 m, vỉa hè 3,5 m) | QĐ 228: 20,5–25 m | [XM] về bề rộng |
+| Khu neo đậu tàu cá có đê chắn sóng ở phía Tây | Bản đồ quy hoạch giao thông xã | Vị trí [XM]; đê [ĐOÁN] |
+| Phao luồng đỏ/xanh ngoài eo, sà lan neo chờ cách bờ 430–520 m | Luồng Vạn Gia, khu neo chuyển tải (QĐ 1061) | Vị trí phao [ĐOÁN] |
+| Phà và ca nô chạy theo lịch, thuyền cá dập dềnh | `client/src/world/vangia/VanGiaLife.jsx` | Minh họa |
+
+Thông số: khoảng 102 nghìn tam giác, trong đó 7,6 nghìn ở vật thể động. Sau khi nén, mô hình tĩnh nặng 0,86 MB và phần động 0,10 MB. Bước kiểm tra `qa_check` (profile render, eps 5 mm) đạt.
 
 ## 7. Việc cần thầy xác nhận
 
