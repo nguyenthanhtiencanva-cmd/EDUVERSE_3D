@@ -101,6 +101,7 @@ export const INTERACTABLES = {
   ],
 
   // Cảng Vạn Gia dựng theo định hướng quy hoạch đến 2030. Tọa độ cảnh: x hướng Đông, z hướng Nam, mặt bến y = 0.
+  // Điểm `npc` có `npcModel`: VanGiaLife đặt người đứng (ngồi) yên đúng tại `position`, hướng `facing`, nên [E] luôn ở cạnh NPC.
   vangia: [
     {
       id: 'vg-npc-staff',
@@ -113,6 +114,7 @@ export const INTERACTABLES = {
       actionLabel: 'Trò chuyện với nhân viên bến',
       position: [14, -2.5, -32],
       facing: Math.PI,
+      npcModel: 'portNhanVienBen',
       radius: 4.5,
       image: '/images/preview_island_overview.png',
       description:
@@ -171,6 +173,7 @@ export const INTERACTABLES = {
       actionLabel: 'Trò chuyện với người điều hành bến phà',
       position: [-80, 0, 76],
       facing: -Math.PI / 2,
+      npcModel: 'portNhanVienBen',
       radius: 4.5,
       image: '/images/preview_island_overview.png',
       description:
@@ -223,12 +226,13 @@ export const INTERACTABLES = {
       scope: 'vangia',
       kind: 'npc',
       stopId: 'vg-neo-dau',
-      speaker: 'Bác ngư dân đảo Vĩnh Thực',
+      speaker: 'Bác ngư dân ngồi câu ở cầu cá',
       title: 'Khu Neo Đậu Tàu Cá',
       category: 'NPC địa phương',
       actionLabel: 'Trò chuyện với ngư dân',
-      position: [-524, 0, 76],
+      position: [-476, 0, 73.6],
       facing: Math.PI,
+      npcModel: 'portNguDanCauCa',
       radius: 5.0,
       image: '/images/preview_island_overview.png',
       description:

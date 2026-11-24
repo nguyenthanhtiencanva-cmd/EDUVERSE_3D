@@ -83,10 +83,17 @@ test('vangia and campus interactables match NPCs/boards and reference real publi
   const vgFisher = findNearbyInteraction({
     worldScope: 'vangia',
     cameraMode: 'fps',
-    playerPosition: [-524.0, 1.4, 76.0],
+    playerPosition: [-476.0, 1.4, 76.0],
   });
   assert.equal(vgFisher?.id, 'vg-npc-fisher');
   assert.equal(vgFisher?.kind, 'npc');
+
+  // Mỗi NPC có hội thoại phải có mô hình người đặt đúng tại điểm [E] (VanGiaLife dựng từ npcModel + position)
+  for (const item of INTERACTABLES.vangia.filter((i) => i.kind === 'npc')) {
+    assert.ok(item.npcModel, `${item.id} thiếu npcModel`);
+    const near = findNearbyInteraction({ worldScope: 'vangia', cameraMode: 'fps', playerPosition: [item.position[0] + 1.5, 1.4, item.position[2] + 1.5] });
+    assert.equal(near?.id, item.id);
+  }
 
   // Mỗi điểm [E] ở Cảng Vạn Gia gắn với một điểm tham quan có thật trong van-gia-stops.json
   const vgStops = new Set(VAN_GIA_DATA.stops.map((stop) => stop.id));

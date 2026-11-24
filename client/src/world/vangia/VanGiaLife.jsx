@@ -7,6 +7,7 @@ import { MODEL_URLS } from '../models';
 import { campusGroundAt } from '../campusCollision';
 import { useStore } from '../../store/useStore';
 import { VAN_GIA_OFFSET } from './layout';
+import { INTERACTABLES } from '../../player/interactions';
 
 // Cảng Vạn Gia "sống": thuyền và phao dập dềnh, cờ bay, phà và ca nô khách ra vào bến,
 // mòng biển lượn và người đi lại trên bến. Vật thể động nằm trong cang_van_gia_dong.glb
@@ -288,31 +289,34 @@ function Gulls() {
 // Người dân Cảng Vạn Gia (mô hình Meshy, scripts/generate-port-people-meshy.mjs), tọa độ cảnh (đã dời gốc;
 // mặt bến cao 0, z hướng Nam). Mỗi người đi qua lại giữa các điểm, dừng một lúc ở hai đầu; một điểm duy nhất = đứng yên.
 // Mô hình Meshy nhìn về +Z khi chưa xoay, giống nhân vật khách du lịch của người chơi.
-const PEOPLE = [
+// Người đi lại cho cảnh sinh động, không có hội thoại [E].
+const WALKERS = [
   // Khách vừa lên bờ: từ phao nổi theo cầu dẫn lên quảng trường trước nhà ga
   { model: 'portKhachDuLich', route: [[6, -22], [6, -1], [4, 14]], speed: 1.05, pause: 5 },
-  // Nhân viên bến đi dọc phao nổi
-  { model: 'portNhanVienBen', route: [[-10, -31], [22, -31]], speed: 1.0, pause: 6 },
   // Ngư dân đi dọc cầu cá ở khu neo đậu
   { model: 'portNguDan', route: [[-545, 77], [-492, 77]], speed: 0.9, pause: 8 },
-  // Bác ngư dân ngồi ghế nhựa câu cá ở mép cầu cá (mép ở z = 72), nhìn ra biển. Chỗ ngồi ở đầu Đông cầu cá,
-  // ngoài dãy thuyền đậu (thuyền cuối ở x = -490), để cần câu vươn ra mặt nước trống.
-  { model: 'portNguDanCauCa', route: [[-476, 73.6]], facing: Math.PI },
   // Chị bán hàng đứng trong ki-ốt cạnh quảng trường, nhìn ra biển
   { model: 'portBanHang', route: [[-31, 27.6]], facing: Math.PI },
 ];
 
-function Person({ person, source, animations }) {
+// NPC có hội thoại [E] lấy vị trí từ interactions.js (một nguồn tọa độ duy nhất), đứng yên tại chỗ.
+// Bác ngư dân ngồi câu ở đầu Đông cầu cá (mép z = 72), ngoài dãy thuyền đậu, để cần câu vươn ra mặt nước trống.
+const NPCS = INTERACTABLES.vangia
+  .filter((item) => item.npcModel)
+  .map((item) => ({ id: item.id, model: item.npcModel, route: [[item.position[0], item.position[2]]], facing: item.facing }));
+const PEOPLE = [...WALKERS.map((person) => ({ ...person, id: person.model })), ...NPCS];
+
+function Person({ person, source, animations, castShadow }) {
   const group = useRef();
   const { scene, mixer, actions } = useMemo(() => {
     const clone = cloneSkinned(source);
     clone.traverse((child) => {
-      if (child.isMesh) child.castShadow = true;
+      if (child.isMesh) child.castShadow = castShadow;
     });
     const clipMixer = new THREE.AnimationMixer(clone);
     const byName = Object.fromEntries(animations.map((clip) => [clip.name, clipMixer.clipAction(clip)]));
     return { scene: clone, mixer: clipMixer, actions: byName };
-  }, [source, animations]);
+  }, [source, animations, castShadow]);
 
   // Lệch nhịp giữa các người (không đi đồng loạt)
   const state = useRef({ leg: 0, forward: true, waitUntil: Math.random() * 3, clip: '' });
@@ -368,13 +372,15 @@ function Person({ person, source, animations }) {
   );
 }
 
-function PersonFromModel({ person }) {
+function PersonFromModel({ person, castShadow }) {
   const { scene, animations } = useGLTF(MODEL_URLS[person.model]);
-  return <Person person={person} source={scene} animations={animations} />;
+  return <Person person={person} source={scene} animations={animations} castShadow={castShadow} />;
 }
 
-function People() {
-  return PEOPLE.map((person) => <PersonFromModel key={person.model} person={person} />);
+// Chất lượng Thấp: bỏ người đi lại, chỉ giữ NPC có hội thoại (không đổ bóng) để [E] không nói chuyện với khoảng trống.
+function People({ lowQuality }) {
+  const list = lowQuality ? NPCS : PEOPLE;
+  return list.map((person) => <PersonFromModel key={person.id} person={person} castShadow={!lowQuality} />);
 }
 
 export function VanGiaLife() {
@@ -383,7 +389,7 @@ export function VanGiaLife() {
     <>
       <Harbor />
       {!lowQuality && <Gulls />}
-      {!lowQuality && <People />}
+      <People lowQuality={lowQuality} />
     </>
   );
 }

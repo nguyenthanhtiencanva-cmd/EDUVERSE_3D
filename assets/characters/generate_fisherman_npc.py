@@ -39,7 +39,8 @@ SPEC = {
 
 ROD_LENGTH = 3.3        # cần câu tre/sợi thuỷ tinh
 ROD_PITCH = 32          # độ ngóc của cần so với mặt bến (độ)
-WATER_Z = -3.2          # mặt nước dưới mặt bến (mặt bến cao 3,5 m trên mực nước biển, tính thêm thuỷ triều)
+WATER_Z = -3.5          # mặt nước dưới mặt bến: đúng mực nước biển của cang_van_gia (mặt bến cao 3,5 m, VAN_GIA_QUAY)
+BOBBER_R = 0.035        # phao nổi, ngập khoảng 1/3 dưới mặt nước
 
 
 def weighted(obj, bone):
@@ -220,8 +221,8 @@ def build_fisherman():
     mat_rod = S.make_mat("MAT_CanCau", "#3B2F23", roughness=0.4)
     rod = cylinder("Rod", butt, tip, 0.014, 0.004, mat_rod)
     line_bottom = Vector((tip.x, tip.y, WATER_Z))
-    line = cylinder("Line", tip, line_bottom + Vector((0, 0, 0.12)), 0.0018, 0.0018, S.make_mat("MAT_DayCau", "#E8E8E8", 0.3), sides=4)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.035, segments=10, ring_count=6, location=line_bottom + Vector((0, 0, 0.1)))
+    line = cylinder("Line", tip, line_bottom + Vector((0, 0, 0.012 + BOBBER_R)), 0.0018, 0.0018, S.make_mat("MAT_DayCau", "#E8E8E8", 0.3), sides=4)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=BOBBER_R, segments=10, ring_count=6, location=line_bottom + Vector((0, 0, 0.012)))
     bobber = bpy.context.object
     bobber.name = "Bobber"
     bobber.data.materials.append(S.make_mat("MAT_PhaoCau", "#E53935", roughness=0.4))
