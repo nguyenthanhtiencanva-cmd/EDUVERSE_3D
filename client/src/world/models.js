@@ -22,17 +22,22 @@ import studentPrimaryBoy from '../assets/models/student_primary_boy.glb?url';
 import studentPrimaryGirl from '../assets/models/student_primary_girl.glb?url';
 import studentMidBoy from '../assets/models/student_mid_boy.glb?url';
 import studentMidGirl from '../assets/models/student_mid_girl.glb?url';
+// Đợt thử mô hình 3DLabTools ở Cảng Vạn Gia (assets/props/build_3dlabtools_pilot.py, docs/THIRD_PARTY_ASSETS.md)
+import cayTre from '../assets/models/cay_tre.glb?url';
+import cayChuoi from '../assets/models/cay_chuoi.glb?url';
+import xeDayHang from '../assets/models/xe_day_hang.glb?url';
 
 // Bản nén sinh từ assets/web-models/ bằng `npm run models:compress`.
 export const MODEL_URLS = { campus, island, lighthouse, lighthouseLandscape, tourist, touristFemale, student, terrain, vanGia, vanGiaDong,
   portNguDan, portNguDanCauCa, portBanHang, portNhanVienBen, portKhachDuLich,
-  studentPrimaryBoy, studentPrimaryGirl, studentMidBoy, studentMidGirl };
+  studentPrimaryBoy, studentPrimaryGirl, studentMidBoy, studentMidGirl, cayTre, cayChuoi, xeDayHang };
 
 const SCENE_MODELS = {
   island: [island, lighthouse],
   campus: [campus, tourist, studentPrimaryBoy, studentPrimaryGirl, studentMidBoy, studentMidGirl],
   lighthouse: [lighthouseLandscape, tourist],
-  vangia: [vanGia, vanGiaDong, tourist, portNguDan, portNguDanCauCa, portBanHang, portNhanVienBen, portKhachDuLich],
+  vangia: [vanGia, vanGiaDong, tourist, portNguDan, portNguDanCauCa, portBanHang, portNhanVienBen, portKhachDuLich,
+    cayTre, cayChuoi, xeDayHang],
 };
 
 // Tải trước mô hình của một cảnh, gọi khi người dùng sắp chuyển sang cảnh đó.

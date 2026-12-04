@@ -48,6 +48,11 @@ const MODELS = [
   { source: 'port_ban_hang.glb', output: 'port_ban_hang.glb', texture: 1024 },
   { source: 'port_nhan_vien_ben.glb', output: 'port_nhan_vien_ben.glb', texture: 1024 },
   { source: 'port_khach_du_lich.glb', output: 'port_khach_du_lich.glb', texture: 1024 },
+  // Đợt thử mô hình 3DLabTools ở Cảng Vạn Gia (assets/props/build_3dlabtools_pilot.py, nguồn ghi trong docs/THIRD_PARTY_ASSETS.md).
+  // Cây được vẽ hàng loạt (instancing) nên giữ một mesh; xe đẩy giữ texture 1024 cho chữ trên biển đọc được.
+  { source: 'cay_tre.glb', output: 'cay_tre.glb', texture: 512 },
+  { source: 'cay_chuoi.glb', output: 'cay_chuoi.glb', texture: 512 },
+  { source: 'xe_day_hang.glb', output: 'xe_day_hang.glb', texture: 1024 },
 ];
 
 const megabytes = (file) => `${(fs.statSync(file).size / 1048576).toFixed(2)} MB`;

@@ -56,6 +56,9 @@ export function buildCampusCollision(scene, { walkBounds = CAMPUS_BOUNDS, passTh
   };
 }
 
+// Lưới va chạm của cảnh hiện tại đã dựng xong chưa (trước đó campusGroundAt trả 0, chưa dò được mặt đất thật).
+export const campusCollisionReady = () => bvh !== null;
+
 function firstHit(maxDistance) {
   const hit = bvh.raycastFirst(ray, THREE.DoubleSide);
   return hit && hit.distance <= maxDistance ? hit : null;

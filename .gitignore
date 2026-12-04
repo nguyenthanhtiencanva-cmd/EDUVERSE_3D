@@ -44,3 +44,6 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# File gốc tải từ kho ngoài (3DLabTools...): giấy phép cấm phát tán lại, chỉ commit bản đã sửa trong assets/web-models/
+assets/thirdparty/

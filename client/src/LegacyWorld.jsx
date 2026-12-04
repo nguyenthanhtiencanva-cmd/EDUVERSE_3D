@@ -9,6 +9,7 @@ import { GEO_MAP_ENABLED } from './world/geo';
 import { LighthouseScene } from './world/lighthouse/LighthouseScene';
 import { VanGiaModel } from './world/vangia/VanGiaModel';
 import { VanGiaLife } from './world/vangia/VanGiaLife';
+import { VanGiaPlants } from './world/vangia/VanGiaProps';
 import { CharacterController } from './world/CharacterController';
 import { InteractionMarkers } from './world/InteractionMarkers';
 import { SceneLighting } from './world/SceneLighting';
@@ -92,6 +93,7 @@ export default function LegacyWorld() {
             <>
               <VanGiaModel />
               <VanGiaLife />
+              <VanGiaPlants />
               <InteractionMarkers />
               <CharacterController key="tourist-vangia" tourist />
             </>
