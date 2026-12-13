@@ -9,16 +9,12 @@ import { MODEL_URLS } from '../models';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-const BACKPACK_PALETTE = [
-  ['#2E73BA', '#1E4D80'], // xanh dương
-  ['#DB6D85', '#A9435A'], // hồng phấn
-  ['#3E897E', '#245851'], // xanh ngọc
-  ['#425D7B', '#283A4E'], // xanh than
-  ['#C87A2E', '#8B4D18'], // cam đất
-  ['#6D598E', '#483A63'], // tím trầm
-];
-
-const HAIR_SHADES = ['#1B1614', '#241B17', '#151211', '#2B201A'];
+// Mô hình học sinh (assets/characters/build_vinh_trung_students.py) có 3 vật liệu: MAT_Body (atlas), MAT_Hair (ảnh
+// xám nhân màu tóc) và MAT_Backpack (ảnh trắng/xám nhân màu ba lô). Mỗi em chọn màu ba lô, màu tóc, kiểu tóc
+// (Student_Hair_0/1) và có đeo khăn quàng hay không (Student_Scarf, chỉ mẫu THCS có) theo `variant`.
+const BACKPACK_COLORS = ['#2E73BA', '#DB6D85', '#3E897E', '#425D7B', '#C87A2E', '#6D598E'];
+const HAIR_SHADES = ['#2A211D', '#3A2B22', '#1E1815', '#45332A'];
+const CULL_DIST_SQ = 70 * 70;
 
 function angleDelta(from, to) {
   let d = (to - from) % (Math.PI * 2);
@@ -125,18 +121,13 @@ const TIER_ALLOW = {
 
 function cloneMaterialWithTint(child, paletteIdx) {
   if (!child.material) return;
-  const [packHex, trimHex] = BACKPACK_PALETTE[paletteIdx % BACKPACK_PALETTE.length];
+  const packHex = BACKPACK_COLORS[paletteIdx % BACKPACK_COLORS.length];
   const hairHex = HAIR_SHADES[paletteIdx % HAIR_SHADES.length];
   const applyOne = (mat) => {
     if (!mat) return mat;
     if (mat.name === 'MAT_Backpack') {
       const m = mat.clone();
       m.color.set(packHex);
-      return m;
-    }
-    if (mat.name === 'MAT_BackpackTrim') {
-      const m = mat.clone();
-      m.color.set(trimHex);
       return m;
     }
     if (mat.name === 'MAT_Hair') {
@@ -155,10 +146,20 @@ function StudentActor({ student, source, animations }) {
 
   const { scene, mixer, actions } = useMemo(() => {
     const clone = cloneSkinned(source);
+    const variant = student.variant ?? 0;
+    let hairCount = 0;
+    clone.traverse((child) => {
+      if (child.name.startsWith('Student_Hair_')) hairCount += 1;
+    });
     clone.traverse((child) => {
       if (child.name === 'Student_Backpack' && isSit) {
         child.visible = false;
       }
+      if (child.name.startsWith('Student_Hair_')) {
+        child.visible = Number(child.name.slice(13)) === variant % Math.max(1, hairCount);
+      }
+      // Học sinh THCS: phần lớn là đội viên đeo khăn quàng đỏ
+      if (child.name === 'Student_Scarf') child.visible = variant % 3 !== 2;
       if (child.isMesh) {
         child.castShadow = !isSit;
         child.receiveShadow = true;
@@ -178,7 +179,20 @@ function StudentActor({ student, source, animations }) {
     waitUntil: (student.variant ?? 0) * 0.7,
     clip: '',
     facing: initFacing,
+    frame: student.variant ?? 0,
+    pending: 0,
   });
+
+  // Học sinh ở xa cập nhật hoạt ảnh thưa hơn (cộng dồn thời gian nên nhịp chuyển động không đổi)
+  const stepMixer = (distSq, dt) => {
+    const s = state.current;
+    s.pending += dt;
+    s.frame += 1;
+    const every = distSq > 900 ? 3 : distSq > 225 ? 2 : 1;
+    if (s.frame % every !== 0) return;
+    mixer.update(s.pending);
+    s.pending = 0;
+  };
 
   useEffect(() => {
     if (!isSit) return undefined;
@@ -203,9 +217,10 @@ function StudentActor({ student, source, animations }) {
     const dt = Math.min(delta, 0.1);
     const pos = group.current.position;
     const distSq = camera.position.distanceToSquared(pos);
+    group.current.visible = distSq <= CULL_DIST_SQ;
 
     if (isSit) {
-      if (distSq <= 1600) mixer.update(dt);
+      if (distSq <= 1600) stepMixer(distSq, dt);
       return;
     }
 
@@ -259,9 +274,7 @@ function StudentActor({ student, source, animations }) {
       pos.y = ground;
     }
 
-    if (distSq <= 2600) {
-      mixer.update(dt);
-    }
+    if (distSq <= 2600) stepMixer(distSq, dt);
   });
 
   const initPos = isSit ? student.position : [student.route[0][0], student.baseY ?? 0, student.route[0][1]];

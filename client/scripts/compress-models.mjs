@@ -32,11 +32,13 @@ const MODELS = [
   { source: 'tourist_male.glb', output: 'tourist.glb', texture: 512 },
   { source: 'tourist_female.glb', output: 'tourist_female.glb', texture: 512 },
   { source: 'student_character.glb', output: 'student.glb' },
-  // 4 mẫu học sinh Phân hiệu Vĩnh Trung (Blender + MPFB2). Giữ nguyên node Student_Backpack & skeleton.
-  { source: 'student_primary_boy.glb', output: 'student_primary_boy.glb', texture: 512 },
-  { source: 'student_primary_girl.glb', output: 'student_primary_girl.glb', texture: 512 },
-  { source: 'student_mid_boy.glb', output: 'student_mid_boy.glb', texture: 512 },
-  { source: 'student_mid_girl.glb', output: 'student_mid_girl.glb', texture: 512 },
+  // 4 mẫu học sinh Phân hiệu Vĩnh Trung (assets/characters/build_vinh_trung_students.py). Giữ node Student_Body,
+  // Student_Hair_*, Student_Scarf, Student_Backpack và skeleton. Atlas nguồn 1024, nén còn 768 (vùng da 384 điểm ảnh)
+  // để 4 mẫu tốn khoảng 19 MB bộ nhớ GPU thay vì 33 MB.
+  { source: 'student_primary_boy.glb', output: 'student_primary_boy.glb', texture: 768 },
+  { source: 'student_primary_girl.glb', output: 'student_primary_girl.glb', texture: 768 },
+  { source: 'student_mid_boy.glb', output: 'student_mid_boy.glb', texture: 768 },
+  { source: 'student_mid_girl.glb', output: 'student_mid_girl.glb', texture: 768 },
   // Cảng Vạn Gia 1:1, sinh bởi assets/landmarks/cang_van_gia/build_cang_van_gia.py. Không có texture.
   { source: 'cang_van_gia.glb', output: 'cang_van_gia.glb', merge: true },
   // Thuyền, phao, cờ của cảng: không gộp, vì web cần từng vật thể (theo tên) để cho dập dềnh, bay trong gió.
