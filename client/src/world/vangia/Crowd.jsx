@@ -45,7 +45,7 @@ function Passenger({index,route,quality}){
           `);
         };
       }
-      if(mat.name.startsWith('MAT_Body_'))face=addExpression(o);
+      if(mat.name.startsWith('MAT_Body_'))face=addExpression(o,o.name,null,200+index);
       else polishAvatar(mat);
       o.castShadow=quality!=='low';
       o.receiveShadow=true;

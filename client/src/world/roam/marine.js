@@ -1,6 +1,7 @@
 import {MathUtils} from 'three';
 import {port,beaches,bounds,closest,dist} from './island.js';
 import {startCircuit,checkpoint} from './circuit.js';
+import {mooring} from './fishery.js';
 import {seaHeight} from '../vangia/atmosphere.js';
 
 const {damp,clamp}=MathUtils;
@@ -47,6 +48,9 @@ export function clearance(b,land,boats,own){
       free=Math.min(free,-land.height(x,z)-1.16);
     }
     const a=shift(b,d);
+    if(dist(a,mooring)<10){
+      for(const j of [-3.6,-1.8,0,1.8,3.6])free=Math.min(free,dist(a,shift(mooring,j))-3.02);
+    }
     for(const other of boats)if(other!==own&&dist(other,b)<7){
       for(const j of [-1.95,0,1.95])free=Math.min(free,dist(a,shift(other,j))-2.23);
     }

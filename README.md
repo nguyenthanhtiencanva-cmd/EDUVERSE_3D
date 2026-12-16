@@ -50,6 +50,8 @@ Toàn bộ tài liệu kỹ thuật, hồ sơ bàn giao, kế hoạch triển kh
 - **Lưu ý:** `node_modules` phải được cài trên chính máy đang chạy. Bản cài từ hệ điều hành khác (đồng bộ qua Google Drive) sẽ không build được.
 
 ### Các không gian
+- **[Chợ đêm Bến Hèn, tự lái tàu, lặn ngắm cá và lồng tiếng AI](docs/cang-van-gia/cho-dem/README.md)** mở từ `?cang=vangia&den=dao&diem=cho-dem`. [Xem bốn video](docs/cang-van-gia/cho-dem/index.html).
+- **[Chuyến biển Bình Minh và hội thoại AI tiếng Việt](docs/cang-van-gia/nghe-ca/README.md)** mở bằng `?cang=vangia&den=dao&diem=nghe-ca`. Nhấn **K** thả và kéo lưới, **N** về bờ. [Xem hai video trải nghiệm](docs/cang-van-gia/nghe-ca/index.html).
 - **[Chợ cá, Bếp Sóng và sáu dấu khám phá](docs/cang-van-gia/cho-ca/README.md)** mở bằng `?cang=vangia&den=dao&diem=cho-ca`. Nhấn **R** trò chuyện, **K** câu cá, **O** đóng mở cửa nhà và **J** mở sổ. [Ảnh và hai video có tiếng](docs/cang-van-gia/cho-ca/index.html).
 - **[Ca nô vòng đảo, đồ bơi và đường làng](docs/cang-van-gia/ca-no/README.md)** mở bằng `?cang=vangia&den=dao&diem=ca-no`. Lái qua 34 phao, phanh và nhấn **F** để xuống nước. [Xem ba video trong game](docs/cang-van-gia/ca-no/index.html).
 - **[Xe máy, đi bộ, bơi và lặn trên đảo Vĩnh Thực](docs/cang-van-gia/toan-dao/README.md)** mở bằng `?cang=vangia&den=dao`. Nhấn **M** chọn điểm đến, **F** xuống xe, **C** lặn hoặc nổi và **T** tua chu kỳ ngày đêm. [Xem hai video trải nghiệm](docs/cang-van-gia/toan-dao/index.html).

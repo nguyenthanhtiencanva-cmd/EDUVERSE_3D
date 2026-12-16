@@ -90,7 +90,7 @@ def point(name,end,direction):
 
 scene=bpy.context.scene
 scene.render.fps=24
-for clip in ['Ride','Swim']:
+for clip in ['Ride','Swim','Eat']:
     rig.animation_data_clear()
     last={}
     for frame in range(1,34,2):
@@ -99,12 +99,23 @@ for clip in ['Ride','Swim']:
         for b in bones:b.matrix_basis.identity()
         bpy.context.view_layer.update()
         swim=clip=='Swim'
-        point('Spine02','Spine01',(0,-.04 if swim else -.21+.028*math.sin(u),1))
-        point('Head','head_end',(0,.86 if swim else -.12,1))
+        eating=clip=='Eat'
+        # Hai nhịp đưa thìa lên miệng, giữ một chút ở giữa rồi hạ tay.
+        bite=(.5-.5*math.cos(u))**1.36
+        point('Spine02','Spine01',(0,-.04 if swim else (-.26+.16*bite) if eating else -.21+.028*math.sin(u),1))
+        point('Head','head_end',(0,.86 if swim else (-.40+.16*bite) if eating else -.12,1))
         for side,d in [('Left',1),('Right',-1)]:
             a=u+(0 if d>0 else math.pi)
             c,s=math.cos(a),math.sin(a)
-            if swim:
+            if eating:
+                thigh=(d*.14,-1,-.093)
+                shin=(d*.04,.12,-1)
+                arm=(d*.17,-.63,-.8)
+                fore=(-d*.24,-1,.06)
+                if side=='Right':
+                    arm=(-.14,-.87-.08*bite,-.71+.07*bite)
+                    fore=(.39,-1+.50*bite,.26+.58*bite)
+            elif swim:
                 arm=(d*(.44-.18*c),-.83*s,c)
                 fore=(d*.17,-.83*s-.21,c+.12)
                 thigh=(d*.11,.28*math.sin(3*a),-1)
@@ -127,7 +138,7 @@ for clip in ['Ride','Swim']:
     act.name=clip
     act.use_fake_user=True
     if preview:
-        scene.frame_set(5)
+        scene.frame_set(17 if clip=="Eat" else 5)
         for mode in ['random','wire']:
             review_shots.run(objects=[body.name],mode=mode,out=str(Path(out)/(clip+mode+'.png')),res=260)
 rig.animation_data.action=bpy.data.actions['Idle']

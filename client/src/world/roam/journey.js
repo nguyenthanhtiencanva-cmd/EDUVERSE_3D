@@ -80,7 +80,7 @@ export function advance(p,land,keys,dt,wet=0){
   p.seconds+=dt;
   p.hour+=dt*(p.fast?1:.05);
   p.clock=cycle(p.hour);
-  if(tickTransfer(p)||stepLife(p,dt))return;
+  if(tickTransfer(p)||stepLife(p,dt,land,keys))return;
   const gas=+keys.has('KeyW')-keys.has('KeyS'),right=+keys.has('KeyD')-keys.has('KeyA');
   const brake=keys.has('Space');
   const {bike}=p;

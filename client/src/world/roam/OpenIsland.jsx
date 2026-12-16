@@ -11,8 +11,11 @@ import {bounds,destinations,dist,roads,terrain,closest} from './island';
 import {bearing,createJourney,navigate,notify,toggleBike} from './journey';
 import {changeVehicle} from './transfer';
 import {Conversation,FishingControls,Journal,talk,targetOf,Tracker} from './IslandJournal';
-import {castLine,doorNear,familyName,footGuide,market,cafe,fishingSpots,nearbySpeaker,spotAt,startLife,toggleDoor} from './islandLife';
+import {castLine,doorNear,familyName,footGuide,market,cafe,nightMarket,nightOpen,fishingSpots,nearbySpeaker,spotAt,startLife,toggleDoor} from './islandLife';
+import {NightMarket} from './NightMarket';
 import {Boardwalk} from './Boardwalk';
+import {canBoard,castOff,crewAction} from './fishery';
+import {FishingBoat,ShiftControls} from './SeaShift';
 import {Angling} from './Angling';
 import {Residents} from './Residents';
 import {Explorer} from './Explorer';
@@ -46,10 +49,12 @@ function Scene({land,p,keys,quality,ready}){
   useEffect(()=>{ready(true);return ()=>{u.grain.value.dispose();u.mineral.value.dispose();};},[u,ready]);
   return <>
     <Explorer {...{land,p,keys}}/>
-    <Ocean {...{p,u,quality}}/>
+    <Ocean {...{p,u,quality,land}}/>
     <Landscape {...{land,p,u,quality}}/>
     <Launches p={p}/>
+    <FishingBoat p={p}/>
     <Boardwalk {...{land,p}}/>
+    <NightMarket {...{land,p}}/>
     <Angling {...{land,p}}/>
     <Residents {...{land,p,quality}}/>
     <RoadLife land={land} p={p}/>
@@ -105,12 +110,12 @@ function Chart({p,land,full}){
         if(full){ctx.fillStyle='#112e39';ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.fillText(i+1,xy(s)[0],xy(s)[1]+6);}
       });
       if(!full){
-        for(const o of [market,cafe,...fishingSpots]){
+        for(const o of [market,cafe,nightMarket,...fishingSpots]){
           if(dist(p,o)>128)continue;
           const [x,y]=xy(o);
           ctx.fillStyle='#073143';ctx.fillRect(x-9,y-9,18,18);
           ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff5c7';
-          ctx.fillText(o===market?'C':o===cafe?'Ă':'≈',x,y+5);
+          ctx.fillText(o===market?'C':o===cafe?'Ă':o===nightMarket?'Đ':'≈',x,y+5);
         }
         const target=targetOf(p);
         if(target){
@@ -155,6 +160,12 @@ function Panel({p,land,keys,exit}){
     else notify(p,'Dừng lại gần ca nô để lên tàu');
   }
   function action(code){
+    if(p.meal||p.trip){
+      keys.clear();
+      if(p.meal){if(code==='Escape')p.meal=null;}
+      else crewAction(p,code);
+      update();return;
+    }
     if(p.chat){
       if(code==='Escape'){keys.clear();p.chat=null;update();}
       return;
@@ -177,6 +188,7 @@ function Panel({p,land,keys,exit}){
     if(code==='Escape'){keys.clear();p.paused=!p.paused;}
     if(p.paused){update();return;}
     if(p.transfer)return;
+    if(code==='KeyN'){keys.clear();castOff(p,true);update();return;}
     if(code==='KeyR'||code==='KeyO'||code==='KeyK'){
       keys.clear();
       if(code==='KeyR')talk(p);
@@ -226,7 +238,7 @@ function Panel({p,land,keys,exit}){
       const code=aliases[e.code]||e.code;
       if(['Space','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight'].includes(code)){
         if(e.code==='Space'&&e.target.tagName==='BUTTON'&&p.paused)return;
-        e.preventDefault();if(!p.paused&&!p.cast&&!p.chat)keys.add(code);
+        e.preventDefault();if(!p.paused&&!p.cast&&!p.chat&&(!p.trip||p.trip.manual)&&!p.meal)keys.add(code);
       }else if(!e.repeat)action(code);
     };
     const up=e=>keys.delete(aliases[e.code]||e.code);
@@ -256,10 +268,16 @@ function Panel({p,land,keys,exit}){
   const household=room?routine(room.h,hour):null;
   const title=who&&who.role!=='home'?who.title:room?.inside?'Nhà ven biển':dist(p,local)<95?local.name:'Đảo Vĩnh Thực';
   const status=p.transfer?(boat?'Đang lên ca nô':bike?'Đang lên xe':p.transfer.boat?'Đang xuống nước':'Đang xuống xe'):boat?'Ca nô · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':swim?(p.dive?'Lặn · '+p.immersion.toFixed(1)+' m':'Đang bơi'):bike?'Xe máy · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':'Đi bộ';
+  if(p.meal||p.trip)return <div className="isle shift">
+    <div className="strip"><div className="panel"><strong>{p.meal?'Bếp Sóng':'Tàu Bình Minh'}</strong>
+    <div className="tide">{p.meal?'Bến Hèn':'Nghề ngư dân · '+Math.round(p.trip.at*122)+' m'}</div></div><div className="panel"><SoundButton/></div></div>
+    <ShiftControls {...{p,action,pedal}}/>
+    <small>Đảo thu nhỏ · Copernicus DEM · © OpenStreetMap</small>
+  </div>;
   return <div className={'isle'+(p.chat?' chatting':'')+(p.cast?' angling':'')}>
     <div className="strip">
       <div className="panel">
-        <strong>{boat&&dist(p,local)>95?'Biển Vĩnh Thực':title}</strong><div>{status}</div>
+        <strong>{boat&&dist(p,local)>95?'Biển Vĩnh Thực':title}</strong><div>{status}</div>{swim&&p.sighting&&p.immersion>1&&<div className="tide">{p.sighting}</div>}
         <div className="tide">{fmt(hour)}:{fmt(hour%1*60)} · Triều {rising?'↑':'↓'} {tide.toFixed(2)} m</div>
       </div>
       <div className="tools panel">
@@ -289,8 +307,10 @@ function Panel({p,land,keys,exit}){
       <p>{boat?'Tự lái theo các phao vàng. Chọn địa danh để xem hướng thẳng tới bờ và rời tuyến phao.':bike?'Xe sẽ tự đi theo đường. Nhấn phím lái để tự điều khiển.':'Trên bản đồ nhỏ, nhà vàng mở cửa đón khách. Chấm cam là xe máy, chấm xanh dương là ca nô.'}</p>
     </div>:p.paused?<button className="resume panel" onClick={()=>action('Escape')}>▶ Tiếp tục</button>:<>
       {!p.transfer&&<div className="intent">
+        {!nightOpen(p)&&dist(p,nightMarket)<6&&<div className="panel">Chợ đêm · 18–23 giờ · T để tua</div>}
         {who&&<button className="main" onClick={()=>action('KeyR')}>Trò chuyện · {who.name} · R</button>}
         {door&&<button className="main" onClick={()=>action('KeyO')}>{p.doors.get(room.h)?.closed?'Mở cửa':'Đóng cửa'} · O</button>}
+        {canBoard(p)&&<button className="main" onClick={()=>action('KeyN')}>Lái tàu cá · N</button>}
         {fishing&&<button className="main" onClick={()=>action('KeyK')}>Thả câu · K</button>}
         {room&&<button className="panel household" onClick={()=>action('KeyH')}>
           <span>{familyName(room.h)} · {household.label}</span>
@@ -326,7 +346,7 @@ export default function OpenIsland({start}){
   const quality=useStore(s=>s.quality),[ready,setReady]=useState(false);
   const [land,setLand]=useState(),[failed,setFailed]=useState(false);
   const keys=useMemo(()=>new Set(),[]);
-  const [p]=useState(()=>createJourney(start,({night:21,sunset:17.6})[useStore.getState().timeOfDay]??8));
+  const [p]=useState(()=>createJourney(start,start==='cho-dem'?19.25:({night:21,sunset:17.6})[useStore.getState().timeOfDay]??8));
   useEffect(()=>{
     let live=true;
     loadLand().then(v=>{if(live){
@@ -340,10 +360,10 @@ export default function OpenIsland({start}){
   const drag=useRef();
   return <>
     <div className="absolute inset-0 touch-none" onPointerDown={e=>{
-      if(p.chat||p.cast||p.paused||p.transfer||p.mode==='bike'||p.mode==='boat')return;
+      if(p.trip||p.meal||p.chat||p.cast||p.paused||p.transfer||p.mode==='bike'||p.mode==='boat')return;
       e.currentTarget.setPointerCapture(e.pointerId);drag.current=[e.pointerId,e.clientX,e.clientY];
     }} onPointerMove={e=>{
-      if(p.chat||p.cast||!drag.current||drag.current[0]!==e.pointerId||p.paused)return;
+      if(p.trip||p.meal||p.chat||p.cast||!drag.current||drag.current[0]!==e.pointerId||p.paused)return;
       p.yaw-=(e.clientX-drag.current[1])*.006;
       p.pitch=Math.max(-.13,Math.min(.64,p.pitch+(e.clientY-drag.current[2])*.004));
       drag.current=[e.pointerId,e.clientX,e.clientY];

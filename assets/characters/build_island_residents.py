@@ -77,10 +77,13 @@ if __name__=='__main__':
     parser.add_argument('qa',type=Path)
     parser.add_argument('--skills',type=Path,default=Path.home()/'.agents/skills')
     parser.add_argument('--review',action='store_true')
+    parser.add_argument('--market',action='store_true',help='Dựng hai gương mặt riêng từ lưới Meshy lưu tại dự án')
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     args.qa.mkdir(parents=True,exist_ok=True)
     if not bpy.app.background or bpy.data.filepath:
         raise RuntimeError('Use a fresh Blender session')
-    for role,name in [('resident_male','ngu_dan'),('resident_female','ban_hang')]:
+    bases=[('resident_male','ngu_dan'),('resident_female','ban_hang')]
+    market=[('market_hoa','nhan_vien_ben'),('market_mai','khach_du_lich')]
+    for role,name in (market if args.market else bases):
         build(role,name,args)
 

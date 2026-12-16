@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
+    "ai:local": "uv run --python 3.12 --with mlx-lm==0.32.2 --with onnxruntime python scripts/island-dialogue.py",
     "build": "vite build",
     "preview": "vite preview",
     "terrain:prepare": "node scripts/prepare-island-terrain.mjs",

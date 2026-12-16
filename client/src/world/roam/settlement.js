@@ -1,5 +1,5 @@
 import {beaches,dist,scale,sites,roads} from './island.js';
-import {market,cafe,stalls} from './islandLife.js';
+import {market,cafe,nightMarket,stalls} from './islandLife.js';
 import {fitHome} from './household.js';
 import houses from '../../education/island-houses.json' with {type:'json'};
 import trees from '../../education/island-trees.json' with {type:'json'};
@@ -23,6 +23,7 @@ export function populate(land){
   };
   function add(type,x,z,size,yaw,radius){
     const h=land.height(x,z);
+    if((type==='tree'||type==='palm')&&dist({x,z},nightMarket)<8.7)return;
     if(type==='tree'&&(dist({x,z},market)<4.5||dist({x,z},cafe)<4.5))return;
     if(h<.82||land.road(x,z)<radius+3.85)return;
     const house=type.startsWith('house');

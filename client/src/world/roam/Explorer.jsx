@@ -9,6 +9,8 @@ import {useStore} from '../../store/useStore';
 import {MODEL_URLS} from '../models';
 import {outfit} from '../vangia/outfit';
 import {actor} from './swimwear';
+import {reachRig} from './armReach';
+import {supper,crewView} from './cinema';
 import {cameraArm} from './contact';
 import {transferPose} from './transfer';
 import {doorstep,floorAt} from './household';
@@ -77,7 +79,10 @@ export function Explorer({p,land,keys}){
   const geo=useMemo(frame,[]);
   const dry=useMemo(()=>actor(female?visitor:source,source,null,female),[source,visitor,female]);
   const wet=useMemo(()=>actor(visitor,source,garment,female),[source,visitor,garment,female]);
+  const diningRig=useMemo(()=>reachRig(dry.body),[dry]);
+  const workRig=useMemo(()=>reachRig(wet.body),[wet]);
   useLayoutEffect(()=>()=>{dry.dispose();wet.dispose();},[dry,wet]);
+  const spoon=useRef(),ropes=useRef([]);
   const vest=useRef(),knee=useRef();
   useLayoutEffect(()=>{
     const remove=outfit(wet.body,'vest');
@@ -97,14 +102,14 @@ export function Explorer({p,land,keys}){
     const boat=mode==='boat',seated=boat||mounted;
     const bob=boat?flotation(p.craft,p):null;
     const ride=motion?.ride??+seated;
-    const suited=motion?.boat||((p.suit||boat||swim)&&!mounted);
+    const suited=!!p.trip||(!p.meal&&(motion?.boat||((p.suit||boat||swim)&&!mounted)));
     dry.body.visible=!suited;wet.body.visible=suited;
     const {actions,mixer}=suited?wet:dry;
     const pitchBike=grade(land,b,b.yaw);
     bike.current.position.set(b.x,land.height(b.x,b.z)+.016,b.z);
     bike.current.rotation.set(pitchBike,b.yaw,b.lean,'YXZ');
-    Object.assign(bike.current.userData,{impact:p.impact,speed:seated&&!p.paused?Math.abs(speed):0,
-      night:clock.day<.3,shore:Math.max(0,(land.height(x,z)-clock.tide)*8),mode,submerged:p.immersion>.6});
+    Object.assign(bike.current.userData,{impact:p.impact,speed:p.trip?.speed??(seated&&!p.paused?Math.abs(speed):0),
+      night:clock.day<.3,shore:Math.max(0,(land.height(x,z)-clock.tide)*8),mode:p.trip?'boat':mode,submerged:p.immersion>.6});
     light.current.intensity=mounted?(1-clock.day)*135:0;
     const tide=clock.tide+seaHeight(x,z,seconds);
     const floor=room?floorAt(room.h,p,land):land.height(x,z);
@@ -119,11 +124,16 @@ export function Explorer({p,land,keys}){
     }
     human.current.userData.swimming=swim;
     helmet.current.visible=ride>.48&&!motion?.boat&&!boat;
-    if(vest.current)vest.current.visible=(boat||!!motion?.boat)&&ride>.36;
+    if(vest.current)vest.current.visible=!!p.trip||(boat||!!motion?.boat)&&ride>.36;
     pose.current.rotation.x=f*(1.39+.035*Math.sin(seconds*4.72));
     pose.current.position.set(0,ride*(female?.034:-.037),-.159*ride-.83*f);
     const moving=motion?.walking??MathUtils.smoothstep(speed,.01,1.4),running=MathUtils.smoothstep(speed,2.63,4.64);
-    const walk=Math.max(0,1-ride-f);
+    const age=p.meal?.age??0;
+    const eat=MathUtils.smoothstep(age,0,.97)*(1-MathUtils.smoothstep(age,6.28,7.3));
+    actions.Eat.paused=true;
+    actions.Eat.time=actions.Eat.getClip().duration*(age/2.64%1);
+    actions.Eat.setEffectiveWeight(eat);
+    const walk=Math.max(0,1-ride-f-eat);
     actions.Ride.setEffectiveWeight(ride);
     actions.Idle.setEffectiveWeight(walk*(1-moving));
     actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(1.27);
@@ -133,7 +143,13 @@ export function Explorer({p,land,keys}){
       const {thigh,shin,arc}=knee.current;
       thigh.rotateX(arc*.65);shin.rotateX(-arc*.82);knee.current=null;
     }
+    diningRig.restore();workRig.restore();
     mixer.update(delta);
+    const hand=dry.body.getObjectByName('RightHand');
+    if(p.meal){
+      hand.scale.set(1,.49,.86);
+      hand.userData.grip=true;
+    }else if(hand.userData.grip){hand.scale.setScalar(1);hand.userData.grip=false;}
     if(motion){
       // Co gối qua yên hoặc mạn tàu trước khi đặt chân.
       const {side,arc}=motion;
@@ -174,7 +190,7 @@ export function Explorer({p,land,keys}){
     if(p.chat){
       const {who,angle}=p.chat;
       const base=who.home?floorAt(who.home,who,land):land.height(who.x,who.z);
-      const face=base+(who.voice==='NF'?1.407:1.382);
+      const face=base+(who.role==='chef'?1.50:who.role==='night'?1.435:who.voice==='NF'?1.407:1.382);
       const wide=camera.aspect>1.84;
       const radius=wide?.87:camera.aspect<.86?.984:.83;
       camera.position.set(who.x+radius*Math.sin(angle),face+.017,who.z+radius*Math.cos(angle));
@@ -184,9 +200,20 @@ export function Explorer({p,land,keys}){
       const h=land.height(x,z)+1.52;
       camera.position.set(x,h,z);aim.set(x+sin*13,h-3.74,z+cos*13);
     }
+    spoon.current.visible=false;
+    for(const rope of ropes.current)rope.visible=false;
+    if(p.meal)supper(p,land,human.current,dry.body,spoon.current,camera,aim,diningRig);
+    if(p.trip)crewView(p,human.current,camera,aim,workRig,ropes.current);
     camera.lookAt(aim);
   },-1);
   return <>
+    {[0,1].map(i=><group key={i} ref={el=>ropes.current[i]=el}>
+      <mesh position-z={.5}><boxGeometry args={[.023,.023,1]}/><meshStandardMaterial color="#e4a74d"/></mesh>
+    </group>)}
+    <group ref={spoon} visible={false}>
+      <mesh position-z={.54}><boxGeometry args={[.014,.009,.86]}/><meshStandardMaterial color="#bd925a"/></mesh>
+      <mesh position-z={1} scale={[.031,.014,.098]}><sphereGeometry args={[1,12,8]}/><meshStandardMaterial color="#ebe5ca"/></mesh>
+    </group>
     <group name="IslandMotorbike" ref={bike}>
       <mesh geometry={geo} castShadow><meshStandardMaterial vertexColors side={DoubleSide} roughness={.37}/></mesh>
       <Tyre bike={p.bike} front/><Tyre bike={p.bike}/>

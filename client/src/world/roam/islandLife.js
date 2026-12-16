@@ -1,13 +1,16 @@
 import {beaches,closest,destinations,dist} from './island.js';
+import {castOff,ledgerAt,sail,handIn} from './fishery.js';
 import {local,routine,yard} from './household.js';
 
 const shore={...beaches[1],size:1};
 function stand(u,role,name,title){
   const base={...yard(shore,u,-14.65),yaw:shore.yaw,size:1};
-  return {...base,role,name,title,voice:role==='vendor'?'NF':'NM2',spot:yard(base,0,2.24)};
+  return {...base,role,name,title,voice:role==='chef'?'NM2':'NF',spot:yard(base,0,2.24)};
 }
 export const market=stand(-7.62,'vendor','Chị Mận','Chợ Bến Hèn');
 export const cafe=stand(-14.7,'chef','Chú Hòa','Bếp Sóng');
+export const nightMarket=stand(-25.32,'night','Chị Ngọc','Chợ đêm Bến Hèn');
+export const nightOpen=p=>p.clock.hour>=18&&p.clock.hour<23;
 export const fishingSpots=beaches.map(b=>({...yard({...b,size:1},-7.62,-1.34),yaw:b.yaw,site:b}));
 const tower=destinations.find(s=>s.kind==='lighthouse');
 export const tour=[
@@ -23,10 +26,10 @@ export const nextStop=p=>tour.find(s=>!p.book.stamps.includes(s.id));
 const aisle={...yard(market,3.96,2.84),label:'Ra lối bên chợ'};
 export function footGuide(p,task){
   const {u,v}=local(market,p);
-  const here=u>-11&&u<3.45&&v>1.39&&v<5.4;
+  const here=u>-25&&u<3.45&&v>1.39&&v<5.4;
   const park=dist(p.bike,beaches[1].stop)<4;
   if(task&&!(dist(p,task.to)>100&&dist(p,p.bike)<60)){
-    if((task.id==='meet'||task.id==='sell'||task.id==='meal')&&u>3.45&&u<11&&v<2&&v>-8)return aisle;
+    if((task.id==='night'||task.id==='meet'||task.id==='sell'||task.id==='meal')&&u>3.45&&u<11&&v<2&&v>-8)return aisle;
     return task.to;
   }
   if(park&&here)return aisle;
@@ -59,16 +62,25 @@ export function stamp(p,id){
 export function startLife(p,start){
   p.book=readBook(p.storage);
   p.doors=new Map();
-  const npc=start==='cho-ca'?market:start==='quan-an'?cafe:null;
+  p.haul=ledgerAt(p);
+  const manual=start==='lai-tau',launch=manual||start==='nghe-ca';
+  if(start==='ran-ca'){
+    Object.assign(p.bike,{x:beaches[1].stop.x,z:beaches[1].stop.z,yaw:shore.yaw});
+    Object.assign(p,yard(shore,-6,56),{mode:'swim',dive:true,immersion:3.7,suit:true,view:true,yaw:shore.yaw,facing:shore.yaw,pitch:.08});
+  }
+  if(launch)start=p.haul.waiting?'cho-ca':'cau-ca';
+  const npc=start==='cho-dem'?nightMarket:start==='cho-ca'?market:start==='quan-an'?cafe:null;
   if(npc||start==='cau-ca'){
     Object.assign(p.bike,{x:beaches[1].stop.x,z:beaches[1].stop.z,yaw:shore.yaw});
     const yaw=npc?shore.yaw+Math.PI:shore.yaw;
-    const {x,z}=npc?yard(npc,0,3.08):fishingSpots[1];
+    const {x,z}=npc?yard(npc,0,npc===nightMarket?4.02:3.08):fishingSpots[1];
     Object.assign(p,{mode:'foot',suit:false,x,z,yaw,facing:yaw,pitch:npc?.046:.12});
+    if(launch&&!p.haul.waiting)castOff(p,manual);
   }
 }
 export function stalls(){
-  const walls=[];
+  const walls=[{...nightMarket,width:14.82,length:2.96,type:'stall'}];
+  for(const d of [-1,1])walls.push({...yard(nightMarket,d*7.33,3.5),radius:.07,type:'stall'});
   for(const h of [market,cafe]){
     const add=(x,z,width,length)=>walls.push({...yard(h,x,z),yaw:h.yaw,width,length,type:'stall'});
     add(0,0,5.6,2.92);
@@ -107,8 +119,8 @@ function updateDoors(p,dt){
 }
 export const familyName=h=>['Cô Mai','Chú Hải','Cô Hương','Bác Bình','Chị Lan','Anh Lâm'][h.family%6];
 export function nearbySpeaker(p){
-  if(p.mode!=='foot'||p.transfer||p.cast)return null;
-  for(const h of [market,cafe]){
+  if(p.mode!=='foot'||p.transfer||p.cast||p.meal||p.trip)return null;
+  for(const h of nightOpen(p)?[market,cafe,nightMarket]:[market,cafe]){
     const {u,v}=local(h,p);
     if(Math.abs(u)<2.82&&v>1.4&&v<4.2)return h;
   }
@@ -123,6 +135,18 @@ export function nearbySpeaker(p){
 }
 export function trade(p,action){
   const role=p.chat?.who.role,b=p.book;
+  if(action==='deliver'&&handIn(p)){save(p);return 'delivered';}
+  if(role==='night'){
+    if(!nightOpen(p))return 'closed';
+    if(action==='sell'){
+      if(!b.fish)return 'empty';
+      b.fish--;b.shells+=15;stamp(p,'sell');save(p);return 'nightSale';
+    }
+    if(action==='squid'){
+      if(b.shells<8)return 'poor';
+      b.shells-=8;save(p);return 'nightMeal';
+    }
+  }
   if(role==='vendor'){
     if(action==='sell'){
       if(!b.fish)return 'empty';
@@ -146,7 +170,7 @@ export function trade(p,action){
   return 'unknown';
 }
 export function spotAt(p){
-  if(p.mode!=='foot'||p.transfer||p.chat)return null;
+  if(p.mode!=='foot'||p.transfer||p.chat||p.meal||p.trip)return null;
   const spot=closest(p,fishingSpots);
   return dist(p,spot)<3.45?spot:null;
 }
@@ -179,8 +203,19 @@ export function bobber(p){
   return {x:p.x+forward*Math.sin(p.yaw)+side*Math.cos(p.yaw),
     z:p.z+forward*Math.cos(p.yaw)-side*Math.sin(p.yaw)};
 }
-export function stepLife(p,dt){
+export function sitDown(p,dish){
+  if(p.chat?.who!==cafe||p.meal)return;
+  p.meal={age:0,dish};
+  p.chat=null;p.speed=0;
+}
+export function stepLife(p,dt,land,keys){
   if(!p.book)return false;
+  if(p.trip){sail(p,dt,land,keys);return true;}
+  if(p.meal){
+    p.meal.age+=dt;
+    if(p.meal.age>=7.3)p.meal=null;
+    return true;
+  }
   if(p.doors.size)updateDoors(p,dt);
   if(p.mode==='foot'&&!p.transfer){
     if(p.tracking&&p.book.stamps.includes(p.tracking)){

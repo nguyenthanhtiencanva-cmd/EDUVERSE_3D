@@ -112,7 +112,8 @@ function pavilion(red){
       for(const v of [z-.21,z+.22]){
         tube(a,.205,v,.078,.124,linen,.173);
         cap(a,.33,v,.165,'#d8aa56');
-        for(let i=0;i<2;i++)rod([a+.12,.35,v+.1],[a+.278,.6,v+.052*i],.008,dark);
+        if(d<0||v<z)for(let i=0;i<2;i++)rod([a+.12,.35,v+.1],[a+.278,.6,v+.052*i],.008,dark);
+        for(let i=0;i<16;i++)box(a+.119*Math.cos(i*2),.335,v+.106*Math.sin(i*8),.028,.014,.019,i%3?'#47743a':'#fbceb2');
       }
       box(1.76*d,.989,1.09,1.35,.16,.62,'#2c3431');
       tube(1.76*d,1.069,1.08,.265,.26,'#a0aba8');
@@ -165,8 +166,18 @@ function Pavilion({land,h}){
   </group>;
 }
 export function Boardwalk({land,p}){
-  const group=useRef(),lamp=useRef(),beacons=useRef([]);
+  const group=useRef(),lamp=useRef(),beacons=useRef([]),dish=useRef();
+  const food=useMemo(()=>{
+    const {rod,finish}=detailBuilder();
+    for(const x of [-.075,0,.075])for(let j=0;j<8;j++){
+      const arc=i=>[x+.039*Math.cos(.37*i),.012+.018*Math.sin(i*.36),.089*Math.sin(i*.37-1.48)];
+      rod(arc(j),arc(j+1),.027,j%2?'#f1793b':'#ff984a',.029-j*.0017,9);
+    }
+    return finish();
+  },[]);
+  useLayoutEffect(()=>()=>food.dispose(),[food]);
   useFrame(()=>{
+    dish.current.visible=p.meal?.dish==='grill';
     group.current.visible=dist(p,market)<166;
     const h=p.chat?.who||([market,cafe].find(v=>dist(p,v)<9));
     lamp.current.intensity=h?(p.chat?3.5:1.7)+6*(1-p.clock.day):0;
@@ -178,6 +189,9 @@ export function Boardwalk({land,p}){
   });
   return <>
     <group ref={group} name="BenHenMarket"><Pavilion land={land} h={market}/><Pavilion land={land} h={cafe}/></group>
+    <group position={[cafe.x,land.height(cafe.x,cafe.z),cafe.z]} rotation-y={cafe.yaw}>
+      <mesh ref={dish} position={[2.02,.35,4.76]} geometry={food}><meshStandardMaterial vertexColors roughness={.31}/></mesh>
+    </group>
     <pointLight ref={lamp} color="#ffe1b3" distance={5.8}/>
     {fishingSpots.map((o,i)=><group key={i} ref={v=>beacons.current[i]=v} position={[o.x+2,land.height(o.x+2,o.z),o.z]} rotation-y={o.yaw}>
       <mesh position-y={.74}><cylinderGeometry args={[.038,.05,1.92,7]}/><meshStandardMaterial color="#865237"/></mesh>

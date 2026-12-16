@@ -73,7 +73,7 @@ function Stroller({site,index,visitor}){
       const m=o.material=old.clone();
       mats.push([o,old]);
       if(m.name==='MAT_Top')m.color=new Color(index?'#448877':'#b64e29');
-      if(o.name==='Body_guest')face.current=addExpression(o);
+      if(o.name==='Body_guest')face.current=addExpression(o,o.name,null,300+index);
       else polishAvatar(m);
       o.castShadow=o.receiveShadow=true;
     });

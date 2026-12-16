@@ -1,4 +1,5 @@
 import { MathUtils, Vector3, Vector4 } from 'three';
+import { identityFor } from '../roam/portrait.js';
 import { polishAvatar } from './skin.js';
 
 // Mốc đo trên thân Meshy ở tư thế nghỉ, trước khi khung xương biến đổi đỉnh.
@@ -20,24 +21,30 @@ export function expressionAt(target,time,phase,near,elapsed=-1) {
 }
 
 // Biến đổi vị trí đỉnh ở tư thế nghỉ rồi mới áp dụng skinning. Giữ UV và xương gốc.
-export function addExpression(body,profile=body.name,role=null) {
+export function addExpression(body,profile=body.name,role=null,personId=null) {
   const landmarks=LANDMARKS[profile];
   if (!landmarks) return null;
   const params = new Vector4(...landmarks), state = new Vector3(), target = new Vector3();
-  const detail=new Vector4();
+  const detail=new Vector4(),shape=new Vector4(0,0,0,0),tone=new Vector4(0,0,0,0);
   // Dùng cùng lưới cho cư dân nhưng thay dáng hàm và màu áo theo vai.
   const identity=role==='chef'?1:role==='vendor'?-1:0;
+  const traits=identityFor(personId??(100+Object.keys(LANDMARKS).indexOf(profile)));
+  shape.fromArray(traits.shape);
+  tone.fromArray(traits.tone);
   const material = body.material;
   const previous=material.onBeforeCompile;
   const key=material.customProgramCacheKey();
   material.customProgramCacheKey=()=>key+'-vangia-face';
   material.onBeforeCompile=function(shader,renderer) {
     previous.call(this,shader,renderer);
+    shader.uniforms.boneShape={value:shape};
+    shader.uniforms.skinTone={value:tone};
     shader.uniforms.islandRole={value:identity};
     shader.uniforms.faceParams={value:params};
     shader.uniforms.expression={value:state};
     shader.uniforms.faceMotion={value:detail};
     const header=`
+      uniform vec4 boneShape, skinTone;
       uniform float islandRole;
       uniform vec4 faceParams;
       uniform vec3 expression;
@@ -53,7 +60,7 @@ export function addExpression(body,profile=body.name,role=null) {
       float mouthMask = 1.-smoothstep(.012,.057,length(lip*vec2(.93,1.23)));
       float corner = smoothstep(.002,.03,lip.x);
       float chin = smoothstep(-.108,-.068,lip.y)*(1.-smoothstep(.019,.082,lip.y));
-      transformed.x += islandRole*position.x*.081*chin*(1.-smoothstep(.081,.133,lip.x));
+      transformed.x += islandRole*position.x*.046*chin*(1.-smoothstep(.081,.133,lip.x));
       transformed.x += faceMask*mouthMask*position.x*.145*expression.y;
       transformed.y += faceMask*mouthMask*(.011*corner*expression.y-
         .008*expression.z*(1.-smoothstep(-.012,.006,lip.y)));
@@ -67,6 +74,12 @@ export function addExpression(body,profile=body.name,role=null) {
       transformed.y+=.0045*brow*faceMotion.z+.003*cheek*expression.y-.004*jaw*expression.z;
       transformed.z+=faceMask*mouthMask*.009*faceMotion.x+.002*cheek*expression.y;
       transformed.x+=faceMask*mouthMask*position.x*(.16*faceMotion.y-.27*faceMotion.x);
+      // Điều chỉnh xương gò má, sống mũi, cằm và chân mày trước khi khớp xương cử động.
+      float nose=faceMask*(1.-smoothstep(.009,.033,length((lip-vec2(0.,.042))*vec2(1.34,.82))));
+      float lower=faceMask*(1.-smoothstep(.023,.071,length(lip+vec2(0.,.039))));
+      transformed.x+=position.x*(.105*boneShape.x*lower+.075*boneShape.y*cheek+.14*boneShape.z*nose);
+      transformed.y+=.006*boneShape.z*nose+.005*boneShape.w*brow+.003*boneShape.y*lid-.008*boneShape.x*lower;
+      transformed.z+=.009*boneShape.z*nose+.007*cheek*boneShape.y+.005*lower*boneShape.w;
       transformed.x+=.0019*lid*faceMotion.w*(1.-expression.x);
     `);
     shader.fragmentShader=header+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -75,10 +88,32 @@ export function addExpression(body,profile=body.name,role=null) {
         float cloth=smoothstep(.14,.24,restFace.y)*(1.-smoothstep(.555,.66,restFace.y));
         vec3 fabric=diffuseColor.rgb;
         float luma=dot(fabric,vec3(.2126,.7152,.0722));
-        // Laisser les mains et le cou à leur couleur d'origine.
+        // Giữ màu da ở bàn tay và cổ.
         cloth*=1.-smoothstep(.04,.14,fabric.r-fabric.b);
         vec3 dye=islandRole>0.?vec3(2.18,.36,.26):vec3(.12,.69,.58);
         diffuseColor.rgb=mix(fabric,luma*dye,cloth*.89);
+      }
+      if(skinTone.w>.5 && restFace.y>faceParams.y-.15 && restFace.y<faceParams.x+.058) {
+        vec2 uv=vec2(abs(restFace.x), restFace.y-faceParams.x);
+        float skin=smoothstep(.01,.09,diffuseColor.r-diffuseColor.b)*smoothstep(.03,.085,restFace.z);
+        float temple=1.-smoothstep(.004,.026,length((uv-vec2(.057,-.018))*vec2(.73,1.2)));
+        float flush=1.-smoothstep(.009,.043,length(uv-vec2(.046,-.046)));
+        float fine=.5+.5*sin((uv.y+uv.x*.23+sin(uv.x*202.)*.001)*1260.);
+        float age=skinTone.y;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.+skinTone.x*.15,1.+skinTone.x*.19,1.+skinTone.x*.21),skin);
+        diffuseColor.rgb*=1.-skin*age*temple*(.17+.18*fine);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.09,.89,.87),flush*skin*(.65+skinTone.z*.33));
+        float speck=fract(sin(dot(floor(restFace.xy*594.),vec2(37.27,91.18)))*17321.);
+        diffuseColor.rgb*=1.-.21*skin*flush*step(.95,speck)*(1.-smoothstep(.0006,.002,fwidth(restFace.x)));
+        float browShape=1.-smoothstep(.001,.007,abs(uv.y-.022- .004*boneShape.w + 7.*pow(abs(uv.x-faceParams.z),2.)));
+        diffuseColor.rgb*=1.-.34*browShape*(1.-smoothstep(.011,.026,abs(uv.x-faceParams.z)))*skin;
+      }
+      if(islandRole>.5 && restFace.z>.076){
+        float x=abs(restFace.x);
+        float arc=restFace.y-faceParams.y-.013+9.*x*x;
+        float beard=(1.-smoothstep(.004,.012,abs(arc)))*(1.-smoothstep(.024,.037,x));
+        float strand=.42+.18*sin(2134.*x+494.*arc);
+        diffuseColor.rgb*=1.-strand*beard;
       }
       if (restFace.z>faceParams.w && abs(restFace.x)<.082 && restFace.y>faceParams.y-.04 && restFace.y<faceParams.x+.032) {
         vec2 eye = vec2(abs(restFace.x)-faceParams.z,restFace.y-faceParams.x);
@@ -99,6 +134,7 @@ export function addExpression(body,profile=body.name,role=null) {
   };
   polishAvatar(material);
   return (dt,time,phase,near,elapsed,level)=>{
+    if(level?.identity){shape.fromArray(level.identity.shape);tone.fromArray(level.identity.tone);}
     expressionAt(target,time,phase,near,elapsed);
     if (level!==undefined) target.z=level?.open??level;
     if(level?.mood==='pleased')target.y=1;

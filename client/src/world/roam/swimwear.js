@@ -1,5 +1,6 @@
 import {AnimationMixer,DoubleSide,MeshStandardMaterial,Skeleton} from 'three';
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {polishAvatar} from '../vangia/skin.js';
 import {retarget} from './retarget';
 
 function fabric(female,shorts){
@@ -34,6 +35,11 @@ export function actor(base,source,garment,female){
     if(!o.isMesh)return;
     o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
     if(/^Body_(Feet|Legs)/.test(o.name))o.visible=!!garment;
+    if(['MAT_Hair','MAT_Skin'].includes(o.material.name)){
+      o.material=o.material.clone();
+      polishAvatar(o.material);
+      owned.push(o.material);
+    }
     if(!garment)return;
     if(/^(Bag|Shoes|Bottom)_/.test(o.name))o.visible=false;
     if(/^Top_/.test(o.name)){o.material=fabric(female,false);owned.push(o.material);}

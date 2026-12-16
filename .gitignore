@@ -47,3 +47,6 @@ Thumbs.db
 
 # File gốc tải từ kho ngoài (3DLabTools...): giấy phép cấm phát tán lại, chỉ commit bản đã sửa trong assets/web-models/
 assets/thirdparty/
+
+# Trọng số hội thoại MLX cục bộ (hơn 2 GB)
+/.island-ai/

@@ -5,7 +5,7 @@ import {atmosphereGLSL,PORT_LIGHT,skyFragment,skyVertex} from '../vangia/atmosph
 import {tidalMirror} from './reflection';
 import {weather} from '../vangia/weather';
 import {Weather} from '../vangia/Weather.jsx';
-import {detailBuilder} from '../vangia/detailGeometry';
+import {Fish} from './Fish';
 const wake=`
 uniform vec4 wakes[24];
 vec3 rippleField(vec2 x){
@@ -83,29 +83,7 @@ void main(){
 }`;
 const palettes=['horizon','zenith','sea','glow','fill','bounce','key'].map(k=>
   ['night','day','sunset'].map(t=>new Color(PORT_LIGHT[t][k])));
-function Fish({p}){
-  const refs=useRef([]);
-  const geo=useMemo(()=>{
-    const {rod,tri,finish}=detailBuilder();
-    rod([0,0,-.13],[0,0,.025],.013,'#449499',.071);
-    rod([0,0,.025],[0,0,.14],.071,'#a5d6ce',.012);
-    tri([0,0,-.095],[0,.066,-.204],[0,-.066,-.204],'#f9b843');
-    return finish();
-  },[]);
-  useLayoutEffect(()=>()=>geo.dispose(),[geo]);
-  useFrame(()=>{
-    refs.current.forEach((o,i)=>{
-      const a=p.seconds*.35+i*.33;
-      o.position.set(p.x+Math.sin(a)*4+Math.cos(i*24)*.61,p.clock.tide-1.75-.93*Math.cos(a*2+i*.7),p.z+Math.cos(a)*4+i*.13);
-      o.rotation.y=a+1.57+.21*Math.sin(p.seconds*8+i);
-      o.visible=p.mode==='swim';
-    });
-  });
-  return Array.from({length:12},(_,i)=><mesh key={i} ref={v=>refs.current[i]=v} geometry={geo} scale={[.5,1,1]}>
-    <meshStandardMaterial side={DoubleSide} vertexColors/>
-  </mesh>);
-}
-export function Ocean({p,u,quality}){
+export function Ocean({p,u,quality,land}){
   const mirror=useMemo(()=>tidalMirror(quality),[quality]);
   useLayoutEffect(()=>()=>mirror.dispose(),[mirror]);
   const fields=useMemo(()=>({ ...u,...mirror.uniforms,wakes:{value:Array.from({length:24},()=>new Vector4(0,0,0,0))}}),[u,mirror]);
@@ -150,6 +128,6 @@ export function Ocean({p,u,quality}){
       <planeGeometry args={[970,970,260,260]}/>
       <shaderMaterial uniforms={fields} vertexShader={vertex} fragmentShader={fragment} side={DoubleSide} transparent depthWrite={false} forceSinglePass/>
     </mesh>
-    <Fish p={p}/>
+    <Fish {...{p,land,quality}}/>
   </>;
 }

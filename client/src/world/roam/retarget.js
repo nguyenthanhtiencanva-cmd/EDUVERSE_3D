@@ -17,7 +17,7 @@ export function retarget(source,target,clips){
   function direction(a,b){
     return b.getWorldPosition(new Vector3()).sub(a.getWorldPosition(new Vector3())).normalize();
   }
-  return clips.filter(c=>['Ride','Swim'].includes(c.name)).map(clip=>{
+  return clips.filter(c=>['Ride','Swim','Eat'].includes(c.name)).map(clip=>{
     const action=mixer.clipAction(clip).reset().play();
     const times=Array.from({length:33},(_,i)=>i*clip.duration/32);
     const values=segments.map(()=>[]);

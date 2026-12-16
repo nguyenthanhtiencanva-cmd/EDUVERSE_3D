@@ -4,29 +4,39 @@ import {useGLTF} from '@react-three/drei';
 import {AnimationMixer,MathUtils} from 'three';
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import woman from '../../assets/models/resident_female.glb?url';
+import chef from '../../assets/models/market_hoa.glb?url';
+import ngoc from '../../assets/models/market_mai.glb?url';
 import man from '../../assets/models/resident_male.glb?url';
 import {addExpression} from '../vangia/expressions';
 import {lipMotion} from '../vangia/PortAudio';
-import {market,cafe} from './islandLife';
+import {market,cafe,nightMarket,nightOpen} from './islandLife';
 import {dist} from './island';
 import {yard,routine,floorAt} from './household';
+import {identityFor,portraits,templeLocks} from './portrait';
+import {flotation} from './marine';
 import {turn} from './journey';
 
+const skipper=identityFor(500),seller=identityFor(501);
+const landmarks={Body_resident_female:'Body_vendor',Body_resident_male:'Body_dock',
+  Body_market_hoa:'Body_cano',Body_market_mai:'Body_guest'};
 function neighbor(source,index){
   const body=clone(source.scene),mixer=new AnimationMixer(body);
   const clips=Object.fromEntries(source.animations.map(a=>[a.name,mixer.clipAction(a)]));
   const parts=[];
-  let expression;
+  let expression,skin;
   body.traverse(o=>{
     if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;}
     if(o.isSkinnedMesh){
+      skin=o;
       o.material=o.material.clone();
       o.material.name='MAT_'+o.name;
-      // Hai cư dân giữ nguyên lưới đỉnh và UV của người bán hàng và ngư dân ở cảng.
-      expression=addExpression(o,o.name==='Body_resident_female'?'Body_vendor':'Body_dock',index===0?'vendor':index===1?'chef':null);
+      // Mỗi bản xuất giữ lưới và UV của khuôn mặt Meshy nguồn.
+      expression=addExpression(o,landmarks[o.name],index===0?'vendor':index===1?'chef':null);
       parts.push(o.skeleton,o.material);
     }
   });
+  const locks=index===1||index===2?null:templeLocks(skin,index%2===0);
+  if(locks)parts.push(locks);
   clips.Idle.play();
   let current=clips.Idle;
   mixer.setTime(index*.51);
@@ -44,9 +54,11 @@ function neighbor(source,index){
     mixer.update(dt);
     const voice=chat?lipMotion(chat.id):null;
     const age=chat?time-chat.at:0;
-    const mood=s.resting?'rest':!chat?'neutral':['poor','unknown','empty'].includes(chat.line)?'thinking':'pleased';
-    const detail=voice||{open:chat&&age<3.9?.56*Math.max(0,Math.sin(age*24)+.45*Math.sin(age*37)):0};
-    expression?.(dt,time,index*.27,near,-1,{...detail,mood});
+    const identity=s.skipper?skipper:index===2?seller:s.home?portraits[s.home.family+2]:portraits[index];
+    locks?.update(near,identity.tone);
+    const mood=chat?.request?'thinking':s.resting?'rest':!chat?'neutral':['poor','unknown','empty'].includes(chat.line)?'thinking':'pleased';
+    const detail=voice||{open:chat&&!chat.request&&age<3.9?.56*Math.max(0,Math.sin(age*24)+.45*Math.sin(age*37)):0};
+    expression?.(dt,time,index*.27,near,-1,{...detail,mood,identity});
     if(chat){
       body.rotation.x=.026*Math.sin(5*age)*Math.exp(-.65*age);
       body.rotation.z=.013*Math.sin(time*2.4);
@@ -55,8 +67,8 @@ function neighbor(source,index){
   return {body,pose,dispose(){mixer.stopAllAction();parts.forEach(s=>s.dispose());}};
 }
 export function Residents({land,p,quality}){
-  const sources=useGLTF([woman,man]);
-  const pool=useMemo(()=>Array.from({length:quality==='low'?6:12},(_,i)=>neighbor(sources[i%2],i)),[sources[0],sources[1],quality]);
+  const sources=useGLTF([woman,chef,ngoc,man]);
+  const pool=useMemo(()=>Array.from({length:quality==='low'?10:18},(_,i)=>neighbor(sources[i<4?i:i%2?3:0],i)),[sources[0],sources[1],sources[2],sources[3],quality]);
   const elapsed=useRef(0);
   const lamp=useRef(),refs=useRef([]);
   useLayoutEffect(()=>()=>pool.forEach(r=>r.dispose()),[pool]);
@@ -70,8 +82,29 @@ export function Residents({land,p,quality}){
     }
     batch.forEach(a=>a.sort((a,b)=>a.d-b.d));
     pool.forEach(({pose},i)=>{
-      const actor=refs.current[i],shop=[market,cafe][i];
-      const h=shop?(dist(p,shop)<68?shop:null):batch[i%2][Math.floor(i/2)-1]?.h;
+      const actor=refs.current[i],shop=[market,cafe,nightMarket][i];
+      const h=shop?(dist(p,shop)<68&&(shop!==nightMarket||nightOpen(p))?shop:null):batch[i%2][Math.floor(i/2)-2]?.h;
+      if(p.trip&&i===3){
+        const b=p.trip.vessel,deck=yard(b,-.32,2.34),wave=flotation(b,p);
+        actor.visible=true;
+        actor.position.set(deck.x,wave.y+.79-1.08*wave.pitch,deck.z);
+        actor.rotation.set(wave.pitch*.47,b.yaw+.38,wave.roll*.44,'YXZ');
+        pose({clip:'Idle',skipper:true},dt,false,false,null,elapsed.current);
+        return;
+      }
+      if(i>=pool.length-4&&nightOpen(p)&&dist(p,nightMarket)<52&&!p.room){
+        const j=pool.length-i,side=j%2?1:-1;
+        const a=elapsed.current*.247+j*1.12;
+        const walk=j>2,progress=Math.sin(a);
+        const moving=walk&&Math.abs(progress)<.945;
+        const q=yard(nightMarket,walk?5.64*progress:side*4.98,walk?3.1+side*.62:0);
+        actor.visible=true;
+        actor.position.set(q.x,land.height(q.x,q.z),q.z);
+        const yaw=nightMarket.yaw+(moving?Math.sign(Math.cos(a))*Math.PI/2:walk?Math.PI:.15*Math.sin(a*4));
+        actor.rotation.set(0,actor.rotation.y+turn(actor.rotation.y,yaw)*(1-Math.exp(-dt*6)),0);
+        pose({clip:moving?'Walk':walk?'Idle':'Cook',walking:moving},dt,false,dist(q,p)<4,null,elapsed.current);
+        return;
+      }
       actor.visible=!!h;
       if(!h)return;
       const chatting=p.chat&&(p.chat.who===h||p.chat.who.home===h)?p.chat:null;

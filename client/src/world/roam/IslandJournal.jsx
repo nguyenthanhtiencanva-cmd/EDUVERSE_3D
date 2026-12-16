@@ -1,8 +1,8 @@
 import React,{useEffect,useState} from 'react';
 import {BookOpen,Check,ChevronRight,Send,Volume2,X} from 'lucide-react';
 import {islandVoice,SoundButton} from '../vangia/PortAudio';
-import {answers,replyTo} from './conversation';
-import {market,cafe,footGuide,nearbySpeaker,stamp,tour,nextStop,trade} from './islandLife';
+import {answerFor,canGenerate,askLocal,lineFor,precise,extraLines} from './localTalk';
+import {market,cafe,nightMarket,nightOpen,sitDown,footGuide,nearbySpeaker,stamp,tour,nextStop,trade} from './islandLife';
 import {bearing,navigate,turn} from './journey';
 import {dist} from './island';
 
@@ -17,7 +17,8 @@ export function talk(p){
 }
 function answer(p,line){
   const c=p.chat;
-  c.line=line;
+  c.request?.abort();
+  c.request=null;c.generated=null;c.offline=false;c.silent=false;c.line=line;
   c.serial++;
   c.id=c.who.voice+'-'+line;
 }
@@ -29,46 +30,75 @@ export function Conversation({p,close,update}){
   const c=p.chat,who=c.who;
   const [question,setQuestion]=useState('');
   const voice=islandVoice();
+  useEffect(()=>()=>c.request?.abort(),[c]);
+  const live=!!c.generated||!!extraLines[c.line]&&canGenerate;
+  const voiced=!c.request;
   useEffect(()=>{
-    if(!voice)return;
-    voice.speak({scope:'island',id:c.id});
+    if(!voice||!voiced)return;
+    const serial=c.serial;
+    voice.speak({scope:'island',id:c.id,speaker:who.voice,recorded:!c.generated,liveText:live?lineFor(c):null,
+      onUnavailable:()=>{if(p.chat===c&&serial===c.serial){c.silent=true;update();}}});
     return ()=>voice.stop();
-  },[voice,c.id,c.serial]);
-  function ask(text){
-    if(!text.trim())return;
-    const {intent,line}=replyTo(text,c.intent,p,nextStop(p));
+  },[voice,c.id,c.serial,voiced]);
+  async function ask(text,free=false){
+    text=text.trim();
+    if(!text)return;
+    const {intent,line}=answerFor(p,text);
     c.intent=intent;
-    answer(p,line);setQuestion('');update();
+    answer(p,line);setQuestion('');
+    if(!free||!canGenerate||precise.has(intent)&&!/(kể|kỷ niệm|cảm thấy|thích nhất|câu chuyện)/i.test(text)){update();return;}
+    const request=c.request=new AbortController();
+    const timeout=setTimeout(()=>request.abort(),18000);
+    update();
+    try{
+      const generated=await askLocal(p,text,request.signal);
+      if(p.chat!==c||c.request!==request||request.signal.aborted)return;
+      c.generated=generated;
+      c.history=[...(c.history||[]),[text,generated]].slice(-2);
+    }catch{
+      if(c.request===request)c.offline=true;
+    }finally{
+      clearTimeout(timeout);
+      if(p.chat===c&&c.request===request){c.request=null;c.serial++;update();}
+    }
   }
   function deal(id){
-    answer(p,trade(p,id));update();
+    if(p.chat!==c)return;
+    const result=trade(p,id);
+    answer(p,result);
+    if(result==='meal')sitDown(p,id);
+    update();
   }
-  const shop=who===market||who===cafe;
+  const shop=who===market||who===cafe||who===nightMarket;
   return <section className="dialogue panel" role="dialog" aria-label={'Trò chuyện với '+who.name}>
     <div className="strip">
       <b>{who.name} <em>· {who.title}</em></b>
       <div className="mic"><SoundButton dialog/>
-        {voice&&<button onClick={()=>{c.serial++;update();}} aria-label="Nghe lại"><Volume2 size={16}/></button>}
+        {voiced&&voice&&<button onClick={()=>{c.silent=false;c.serial++;update();}} aria-label="Nghe lại"><Volume2 size={16}/></button>}
         <button onClick={close} aria-label="Tạm biệt"><X size={18}/></button>
       </div>
     </div>
-    <p aria-live="polite">{c.intent==='identity'&&c.line===who.role&&<strong>{who.name} · </strong>}{answers[c.line]}</p>
+    <p aria-live="polite">{c.intent==='identity'&&c.line===who.role&&<strong>{who.name} · </strong>}{c.request?'Đang nghĩ…':lineFor(c)}{c.silent&&<em> · Chưa phát được tiếng</em>}{(c.generated||c.offline)&&<em> · {c.generated?'AI trên máy':'Thoại dự phòng'}</em>}</p>
     {shop&&<div className="deal">
       <Bag p={p}/>
-      {who===market?<><button onClick={()=>deal('sell')}>Bán cá +12</button><button onClick={()=>deal('buy')}>Mua tôm −6</button></>:
+      {who===nightMarket?<><button onClick={()=>deal('sell')}>Bán cá +15</button><button onClick={()=>deal('squid')}>Mực nướng −8</button></>:who===market?<>{p.haul.waiting&&<button className="main" onClick={()=>deal('deliver')}>Giao mẻ cá +24</button>}<button onClick={()=>deal('sell')}>Bán cá +12</button><button onClick={()=>deal('buy')}>Mua tôm −6</button></>:
         <><button onClick={()=>deal('porridge')}>Cháo cá −8</button><button disabled={!p.book.shrimp} onClick={()=>deal('grill')}>Nướng 1 tôm</button></>}
     </div>}
     <div className="prompts">
-      {[who===market?'Câu cá thế nào?':who===cafe?'Quán có gì?':'Kể chuyện làng chài','Triều lên hay xuống?','Làm gì tiếp?'].map(q=><button key={q} onClick={()=>ask(q)}>{q}</button>)}
+      {[who===nightMarket?'Chợ đêm có gì?':who===market?'Câu cá thế nào?':who===cafe?'Quán có gì?':'Kể chuyện làng chài','Triều lên hay xuống?','Làm gì tiếp?'].map(q=><button key={q} onClick={()=>ask(q)}>{q}</button>)}
     </div>
-    <form onSubmit={e=>{e.preventDefault();ask(question);}}>
-      <input aria-label="Hỏi bằng tiếng Việt" maxLength={180} placeholder="Hỏi về đảo, món ăn, đường đi…" value={question}
+    <form onSubmit={e=>{e.preventDefault();ask(question,true);}}>
+      <input aria-label="Hỏi bằng tiếng Việt" maxLength={180} placeholder={canGenerate?'Hỏi AI · Kể em nghe chuyện chợ cá…':'Hỏi về đảo, món ăn, đường đi…'} value={question}
         onChange={e=>setQuestion(e.target.value)} autoComplete="off"/>
       <button aria-label="Gửi câu hỏi" className="main" disabled={!question.trim()}><Send size={17}/></button>
     </form>
   </section>;
 }
+const nightGoal={...tour[0],id:'night',name:'Chợ đêm · 18–23 giờ',to:nightMarket.spot};
 export function targetOf(p){
+  if(p.haul.waiting)return {...tour[2],name:'Giao mẻ cá cho chị Mận'};
+  if(p.tracking==='night')return nightGoal;
+  if(p.tracking==='sea')return {...tour[1],id:'sea',name:'Ra khơi cùng ngư dân'};
   return tour.find(t=>p.tracking===t.id)||nextStop(p);
 }
 function direction(p,o){
@@ -106,6 +136,13 @@ export function Journal({p,close}){
         <em>{Math.round(dist(p,task.to))} m</em><ChevronRight size={16}/>
       </button>;
     })}
+    <button className="entry" aria-pressed={current?.id==='sea'||p.haul.waiting} onClick={()=>follow(p.haul.waiting?tour[2]:{...tour[1],id:'sea'})}>
+      ⚓ <span>{p.haul.waiting?'Giao mẻ cá cho chị Mận':'Nghề ngư dân · Ra khơi'}</span>
+      <em>{p.haul.done} chuyến · +24 sò</em><ChevronRight size={16}/>
+    </button>
+    <button className="entry" aria-pressed={current===nightGoal} onClick={()=>follow(nightGoal)}>
+      ☾ <span>{nightGoal.name}</span><em>{nightOpen(p)?'Đang mở':'T để tua giờ'}</em><ChevronRight size={16}/>
+    </button>
     <p>{p.noSave?'Không ghi được vào bộ nhớ trình duyệt. Tiến độ chỉ giữ trong phiên này.':'Tiến độ lưu trên trình duyệt. Đủ 6 dấu nhận 30 vỏ sò. Vỏ sò dùng riêng tại chợ và quán.'}</p>
   </div>;
 }

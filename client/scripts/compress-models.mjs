@@ -48,7 +48,7 @@ const MODELS = [
   // Thuyền, phao, cờ của cảng: không gộp, vì web cần từng vật thể (theo tên) để cho dập dềnh, bay trong gió.
   { source: 'cang_van_gia_dong.glb', output: 'cang_van_gia_dong.glb' },
   // Người dân Cảng Vạn Gia dựng bằng Meshy (scripts/generate-port-people-meshy.mjs), có Idle + Walk + Run.
-  ...['resident_male', 'resident_female'].map(role => ({
+  ...['resident_male', 'resident_female', 'market_hoa', 'market_mai'].map(role => ({
     source: role + '.glb', output: role + '.glb', texture: 1024,
   })),
   { source: 'port_ngu_dan.glb', output: 'port_ngu_dan.glb', texture: 1024 },

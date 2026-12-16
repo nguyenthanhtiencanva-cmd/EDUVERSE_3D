@@ -74,10 +74,10 @@ test('Đồng hồ qua nửa đêm, triều xuyên ngày và dừng cả chuyể
   const x=p.x;step(p,2,'KeyW');assert.equal(p.x,x);assert.equal(p.hour,8);
   p.paused=false;p.fast=true;step(p,2);assert.ok(Math.abs(p.hour-10)<.001);
 });
-test('GLB du khách Meshy có đủ năm clip trên một bộ xương',()=>{
+test('GLB du khách Meshy có đủ sáu clip trên một bộ xương',()=>{
   const buffer=readFileSync(new URL('../src/assets/models/island_rider.glb',import.meta.url));
   const json=JSON.parse(buffer.subarray(20,20+buffer.readUInt32LE(12)));
   assert.equal(json.skins.length,1);
-  assert.deepEqual(json.animations.map(a=>a.name).sort(),['Idle','Ride','Run','Swim','Walk']);
+  assert.deepEqual(json.animations.map(a=>a.name).sort(),['Eat','Idle','Ride','Run','Swim','Walk']);
   for(const clip of json.animations)assert.ok(clip.channels.length>10);
 });

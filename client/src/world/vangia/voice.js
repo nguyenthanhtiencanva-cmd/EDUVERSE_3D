@@ -5,7 +5,7 @@ export const PORT_VOICES = {
 
 // Chỉ tải câu đang nói. Số thứ tự 0 là lời chào, sau đó là từng lựa chọn.
 export function spokenLine(item) {
-  if(item?.scope==='island'&&/^(NF|NM2)-[a-z]+$/.test(item.id))
+  if(item?.scope==='island'&&/^(NF|NM2)-[a-zA-Z]+$/.test(item.id))
     return {filename:item.id+'.wav',url:'/audio/island/'+item.id+'.wav'};
   if (item?.scope !== 'vangia' || !['npc','trip'].includes(item.kind)) return null;
   const index = item.answer ? item.dialogue.choices.indexOf(item.answer)+1 : 0;
@@ -36,6 +36,20 @@ export function speechShape(samples,bins,sampleRate,result){
   return result;
 }
 
+// Tách ở ranh giới từ để phát đoạn đầu trong khi tổng hợp đoạn tiếp theo.
+export function speechParts(text){
+  const parts=[];
+  let phrase='';
+  for(const word of text.trim().split(/\s+/)){
+    if(phrase.length+word.length>=126&&phrase){parts.push(phrase);phrase='';}
+    phrase+=(phrase?' ':'')+word.slice(0,125);
+    if(/[.!?…]$/.test(word)||phrase.length>42&&/[,;:]$/.test(word)){
+      parts.push(phrase);phrase='';
+    }
+  }
+  if(phrase)parts.push(phrase);
+  return parts;
+}
 export function createVoice(ctx, output) {
   const analyser=ctx.createAnalyser();
   analyser.fftSize=512;
@@ -46,33 +60,46 @@ export function createVoice(ctx, output) {
   const gain=ctx.createGain();
   gain.gain.value=.83;
   analyser.connect(gain).connect(output);
-  let current, source, request;
+  let current, request;
+  const nodes=new Set();
   async function speak(item) {
     if (current===item) return;
     current=item;
     request?.abort();
-    source?.stop();
-    source=null;
+    for(const node of nodes)node.stop();
+    nodes.clear();
     const line=spokenLine(item);
-    if (!line) return;
+    if (!line&&!item?.liveText) return;
     const controller=request=new AbortController();
     try {
-      const response=await fetch(line.url,{signal:controller.signal});
-      if (!response.ok) throw new Error('HTTP '+response.status);
-      const clip=await ctx.decodeAudioData(await response.arrayBuffer());
-      if (controller.signal.aborted || ctx.state==='closed') return;
-      const node=ctx.createBufferSource();
-      node.buffer=clip;
-      node.connect(analyser);
-      source=node;
-      node.onended=()=>{ if (source===node) source=null;node.disconnect(); };
-      node.start();
+      const signal=controller.signal;
+      let next=0;
+      for(const text of item.liveText?speechParts(item.liveText):[null]){
+        const response=text?await fetch('http://127.0.0.1:18472/speak',{
+          signal,method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
+          body:JSON.stringify({text,speaker:item.speaker})
+        }):await fetch(line.url,{signal});
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const clip=await ctx.decodeAudioData(await response.arrayBuffer());
+        if(signal.aborted||ctx.state==='closed')return;
+        const node=ctx.createBufferSource();
+        node.buffer=clip;node.connect(analyser);
+        nodes.add(node);
+        node.onended=()=>{nodes.delete(node);node.disconnect();};
+        next=Math.max(next,ctx.currentTime);
+        node.start(next);
+        next+=clip.duration+.093;
+      }
     } catch (error) {
-      if (!controller.signal.aborted) console.warn('Không phát được lời thoại',line.filename,error);
+      if (!controller.signal.aborted){
+        if(item.liveText&&item.recorded&&line&&!nodes.size)return speak({...item,liveText:null});
+        item.onUnavailable?.();
+        console.warn('Không phát được lời thoại',line?.filename,error);
+      }
     }
   }
   function articulation(id) {
-    if(current?.id!==id || !source)return null;
+    if(current?.id!==id || !nodes.size)return null;
     analyser.getFloatTimeDomainData(data);
     analyser.getFloatFrequencyData(frequencies);
     return speechShape(data,frequencies,ctx.sampleRate,shape);

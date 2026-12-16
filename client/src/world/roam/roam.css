@@ -90,3 +90,16 @@
  .isle .log-toggle span{display:none}
  .isle .intent{right:auto;left:50%;transform:translateX(-50%)}
 }
+.isle.shift>.strip>.panel:last-child{padding:3px;border-radius:50%}
+.isle.shift .reeling{width:min(355px,95vw);padding:13px 14px}
+.shift .beat{border-radius:50%;width:16px;height:16px;border:2px solid #fcf1c4}
+.shift .reeling strong{color:#ffda8e;font-size:16px}
+.shift .reeling button{padding-inline:16px}
+.shift .reeling span{font-size:13px}
+@media(max-height:500px){.isle.shift .reeling{left:auto;right:8px;transform:none;bottom:15px;width:45vw}}
+.isle .helm{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:6px 10px;width:max-content;max-width:96vw}
+.helm b{color:#ffda8e}
+.helm button{background:#ffffff16}
+@media(max-width:850px){.isle .helm{top:98px;font-size:12px;gap:7px}}
+@media(max-height:500px){.isle .helm{top:6px;left:auto;right:66px;transform:none;max-width:60vw}}
+@media(max-width:600px) and (min-height:501px){.isle .helm{top:63px}}
