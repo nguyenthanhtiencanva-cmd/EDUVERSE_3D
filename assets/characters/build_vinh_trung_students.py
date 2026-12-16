@@ -15,6 +15,10 @@ Bản này:
   alpha cắt), MAT_Backpack (nhân màu để web đổi màu). Học sinh THCS có thêm lưới Student_Scarf để bật khăn quàng.
 - Giữ bộ xương 18 khớp và 5 clip Idle, Walk, Run, Sit, RaiseHand của generate_students_mpfb.py, giữ node
   Student_Backpack (ẩn khi ngồi lớp), giữ hướng nhìn +Y như bản cũ (CampusLife xoay 180°).
+- Clip thêm (add_extra_clips): Wave (vẫy tay), Talk (trò chuyện), Kick (đá cầu), Write (ngồi viết); giáo viên có
+  thêm Point (chỉ bảng). Lưu ý tên xương: ".L" nằm phía +X, tức là tay/chân PHẢI của nhân vật (nhìn +Y).
+- build_vinh_trung_staff.py dùng lại build_student cho cô giáo, thầy giáo, bác bảo vệ (màu áo, phù hiệu, ba lô,
+  khăn quàng, tiền tố tên node đều lấy từ spec).
 
 Chạy:
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python assets/characters/build_vinh_trung_students.py -- --preview
@@ -140,6 +144,15 @@ def pal_uv(name):
     return (x / ATLAS, y / ATLAS)
 
 
+def palette_for(spec):
+    """Bảng màu phẳng của một nhân vật: màu áo/quần theo spec (giáo viên, bảo vệ), thứ tự ô giữ như PALETTE."""
+    pal = dict(PALETTE)
+    pal["shirt"] = spec.get("shirt", SHIRT)
+    pal["navy"] = spec.get("pants", NAVY)
+    pal.update(spec.get("palette", {}))
+    return pal
+
+
 def build_body_atlas(spec, top_tex, bottom_tex):
     atlas = np.zeros((ATLAS, ATLAS, 4), dtype=np.float32)
     atlas[..., 3] = 1.0
@@ -153,12 +166,12 @@ def build_body_atlas(spec, top_tex, bottom_tex):
     lum = skin[..., :3] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     skin[..., :3] = (skin[..., :3] * 0.6 + lum[..., None] * 0.4) * hex01(spec["skin_tint"]) * 1.06
     put("skin", skin)
-    put("top", flatten(read_px(top_tex, 512, 512), SHIRT, 0.93, 0.22))
-    put("bottom", flatten(read_px(bottom_tex, 512, 512), NAVY, 0.92, 0.30))
-    shoe_color = "#2C3340" if spec["shoes"] == "sneakers" else "#FFFFFF"
+    put("top", flatten(read_px(top_tex, 512, 512), spec.get("shirt", SHIRT), 0.93, spec.get("shirt_contrast", 0.22)))
+    put("bottom", flatten(read_px(bottom_tex, 512, 512), spec.get("pants", NAVY), 0.92, spec.get("pants_contrast", 0.30)))
+    shoe_color = spec.get("shoe_color") or ("#2C3340" if spec["shoes"] == "sneakers" else "#FFFFFF")
     put("shoes", flatten(read_px(T.mh_diffuse(MH / SHOES), 256, 256), shoe_color, 0.85, 0.6))
     put("eyes", read_px(S.LOCAL_TEX_DIR / "brown_eye.png", 128, 128))
-    for name, color in PALETTE.items():
+    for name, color in palette_for(spec).items():
         i = list(PALETTE).index(name)
         x = PAL_ORIGIN[0] + (i % PAL_COLS) * PAL_CELL
         y = PAL_ORIGIN[1] + (i // PAL_COLS) * PAL_CELL
@@ -168,8 +181,8 @@ def build_body_atlas(spec, top_tex, bottom_tex):
 
 
 def build_hair_atlas(spec):
-    """Hai kiểu tóc cạnh nhau (512×512 mỗi kiểu), ảnh xám để web nhân màu tóc."""
-    atlas = np.zeros((512, 1024, 4), dtype=np.float32)
+    """Các kiểu tóc cạnh nhau (512×512 mỗi kiểu), ảnh xám để web nhân màu tóc."""
+    atlas = np.zeros((512, 512 * len(spec["hair"]), 4), dtype=np.float32)
     for k, style in enumerate(spec["hair"]):
         px = read_px(T.mh_diffuse(MH / HAIR[style]), 512, 512)
         atlas[:, k * 512:(k + 1) * 512] = flatten(px, "#FFFFFF", 0.55, 1.0)
@@ -245,11 +258,11 @@ def uv_to_color(obj, name):
         loop.uv = uv
 
 
-def uv_hair(obj, slot):
+def uv_hair(obj, slot, count):
     layer = single_uv(obj)
     for loop in layer.data:
         u, v = loop.uv
-        loop.uv = ((slot + min(0.998, max(0.002, u))) / 2.0, min(0.998, max(0.002, v)))
+        loop.uv = ((slot + min(0.998, max(0.002, u))) / count, min(0.998, max(0.002, v)))
 
 
 def set_material(obj, mat):
@@ -449,6 +462,8 @@ def build_shirt_front(spec, top_tree, pts, s, mat):
         uv_to_color(btn, "button")
         set_material(btn, mat)
         parts.append(btn)
+    if not spec.get("badge", True):
+        return parts
     # Phù hiệu trên ngực trái (nhân vật nhìn +Y: bên trái là -X)
     bz = neck_z - 0.085 * s
     nx, nz = 5, 3
@@ -652,6 +667,136 @@ def tris(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
+# ---------------------------------------------------------------- clip thêm
+
+def _pose(*parts, **bones):
+    """Gộp các tư thế {xương: (độ X, Y, Z)} thành dạng make_keyframe_clip cần ({xương: {"rot": ...}})."""
+    out = {}
+    for part in parts:
+        out.update(part)
+    out.update({k.replace("__", "."): v for k, v in bones.items()})
+    return {bone: ({"rot": v} if isinstance(v, tuple) else v) for bone, v in out.items()}
+
+
+def add_extra_clips(rig, pts, names):
+    """Wave, Talk, Kick, Write, Point. Xương ".L" ở phía +X = tay/chân PHẢI của nhân vật (nhìn +Y).
+    Trục quay của tay/chân: X dương đưa ra trước, Z dương (bên .R) hoặc Z âm (bên .L) dang ra ngoài."""
+    if not names:
+        return
+    rig.animation_data.use_nla = False
+    relax = {"upper_arm.L": (4, 0, -4), "upper_arm.R": (4, 0, 4), "forearm.L": (10, 0, 0), "forearm.R": (10, 0, 0)}
+
+    if "Wave" in names:
+        # Vẫy tay phải: cánh tay ngang vai, cẳng tay dựng đứng, lắc qua lại 3 lần (2 giây, chơi một lần)
+        up = {"upper_arm.L": (0, 90, -80), "head": (-3, -6, 4), "chest": (0, -4, 0)}
+        S.make_keyframe_clip(rig, "Wave", 48, {
+            1: _pose(relax),
+            8: _pose(relax, up, forearm__L=(80, 0, 0)),
+            14: _pose(relax, up, forearm__L=(80, 0, 22)),
+            20: _pose(relax, up, forearm__L=(80, 0, -22)),
+            26: _pose(relax, up, forearm__L=(80, 0, 22)),
+            32: _pose(relax, up, forearm__L=(80, 0, -22)),
+            38: _pose(relax, up, forearm__L=(80, 0, 0)),
+            48: _pose(relax),
+        })
+
+    if "Talk" in names:
+        # Trò chuyện: hai tay khoa nhẹ trước ngực, gật đầu, nghiêng người (4 giây, lặp)
+        S.make_keyframe_clip(rig, "Talk", 96, {
+            1: _pose(relax, forearm__L=(32, 0, 0), forearm__R=(28, 0, 0)),
+            20: _pose(relax, upper_arm__L=(22, 0, -10), forearm__L=(68, 0, 12), forearm__R=(30, 0, 0),
+                      head=(-4, -8, 0), chest=(0, -5, 0)),
+            40: _pose(relax, forearm__L=(36, 0, 0), forearm__R=(32, 0, 0), head=(6, 0, 0)),
+            62: _pose(relax, upper_arm__R=(20, 0, 10), forearm__R=(62, 0, -12), forearm__L=(30, 0, 0),
+                      head=(-2, 7, 2), chest=(0, 5, 0)),
+            80: _pose(relax, upper_arm__L=(16, 0, -6), upper_arm__R=(16, 0, 6), forearm__L=(52, 0, 6),
+                      forearm__R=(50, 0, -6), head=(4, 0, 0)),
+            96: _pose(relax, forearm__L=(32, 0, 0), forearm__R=(28, 0, 0)),
+        })
+
+    if "Point" in names:
+        # Thầy giáo chỉ bảng: quay đầu sang phải nhìn bảng, tay phải duỗi chỉ, rồi quay lại giảng (4 giây, lặp)
+        point = {"upper_arm.L": (-12, 0, -72), "forearm.L": (12, 0, 0), "head": (0, -38, 0), "chest": (0, -12, 0),
+                 "upper_arm.R": (14, 0, 6), "forearm.R": (55, 0, 0)}
+        talk = {**relax, "forearm.L": (40, 0, 0), "forearm.R": (45, 0, 0)}
+        S.make_keyframe_clip(rig, "Point", 96, {
+            1: _pose(talk),
+            14: _pose(point),
+            40: _pose(point, head=(2, -34, 0)),
+            54: _pose(talk, head=(0, -10, 0)),
+            72: _pose(talk, forearm__L=(60, 0, 10), head=(3, 4, 0)),
+            96: _pose(talk),
+        })
+
+    if "Kick" in names:
+        # Đá cầu: nhấc chân phải ngang hông đỡ cầu ở khung 12, nhìn theo cầu bay đi rồi chờ (2 giây, lặp;
+        # CampusLife cho hai bạn lệch nhau 1 giây và cho quả cầu bay giữa hai chân)
+        ready = {"thigh.L": (8, 0, 0), "thigh.R": (8, 0, 0), "shin.L": (-14, 0, 0), "shin.R": (-14, 0, 0),
+                 "upper_arm.L": (6, 0, -20), "upper_arm.R": (6, 0, 20), "forearm.L": (24, 0, 0), "forearm.R": (24, 0, 0),
+                 "spine": (4, 0, 0)}
+        S.make_keyframe_clip(rig, "Kick", 48, {
+            1: _pose(ready, head=(8, 0, 0)),
+            7: _pose(ready, thigh__L=(32, 38, -18), shin__L=(-58, 0, 0), head=(14, 0, 0)),
+            12: _pose(ready, thigh__L=(58, 62, -30), shin__L=(-88, 0, 0), upper_arm__L=(6, 0, -34),
+                      upper_arm__R=(6, 0, 36), head=(18, 0, 0)),
+            18: _pose(ready, thigh__L=(24, 28, -12), shin__L=(-44, 0, 0), head=(-6, 0, 0)),
+            26: _pose(ready, head=(-14, 0, 0)),
+            38: _pose(ready, head=(-4, 0, 0)),
+            48: _pose(ready, head=(8, 0, 0)),
+        })
+
+    if "Write" in names:
+        # Ngồi viết bài: như Sit nhưng cúi đầu, tay phải di bút qua lại (2 giây, lặp)
+        sit_drop = 0.456 - pts["pelvis"][0].z
+        base = {"hips": {"loc": (0, sit_drop, -0.015)},
+                "thigh.L": (85, 0, 0), "shin.L": (-85, 0, 0), "thigh.R": (85, 0, 0), "shin.R": (-85, 0, 0),
+                "spine": (-12, 0, 0), "chest": (-6, 0, 0), "head": (16, 0, 0),
+                "upper_arm.L": (66, 0, 10), "forearm.L": (34, 0, -14),
+                "upper_arm.R": (70, 0, -16), "forearm.R": (26, 0, 18)}
+        S.make_keyframe_clip(rig, "Write", 48, {
+            1: _pose(base),
+            12: _pose(base, forearm__L=(36, 0, -6), head=(18, 0, 3)),
+            24: _pose(base, forearm__L=(33, 0, -20)),
+            36: _pose(base, forearm__L=(36, 0, -8), head=(15, 0, -2)),
+            48: _pose(base),
+        })
+
+    rig.animation_data.use_nla = True
+    rig.animation_data.action = None
+
+
+def build_brows(spec, body, eyes, mat):
+    """Lông mày: dải cong mảnh bám mặt da, đặt theo con mắt cùng bên (đầu người lớn nhỏ hơn so với thân nên
+    không tính theo chiều cao). Đầu trong dày, đuôi mảnh và hơi rủ."""
+    skin_tree = T.body_bvh(body)
+    brows = []
+    for side in (1, -1):
+        eye = [v.co for v in eyes.data.vertices if v.co.x * side > 0] if eyes else []
+        if not eye:
+            continue
+        ex = (min(p.x for p in eye) + max(p.x for p in eye)) / 2
+        ew = max(p.x for p in eye) - min(p.x for p in eye)
+        eye_top = max(p.z for p in eye)
+        hs = ew / 0.028  # tỉ lệ đầu so với mắt người lớn
+        path = []
+        n = 7
+        for i in range(n):
+            t = i / (n - 1)  # 0 = đầu trong (gần sống mũi), 1 = đuôi
+            x = ex + side * ew * (-0.62 + 1.32 * t)
+            z = eye_top + ew * (0.36 + 0.14 * sin(pi * min(1.0, t * 1.25)) - 0.10 * t)
+            hit, normal = ray(skin_tree, (x, 1.0, z), (0, -1, 0))
+            if hit is not None:
+                path.append(hit + normal * 0.0011 * hs)
+        if len(path) < 3:
+            continue
+        widths = [(0.0052 - 0.0026 * i / (len(path) - 1)) * hs for i in range(len(path))]
+        brow = strip_along(f"{spec['id']}_Brow_{'L' if side > 0 else 'R'}", skin_tree, path, widths, 0.0012 * hs, mat)
+        recalc_outside(brow)
+        uv_to_color(brow, "brow")
+        brows.append(brow)
+    return brows
+
+
 def build_student(spec, blend_dir):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     S.ensure_local_textures()
@@ -713,8 +858,11 @@ def build_student(spec, blend_dir):
     # Vật liệu gộp
     atlas = build_body_atlas(spec, T.mh_diffuse(MH / top_src), T.mh_diffuse(MH / bottom_src))
     mat_body = image_material("MAT_Body", atlas, roughness=0.78)
-    mat_hair = image_material("MAT_Hair", build_hair_atlas(spec), tint="#211A17", alpha=True, roughness=0.7)
-    mat_bag = image_material("MAT_Backpack", atlas, tint="#2D64A8", roughness=0.65)
+    mat_hair = image_material("MAT_Hair", build_hair_atlas(spec), tint=spec.get("hair_tint", "#211A17"), alpha=True,
+                              roughness=0.7)
+    prefix = spec.get("prefix", "Student")
+    has_bag = spec.get("backpack", True)
+    has_scarf = spec["scarf"] != "none"
 
     top_tree = T.body_bvh(top)
     collar_parts, collar_rings = build_collar(spec, top, top_tree, pts, s, mat_body)
@@ -723,7 +871,7 @@ def build_student(spec, blend_dir):
     details = [*collar_parts, *build_shirt_front(spec, top_tree, pts, s, mat_body)]
     if bottom is not None:
         details.append(build_belt(spec, [top_tree, T.body_bvh(bottom)], pts, s, mat_body, belt_z))
-    scarf_parts = build_scarf(spec, top_tree, collar_rings, pts, s, mat_body)
+    scarf_parts = build_scarf(spec, top_tree, collar_rings, pts, s, mat_body) if has_scarf else []
     skirt = build_skirt(spec, body, pts, s, mat_body) if spec["bottom"] == "pleated_skirt" else None
     if skirt is not None:
         waist = build_belt(spec, [top_tree, T.body_bvh(skirt)], pts, s, mat_body, belt_z)
@@ -731,30 +879,22 @@ def build_student(spec, blend_dir):
         details.append(waist)
     sandals = build_sandals(spec, body, pts, s, mat_body) if spec["shoes"] == "sandals" else []
 
-    hair_parts = S.build_hair_and_brows(spec | {"hair_style": "boy_short", "hair_color": "#000000", "tie_color": "#000000"},
-                                        body, pts, mat_body, mat_body)
-    brows = [p for p in hair_parts if "_Brow_" in p.name]
-    for p in hair_parts:
-        if p not in brows:
-            bpy.data.objects.remove(p, do_unlink=True)
-    for b in brows:
-        c = sum((v.co for v in b.data.vertices), Vector()) / len(b.data.vertices)
-        for v in b.data.vertices:
-            d = v.co - c
-            v.co = c + Vector((d.x * 0.92, d.y, d.z * 0.55))
-        uv_to_color(b, "brow")
+    brows = build_brows(spec, body, eyes, mat_body)
 
-    mat_trim_tmp = S.make_mat("TMP_BagTrim", "#808080")
-    bag = T.build_backpack(top, pts, s, mat_bag, mat_trim_tmp)
-    # hai món của ba lô: thân (ô trắng) và túi trước/quai (ô xám) -> một vật liệu nhân màu
-    layer = single_uv(bag)
-    bag_faces = {f.index for f in bag.data.polygons if bag.data.materials[f.material_index] == mat_bag}
-    for poly in bag.data.polygons:
-        uv = pal_uv("bag" if poly.index in bag_faces else "bag_trim")
-        for li in poly.loop_indices:
-            layer.data[li].uv = uv
-    set_material(bag, mat_bag)
-    bag.name = bag.data.name = "Student_Backpack"
+    bag = None
+    if has_bag:
+        mat_bag = image_material("MAT_Backpack", atlas, tint="#2D64A8", roughness=0.65)
+        mat_trim_tmp = S.make_mat("TMP_BagTrim", "#808080")
+        bag = T.build_backpack(top, pts, s, mat_bag, mat_trim_tmp)
+        # hai món của ba lô: thân (ô trắng) và túi trước/quai (ô xám) -> một vật liệu nhân màu
+        layer = single_uv(bag)
+        bag_faces = {f.index for f in bag.data.polygons if bag.data.materials[f.material_index] == mat_bag}
+        for poly in bag.data.polygons:
+            uv = pal_uv("bag" if poly.index in bag_faces else "bag_trim")
+            for li in poly.loop_indices:
+                layer.data[li].uv = uv
+        set_material(bag, mat_bag)
+        bag.name = bag.data.name = f"{prefix}_Backpack"
 
     # Trọng số: đồ MakeHuman mang nhóm đỉnh MPFB như thân
     MPFB_OBJS = [body, top, *([bottom] if bottom else []), *([shoes] if shoes else []), *hairs]
@@ -784,7 +924,7 @@ def build_student(spec, blend_dir):
         cut = calf_z + (thigh_z - calf_z) * 0.42
     else:
         cut = thigh_z + 0.02 * s
-    S.extract_visible_skin_only(body, pants_cutoff_z=cut, neck_min_z=neck_z - 0.01, arm_cut_dist=arm_cut,
+    S.extract_visible_skin_only(body, pants_cutoff_z=cut, neck_min_z=neck_z - spec.get("neck_keep", 0.01) * s, arm_cut_dist=arm_cut,
                                 shoulder_pts={"L": (sh_l, dir_l), "R": (sh_r, dir_r)}, torso_max_x=torso_max_x)
     if spec["shoes"] == "sneakers":
         drop_faces(body, lambda f: max(v.co.z for v in f.verts) < foot_z + 0.025 * s)
@@ -807,9 +947,9 @@ def build_student(spec, blend_dir):
     if shoes:
         uv_to_region(shoes, "shoes")
     for k, hair in enumerate(hairs):
-        uv_hair(hair, k)
+        uv_hair(hair, k, len(hairs))
         set_material(hair, mat_hair)
-        hair.name = hair.data.name = f"Student_Hair_{k}"
+        hair.name = hair.data.name = f"{prefix}_Hair_{k}"
 
     body_parts = [body, *([eyes] if eyes else []), *brows, top, *([bottom] if bottom else []),
                   *([shoes] if shoes else []), *details, *sandals, *([skirt] if skirt else [])]
@@ -820,13 +960,13 @@ def build_student(spec, blend_dir):
     scarf_obj = None
     if spec["scarf"] == "always":
         body_parts += scarf_parts
-    else:
-        scarf_obj = T.join_parts("Student_Scarf", scarf_parts)
+    elif scarf_parts:
+        scarf_obj = T.join_parts(f"{prefix}_Scarf", scarf_parts)
         set_material(scarf_obj, mat_body)
     for p in body_parts:
         single_uv(p)
         set_material(p, mat_body)
-    joined = T.join_parts("Student_Body", body_parts)
+    joined = T.join_parts(f"{prefix}_Body", body_parts)
     set_material(joined, mat_body)
     clean_mesh(joined, neck_z - 0.3 * s)
     if scarf_obj:
@@ -834,7 +974,7 @@ def build_student(spec, blend_dir):
     S.smooth_shade(joined)
 
     rig = S.create_student_rig(spec["id"], pts)
-    meshes = [joined, bag, *hairs, *([scarf_obj] if scarf_obj else [])]
+    meshes = [joined, *([bag] if bag else []), *hairs, *([scarf_obj] if scarf_obj else [])]
     for m in meshes:
         m.parent = rig
         mod = m.modifiers.new("Armature", "ARMATURE")
@@ -844,6 +984,10 @@ def build_student(spec, blend_dir):
         if stray not in keep:
             bpy.data.objects.remove(stray, do_unlink=True)
     S.build_student_animations(rig, joined, spec, pts)
+    add_extra_clips(rig, pts, spec.get("extra_clips", ("Wave", "Talk", "Kick", "Write")))
+    for track in list(rig.animation_data.nla_tracks):
+        if track.name in spec.get("drop_clips", ()):
+            rig.animation_data.nla_tracks.remove(track)
 
     out = WEB_MODELS / f"{spec['id']}.glb"
     rig.animation_data.action = None
@@ -865,24 +1009,24 @@ def build_student(spec, blend_dir):
     return out
 
 
-def render_preview(glbs):
+def render_preview(glbs, name="students_vinh_trung", spacing=0.75, ruler=True):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     for index, glb in enumerate(glbs):
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=str(glb))
         for obj in set(bpy.data.objects) - before:
-            if obj.name.startswith("Student_Hair_1") or obj.name.startswith("Student_Scarf"):
+            if "_Hair_1" in obj.name or "_Scarf" in obj.name:
                 obj.hide_render = True
             if obj.parent is None:
-                obj.location.x += (index - (len(glbs) - 1) / 2) * 0.75
+                obj.location.x += (index - (len(glbs) - 1) / 2) * spacing
     bpy.ops.mesh.primitive_plane_add(size=8)
     bpy.context.object.data.materials.append(S.make_mat("Floor", "#D9D4C7", roughness=0.9))
-    # Người lớn 1,60 m (khung dây) làm thước so chiều cao
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(1.75, 0, 0.8))
-    ruler = bpy.context.object
-    ruler.scale = (0.02, 0.02, 1.6)
-    ruler.data.materials.append(S.make_mat("Ruler160", "#C0392B"))
+    if ruler:  # cột đỏ cao 1,60 m làm thước so chiều cao
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(1.75, 0, 0.8))
+        bar = bpy.context.object
+        bar.scale = (0.02, 0.02, 1.6)
+        bar.data.materials.append(S.make_mat("Ruler160", "#C0392B"))
     bpy.ops.object.camera_add(location=(0.0, 4.2, 0.95), rotation=(1.53, 0, pi))
     scene.camera = bpy.context.object
     scene.camera.data.lens = 45
@@ -902,12 +1046,12 @@ def render_preview(glbs):
     scene.render.resolution_x, scene.render.resolution_y = 1500, 1000
     scene.view_settings.view_transform = "Standard"
     REVIEW_DIR.mkdir(exist_ok=True)
-    for name, angle in (("front", 0.0), ("back", pi)):
+    for view, angle in (("front", 0.0), ("back", pi)):
         for obj in bpy.data.objects:
             if obj.type == "ARMATURE":
                 obj.rotation_mode = "XYZ"
                 obj.rotation_euler = (0, 0, angle)
-        scene.render.filepath = str(REVIEW_DIR / f"students_vinh_trung_{name}.png")
+        scene.render.filepath = str(REVIEW_DIR / f"{name}_{view}.png")
         bpy.ops.render.render(write_still=True)
     print(f"[OK] preview -> {REVIEW_DIR}")
 

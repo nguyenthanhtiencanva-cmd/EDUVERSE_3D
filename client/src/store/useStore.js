@@ -1,8 +1,11 @@
 import { create } from 'zustand';
-import { LIGHTHOUSE_WORLD, stairEntryAt } from '../world/lighthouse/layout';
-import { nearbyLighthouseStop, readTourProgress, saveTourProgress } from '../world/lighthouse/tour';
-import { VAN_GIA_SPAWN, nearbyVanGiaStop, readVanGiaProgress, saveVanGiaProgress } from '../world/vangia/layout';
-import { findNearbyInteraction, readCampusProgress, saveCampusProgress } from '../player/interactions';
+import { LIGHTHOUSE_WORLD, stairEntryAt } from '../world/lighthouse/layout.js';
+import { nearbyLighthouseStop, readTourProgress, saveTourProgress } from '../world/lighthouse/tour.js';
+import { VAN_GIA_SPAWN, nearbyVanGiaStop } from '../world/vangia/layout.js';
+import { arrivals, opened } from '../world/vangia/tour.js';
+import { faceVisitor } from '../world/vangia/conversations.js';
+import { INITIAL_TRIP, tripStep } from '../world/vangia/trip.js';
+import { findNearbyInteraction, readCampusProgress, saveCampusProgress } from '../player/interactions.js';
 
 const QUALITY_LEVELS = ['low', 'medium', 'high'];
 const QUALITY_KEY = 'eduverse-quality';
@@ -69,12 +72,37 @@ export const useStore = create((set) => ({
     }),
 
   worldScope: 'island',
+  trip: INITIAL_TRIP,
+  travel: event => set(state=>tripStep(state,event)),
   campusTour: false,
   lighthouseLevel: 'ground', // 'ground' | 'spiral' | 'balcony'
   spiralProgress: 0, // 0.0 (chân tháp) -> 1.0 (ban công đỉnh tháp 15m)
   spiralDirection: 1,
   visitedHotspots: readTourProgress(),
-  vanGiaVisited: readVanGiaProgress(),
+  vanGiaVisited: arrivals.read(),
+  vanGiaOpened: opened.read(),
+  vanGiaLastStop: null,
+  vanGiaTarget: null,
+  vanGiaYaw: VAN_GIA_SPAWN.yaw,
+  portWeather: 'auto',
+  portShoulder: 1,
+  switchPortShoulder: () => set(state => ({ portShoulder: -state.portShoulder })),
+  vanGiaListOpen: false,
+  portSpeakers: {},
+  setPortSpeaker: (id, item) => set((state) => {
+    if (!item && !state.portSpeakers[id]) return state;
+    const portSpeakers = { ...state.portSpeakers };
+    if (item) portSpeakers[id] = item;
+    else delete portSpeakers[id];
+    return { portSpeakers };
+  }),
+  replyToSpeaker: (index) => set(({ activeInteraction: item }) => {
+    const answer = item?.dialogue?.choices[index];
+    if (!answer) return {};
+    return { activeInteraction: { ...item, answer } };
+  }),
+  setVanGiaListOpen: (vanGiaListOpen) => set({ vanGiaListOpen, joystickInput: NEUTRAL_JOYSTICK }),
+  selectVanGiaTarget: (vanGiaTarget) => set({ vanGiaTarget, vanGiaListOpen: false }),
   campusVisited: readCampusProgress(),
   viewPerspective: 'third', // 'third' | 'first'
   activeInteraction: null,
@@ -88,15 +116,18 @@ export const useStore = create((set) => ({
     set((state) => {
       if (!item) return {};
       const patch = { activeInteraction: item, joystickInput: NEUTRAL_JOYSTICK };
+      if (item.dialogue) {
+        patch.activeInteraction = { ...item, facing: faceVisitor(state.playerPosition, item.position, item.facing) };
+      }
       if (item.stopId) {
         if (item.scope === 'lighthouse' && !state.visitedHotspots.includes(item.stopId)) {
           const visitedHotspots = [...state.visitedHotspots, item.stopId];
           saveTourProgress(visitedHotspots);
           patch.visitedHotspots = visitedHotspots;
-        } else if (item.scope === 'vangia' && !state.vanGiaVisited.includes(item.stopId)) {
-          const vanGiaVisited = [...state.vanGiaVisited, item.stopId];
-          saveVanGiaProgress(vanGiaVisited);
-          patch.vanGiaVisited = vanGiaVisited;
+        } else if (item.scope === 'vangia') {
+          patch.vanGiaVisited = arrivals.add(state.vanGiaVisited, item.stopId);
+          patch.vanGiaOpened = opened.add(state.vanGiaOpened, item.id);
+          if (state.vanGiaTarget === item.id) patch.vanGiaTarget = null;
         } else if (item.scope === 'campus' && !state.campusVisited.includes(item.stopId)) {
           const campusVisited = [...state.campusVisited, item.stopId];
           saveCampusProgress(campusVisited);
@@ -110,6 +141,7 @@ export const useStore = create((set) => ({
 
   triggerInteraction: () => {
     const state = useStore.getState();
+    if (state.vanGiaListOpen) return;
     if (state.activeInteraction) {
       state.closeInteraction();
       return;
@@ -124,8 +156,14 @@ export const useStore = create((set) => ({
   },
 
   setWorldScope: (scope) =>
-    set({
+    set(state=>({
+      trip: ['driving','sailing'].includes(state.trip.phase) ? {...state.trip,phase:'garage'} : state.trip,
       worldScope: scope,
+      portSpeakers: {},
+      vanGiaListOpen: false,
+      vanGiaLastStop: null,
+      vanGiaTarget: null,
+      vanGiaYaw: VAN_GIA_SPAWN.yaw,
       campusTour: false,
       lighthouseLevel: 'ground',
       spiralProgress: 0,
@@ -159,7 +197,7 @@ export const useStore = create((set) => ({
           ? { position: [1.5, 0, 6], yaw: Math.PI, level: 'ground', nonce: Date.now() }
           : null,
       joystickInput: NEUTRAL_JOYSTICK,
-    }),
+    })),
 
   startCampusTour: () =>
     set({
@@ -207,6 +245,7 @@ export const useStore = create((set) => ({
   setCameraMode: (mode) =>
     set((state) => ({
       cameraMode: mode,
+      vanGiaListOpen: false,
       activeInteraction: mode === 'orbit' ? null : state.activeInteraction,
     })),
 
@@ -240,12 +279,13 @@ export const useStore = create((set) => ({
   setPlayerPosition: (playerPosition, landedFromTeleport = false) =>
     set((state) => {
       const patch = landedFromTeleport ? { playerPosition, playerTeleport: null } : { playerPosition };
+      if (landedFromTeleport && state.activeInteraction?.dialogue) patch.activeInteraction = null;
       if (state.worldScope === 'vangia') {
-        const stop = nearbyVanGiaStop(playerPosition);
-        if (!stop || state.vanGiaVisited.includes(stop.id)) return patch;
-        const vanGiaVisited = [...state.vanGiaVisited, stop.id];
-        saveVanGiaProgress(vanGiaVisited);
-        return { ...patch, vanGiaVisited };
+        if (state.cameraMode !== 'fps' || (state.playerTeleport && !landedFromTeleport)) return patch;
+        // Ở cầu cá, chỗ ngồi của bác cách tâm khu neo đậu hơn 40 m.
+        const stopId = findNearbyInteraction({ ...state, ...patch, portSpeakers: null })?.stopId ?? nearbyVanGiaStop(playerPosition)?.id;
+        if (!stopId) return patch;
+        return { ...patch, vanGiaLastStop: stopId, vanGiaVisited: arrivals.add(state.vanGiaVisited, stopId) };
       }
       if (state.worldScope !== 'lighthouse') return patch;
       const stop = nearbyLighthouseStop({ ...state, ...patch });

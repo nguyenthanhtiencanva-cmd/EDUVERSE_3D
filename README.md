@@ -49,7 +49,18 @@ Toàn bộ tài liệu kỹ thuật, hồ sơ bàn giao, kế hoạch triển kh
 - **Mô hình 3D:** bản nguồn nằm ở `assets/web-models/`. Sau khi sửa hoặc thêm mô hình, chạy `npm run models:compress` trong `client/` để sinh bản nén vào `client/src/assets/models/` (cần mạng ở lần chạy đầu để tải công cụ `gltf-transform`).
 - **Lưu ý:** `node_modules` phải được cài trên chính máy đang chạy. Bản cài từ hệ điều hành khác (đồng bộ qua Google Drive) sẽ không build được.
 
-### Ba không gian
+### Các không gian
+- **[Chợ cá, Bếp Sóng và sáu dấu khám phá](docs/cang-van-gia/cho-ca/README.md)** mở bằng `?cang=vangia&den=dao&diem=cho-ca`. Nhấn **R** trò chuyện, **K** câu cá, **O** đóng mở cửa nhà và **J** mở sổ. [Ảnh và hai video có tiếng](docs/cang-van-gia/cho-ca/index.html).
+- **[Ca nô vòng đảo, đồ bơi và đường làng](docs/cang-van-gia/ca-no/README.md)** mở bằng `?cang=vangia&den=dao&diem=ca-no`. Lái qua 34 phao, phanh và nhấn **F** để xuống nước. [Xem ba video trong game](docs/cang-van-gia/ca-no/index.html).
+- **[Xe máy, đi bộ, bơi và lặn trên đảo Vĩnh Thực](docs/cang-van-gia/toan-dao/README.md)** mở bằng `?cang=vangia&den=dao`. Nhấn **M** chọn điểm đến, **F** xuống xe, **C** lặn hoặc nổi và **T** tua chu kỳ ngày đêm. [Xem hai video trải nghiệm](docs/cang-van-gia/toan-dao/index.html).
+- **[Lái xe và đi bộ ở Bến Hèn, Đầu Đông](docs/cang-van-gia/kham-pha-dao/README.md)** mở bằng `?cang=vangia&den=xe`. Nhấn **F** khi tới mỗi bãi để xuống xe. Mở thẳng cảnh đi bộ bằng `?cang=vangia&den=ben-hen` hoặc `?cang=vangia&den=dau-dong`. [Xem phim lái xe và khẩu hình](docs/cang-van-gia/kham-pha-dao/index.html).
+- **[Mua vé, lên tàu và lái xe điện ở Vĩnh Thực](docs/cang-van-gia/hanh-trinh/README.md)** mở bằng `?cang=vangia&den=ve`. Bấm loa, nhấn **F** ở quầy 02 rồi làm theo chỉ dẫn. [Xem phim và các chặng](docs/cang-van-gia/hanh-trinh/index.html).
+- **[Đi vào nhà ga Vạn Gia](docs/cang-van-gia/nha-ga/README.md)** mở bằng `?cang=vangia&den=cua&tiet=mua`. Giữ **W** qua cửa trượt, bấm loa để nghe tiếng mưa và lời thoại Việt. [Xem ảnh và phim ngoại tuyến](docs/cang-van-gia/nha-ga/index.html).
+- **[Nhà ga, tàu, cây ven bờ, nét mặt và âm thanh 3D](docs/cang-van-gia/chi-tiet/README.md)** tại `?cang=vangia`. Bật loa cạnh biểu tượng mặt trăng rồi quay về phía tàu để nghe hướng động cơ thay đổi. [Video có âm thanh](docs/cang-van-gia/chi-tiet/trai-nghiem.webm).
+- **[Ánh sáng, biển và cư dân Vạn Gia](docs/cang-van-gia/anh-sang/README.md)** mở bằng `?cang=vangia&buoi=hoanghon` hoặc `?cang=vangia&buoi=dem`. [So sánh trước và sau](docs/cang-van-gia/anh-sang/index.html) · [Video 33 giây](docs/cang-van-gia/anh-sang/van-gia.webm).
+- **[Đi bộ sau vai tại Vạn Gia](docs/cang-van-gia/THE_GIOI_MO.md)** mở trực tiếp bằng `?cang=vangia`. Giữ **Shift** để chạy, **Q** đổi vai, **M** chọn đích và **E** tương tác. [Xem lượt chơi từ bến phao tới nhà ga](docs/cang-van-gia/goc-nhin.webm).
+- **[Nhân vật Cảng Vạn Gia](docs/cang-van-gia/nhan-vat/README.md)** có trang xem 3D tại `?nhanvat=vangia`. Chọn bến ca nô hoặc bến phà, kéo để xoay và bấm **Vẫy chào**. Trong cảnh cảng, mở **Các điểm → Xem nhân vật 3D**.
+- **[Cảng Vạn Gia](docs/cang-van-gia/GIAI_DOAN_1.md)** mô phỏng theo quy hoạch 2030. Khi đi bộ, mở **Các điểm** để chọn một trong bảy chặng. Theo mũi tên đến gần người hướng dẫn hoặc bảng, bấm `E` hoặc chạm nút tương tác. Ứng dụng lưu riêng số điểm đã đến và số nội dung đã xem trên từng trình duyệt.
 - **Bản đồ đảo Vĩnh Thực (mặc định):** địa hình thật từ dữ liệu Copernicus phủ ảnh vệ tinh Sentinel-2, có ghim địa danh, danh sách **Các chặng** và thẻ thông tin. Tọa độ địa danh nằm trong `client/src/education/island-places.json`.
 - **Sa bàn đảo vẽ tay (bản cũ, mở bằng `?map=old`):** nhìn toàn cảnh từ trên cao, 6 góc nhìn có sẵn (toàn đảo, cảng Vạn Gia, phân hiệu Vĩnh Trung, Trường TH&THCS Vĩnh Thực, hải đăng, cảng Vụng Dầm).
 - **Phân hiệu Vĩnh Trung:** khuôn viên trường tỷ lệ 1:1, có chế độ tham quan.

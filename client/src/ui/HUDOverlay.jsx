@@ -7,6 +7,8 @@ import {
   VAN_GIA_PRESET_VIEWS,
 } from '../world/CameraController';
 import { VanGiaTourCard } from './VanGiaTourCard';
+import { SoundButton } from '../world/vangia/PortAudio';
+import { WeatherButton } from '../world/vangia/Weather.jsx';
 import { POIModal } from './POIModal';
 import { GeoPlacesPanel } from './GeoPlacesPanel';
 import { GEO_MAP_ENABLED } from '../world/geo';
@@ -59,6 +61,7 @@ export function HUDOverlay() {
   const isIsland = worldScope === 'island';
   const isLighthouse = worldScope === 'lighthouse';
   const isVanGia = worldScope === 'vangia';
+  const speaking = useStore(state => Boolean(state.activeInteraction?.dialogue || state.activeInteraction?.kind==='trip'));
   const currentPresets = isIsland
     ? ACTIVE_ISLAND_VIEWS
     : isLighthouse
@@ -68,9 +71,9 @@ export function HUDOverlay() {
     : PRESET_VIEWS;
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-5 select-none">
+    <div className={`fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-5 select-none ${speaking ? 'invisible' : ''}`}>
       {/* TOP BAR */}
-      <header className="flex flex-wrap items-start justify-between gap-3 w-full">
+      <header className={`flex flex-wrap items-start justify-between gap-3 w-full ${isVanGia ? 'vg-header' : ''}`}>
         {/* Left: Branding + Multi-Scale Scope Switcher */}
         <div className="flex flex-wrap items-center gap-2.5 pointer-events-auto">
           {/* School Branding Badge */}
@@ -93,14 +96,17 @@ export function HUDOverlay() {
                   : isLighthouse
                   ? 'Trạm Hải Đăng Vĩnh Thực'
                   : isVanGia
-                  ? 'Cảng Vạn Gia (Bờ Bắc Đảo)'
+                  ? 'Cảng Vạn Gia · Mô phỏng 2030'
                   : 'Trường TH&THCS Vĩnh Thực (Phân Hiệu Vĩnh Trung)'}
               </h1>
             </div>
           </div>
 
           {/* Multi-Scale World Scope Switcher */}
-          <div className="glass-panel p-1 rounded-2xl flex flex-wrap items-center gap-1 shadow-xl border border-amber-400/30">
+          {isVanGia && <span className="vg-caption rounded-xl bg-slate-950/85 px-2.5 py-1 text-xs font-semibold text-white">
+            Vạn Gia <span className="block text-[10px] text-cyan-200">Mô phỏng 2030</span>
+          </span>}
+          <div className="scope-switcher glass-panel p-1 rounded-2xl flex flex-wrap items-center gap-1 shadow-xl border border-amber-400/30">
             <button
               onClick={() => setWorldScope('island')}
               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
@@ -159,7 +165,7 @@ export function HUDOverlay() {
         </div>
 
         {/* Contextual stair entrance, camera and lighting controls. */}
-        <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
+        <div className="view-switcher flex flex-wrap items-center gap-2 pointer-events-auto">
           {isLighthouse && cameraMode === 'fps' && stairEntry && (
             <button
               onClick={enterLighthouseStairs}
@@ -262,6 +268,8 @@ export function HUDOverlay() {
             >
               <Moon className="w-4 h-4" />
             </button>
+            {isVanGia && <SoundButton/>}
+            {isVanGia && <WeatherButton/>}
           </div>
 
           {/* Mức chất lượng hình ảnh: bấm để chuyển Thấp -> Vừa -> Cao */}

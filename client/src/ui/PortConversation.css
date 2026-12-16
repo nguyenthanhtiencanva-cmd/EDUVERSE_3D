@@ -1,0 +1,64 @@
+.tour-dialog.vg-conversation {
+  width: min(42rem, 100vw - 1.5rem);
+  margin: auto auto max(1.2rem, env(safe-area-inset-bottom));
+  padding: 1rem 1.2rem 1.2rem;
+  background: linear-gradient(120deg, #0e303bfa, #0b172cfb);
+  border-color: #a2efeb54;
+}
+.vg-conversation::backdrop {
+  background: linear-gradient(180deg, #03172508 40%, #02111b70);
+}
+.vg-conversation header, .vg-conversation header p, .vg-conversation button {
+  display: flex;
+  gap: .55rem;
+  align-items: center;
+}
+.vg-conversation header img {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #d7f1eb;
+}
+.vg-conversation h2 { color: #fff; font-size: 1.09rem; font-weight: 750; }
+.vg-conversation header p { font-size: .78rem; color: #97e9da; gap: .2rem; }
+.vg-conversation button {
+  min-height: 44px;
+  padding: .55rem .8rem;
+  border-radius: .85rem;
+  font-weight: 600;
+  text-align: left;
+  font-size: .9rem;
+  justify-content: space-between;
+  line-height: 1.3;
+  border: 1px solid #abebe949;
+  background: #e7fffe0c;
+  transition: background .18s, color .18s;
+}
+.vg-conversation button svg { flex-shrink: 0; }
+.vg-conversation > button { min-height: 30px; font-size: .78rem; padding: .3rem .65rem; margin: -.32rem 0 .5rem; }
+.vg-conversation header button { margin-left: auto; font-size: .8rem; white-space: nowrap; }
+.vg-conversation > p {
+  color: #f6fafb;
+  margin: .8rem 0 1rem;
+  font-size: 1.02rem;
+  line-height: 1.5;
+  min-height: 3em;
+}
+.vg-conversation [role="group"] { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; }
+.vg-conversation button:hover { background: #99fff323; }
+.vg-conversation button[aria-pressed="true"] { background: #90f1db; color: #06282d; }
+@media (max-width: 620px), (max-height: 520px) {
+  .tour-dialog.vg-conversation { padding: .72rem; margin-bottom: max(.6rem, env(safe-area-inset-bottom)); border-radius: 1.2rem; }
+  .vg-conversation > p { font-size: .9rem; margin: .55rem 0 .7rem; line-height: 1.42; }
+  .vg-conversation header img { width: 36px; height: 36px; }
+  .vg-conversation header p { font-size: .7rem; }
+  .vg-conversation h2 { font-size: .95rem; }
+  .vg-conversation header button, .vg-conversation button { font-size: .8rem; padding: .45rem .55rem; gap: .18rem; }
+  .vg-conversation [role="group"] { grid-template-columns: 1fr; gap: .38rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .tour-dialog.vg-conversation { width: 51vw; margin: auto .6rem auto auto; }
+}
+@media (max-width: 370px), (max-height: 520px) and (max-width: 700px) {
+  .vg-conversation header img { display: none; }
+}

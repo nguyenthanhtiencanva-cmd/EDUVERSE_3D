@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Một vòng Vĩnh Thực · Cảng Vạn Gia</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1160px;background:#0c1921;color:#fff9e8;font:16px/1.55 system-ui,sans-serif;padding:4vw}
+header{margin-bottom:2rem}
+h1{font-size:clamp(2.3rem,6vw,5rem);letter-spacing:-.055em;margin:.2em 0;line-height:1.1}
+header strong,figcaption b{color:#77e3d1;font-size:.86rem;letter-spacing:.08em;text-transform:uppercase}
+header p{max-width:670px;color:#d0dfe2}
+a{color:#8cebd9}
+video,img{display:block;width:100%;border-radius:13px;background:#102e38}
+main{display:grid;grid-template-columns:1fr 1fr;gap:2.25rem 1.4rem;margin-top:2.25rem}
+figure{margin:0;min-width:0}
+figcaption{padding:.8rem .15rem 0}
+figcaption b{display:block;margin-bottom:.2rem}
+.phone img{width:min(100%,300px);margin:auto}
+footer{border-top:1px solid #385059;color:#afc9c9;padding:2rem 0;margin-top:2.4rem;font-size:.88rem}
+@media(max-width:680px){main{grid-template-columns:1fr;gap:1.5rem}}
+</style>
+<header>
+<strong>Quảng Ninh · Cảng Vạn Gia</strong>
+<h1>Một vòng Vĩnh Thực</h1>
+<p>Nghe chị Lan giới thiệu vé ngắm vịnh, theo chân du khách lên tàu Vĩnh Thực 08 rồi cầm lái xe điện. Video ghi cảnh 3D và âm thanh trong trò chơi. Các ảnh bên dưới cho thấy từng bước điều khiển.</p>
+<a href="http://127.0.0.1:4173/?cang=vangia&amp;den=ve">Mở quầy vé trên máy</a> · <a href="README.md">Hướng dẫn</a>
+<p>Phim và ảnh ghi lại tuyến xe cũ. <a href="../kham-pha-dao/index.html">Khám phá Bến Hèn và Đầu Đông trong phiên bản mới</a>.</p>
+</header>
+<video controls playsinline preload="metadata" poster="demo-seat.png" src="hanh-trinh.webm">Xem <a href="hanh-trinh.webm">phim hành trình</a></video>
+<main>
+<figure><img src="demo-ticket.png" alt="Nhân viên và vé ngắm vịnh"><figcaption><b>01 · Quầy 02</b>Bật loa và nhấn F. Mỗi vé có giá 20 xu trong trò chơi.</figcaption></figure>
+<figure><img src="demo-seat.png" alt="Hành khách ngồi trên boong tàu"><figcaption><b>02 · Lên tàu</b>Ra bến, soát vé rồi bước qua cầu dẫn lên boong.</figcaption></figure>
+<figure><img src="demo-sea.png" alt="Tàu rời cầu cảng"><figcaption><b>03 · Vòng vịnh</b>Nhấn V để nhìn từ boong. Tàu tự trở về bến Vạn Gia.</figcaption></figure>
+<figure><img src="demo-park.png" alt="Xe điện trên quảng trường"><figcaption><b>04 · Quảng trường</b>Đến xe điện và chọn Bắt đầu lái.</figcaption></figure>
+<figure><img src="demo-road.png" alt="Góc nhìn sau xe"><figcaption><b>05 · Đường ven biển</b>Giữ W để tăng tốc, dùng A và D để lái. Phím cách để phanh.</figcaption></figure>
+<figure><img src="demo-cockpit.png" alt="Đường qua kính trước"><figcaption><b>06 · Ghế lái</b>Nhấn V để đổi góc nhìn. Nhấn Esc để tạm dừng.</figcaption></figure>
+<figure><img src="qa-beach.png" alt="Ô nghỉ và ghế bãi biển"><figcaption><b>07 · Bãi Đầu Đông</b>Nhấn F để dừng, dùng A và D để ngắm cảnh hai bên.</figcaption></figure>
+<figure><img src="qa-end.png" alt="Xe đỗ trước hải đăng"><figcaption><b>08 · Hải đăng</b>Chọn Vào tham quan hải đăng để tiếp tục đi bộ.</figcaption></figure>
+<figure class="phone"><img src="qa-ticket.png" alt="Hộp vé trên màn hình dọc"><figcaption><b>Cảm ứng · Mua vé</b>Chạm Nghe thoại để bật tiếng.</figcaption></figure>
+<figure class="phone"><img src="qa-gas.png" alt="Điều khiển bằng nút cảm ứng"><figcaption><b>Cảm ứng · Lái xe</b>Giữ mũi tên lên để tăng tốc, chạm mũi tên trái hoặc phải để lái.</figcaption></figure>
+</main>
+<footer>Hành trình mô phỏng rút gọn cho mục đích giáo dục. Giọng tổng hợp bằng <a href="https://huggingface.co/letrggghieu/v-tts-onnx">V-TTS ONNX của letrggghieu</a> · <a href="https://creativecommons.org/licenses/by-nc/2.0/">CC BY-NC 2.0</a>.</footer>
+</html>

@@ -1,0 +1,92 @@
+.isle{position:absolute;inset:0;pointer-events:none;user-select:none;color:white;font:500 14px/1.45 system-ui;padding:16px}
+.isle .strip,.isle .tools,.isle .pedals,.isle button,.isle .map-toggle b{display:flex;align-items:center;gap:5px}
+.isle .strip{justify-content:space-between;align-items:flex-start}
+.isle .panel{background:#061724e8;border:1px solid #ffffff20;border-radius:16px;padding:11px 15px}
+.isle .tools,.isle .pedals{padding:4px;flex-wrap:wrap;justify-content:flex-end}
+.isle button{pointer-events:auto;justify-content:center;min-height:40px;border-radius:11px;padding:8px;touch-action:none}
+.isle button:hover,.isle button[aria-pressed=true]{background:#147473;color:white}
+.isle .tide{color:#99e9d9;font-size:12px;font-variant-numeric:tabular-nums}
+.isle .bottom{position:absolute;bottom:21px;left:16px;right:16px;align-items:flex-end}
+.isle .pedals button{background:#ffffff14;width:48px;height:48px}
+.isle .pedals button:active{background:#157970}
+.isle .help{text-align:center;font-size:12px}
+.isle .map-toggle{position:absolute;left:13px;bottom:92px;display:grid;justify-items:center;gap:0}
+.isle .map-toggle:hover{background:transparent}
+.isle .map-toggle b{border-radius:18px;padding:4px 12px;background:#071c28;margin-top:-15px;z-index:1;font-size:12px}
+.isle .radar{width:136px;height:136px;border-radius:100%;border:3px solid #fbf3cf}
+.isle .intent,.isle .resume{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:7px;width:max-content;max-width:calc(100vw - 34px)}
+.isle .intent button{padding:7px 15px}
+.isle .main{background:#83f4dc;color:#072231;font-weight:750}
+.isle .isle-map{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(565px,96vw);max-height:94dvh;overflow:auto;background:#081d29fa;pointer-events:auto}
+.isle .isle-map .strip{align-items:center;font-size:16px}
+.isle .chart{width:100%;border-radius:9px}
+.isle .targets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.isle .targets button{background:#ffffff10;justify-content:flex-start;text-align:left}
+.isle .targets button:hover{background:#186557}
+.isle .isle-map .main{width:100%;margin:8px 0}
+.isle .isle-map p{font-size:12px;color:#b5d6db}
+.isle small{position:absolute;bottom:1px;right:10px;color:white;text-shadow:0 1px 3px black;font-size:10px}
+@media(max-width:760px),(max-height:530px){
+.isle{padding:7px;font-size:12px}
+.isle .help{display:none}
+.isle .strip>.panel:first-child{padding:7px 9px;flex-shrink:0}
+.isle .tools{max-width:192px;gap:2px}
+.isle .tools button{min-height:33px;padding:6px}
+.isle .bottom{left:7px;right:7px;bottom:18px}
+.isle .pedals button{width:42px;height:44px}
+.isle .radar{width:94px;height:94px}
+.isle .map-toggle{left:0;bottom:169px}
+.isle .intent{bottom:85px;gap:4px}
+.isle .intent button{min-height:36px;padding:6px 9px}
+.isle .tide{font-size:11px}
+}
+@media(max-height:530px){
+.isle .map-toggle{bottom:72px}
+.isle .intent{bottom:20px}
+.isle .intent button{max-width:37vw}
+.isle .targets button{touch-action:pan-y}
+}
+@media(min-width:761px) and (min-height:531px){
+.isle .intent{right:16px;left:auto;transform:none;justify-items:end}
+.isle .intent button{box-shadow:0 3px 12px #071c2826}
+}
+.isle .household{flex-direction:column;gap:1px}.isle .household span{font-size:12px;color:#f9d290}.isle .household b{font-size:13px;color:#85f4df}
+.isle .log-toggle{position:absolute;top:123px;left:16px;font-size:12px;gap:8px;padding:7px 11px;border-radius:12px}
+.log-toggle b,.journal .bag,.dialogue .bag{color:#ffd78a}
+.isle.chatting>.strip,.isle.chatting>.map-toggle,.isle.angling>.map-toggle,.isle.angling .tools{display:none}
+.isle .dialogue,.isle .reeling{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:min(660px,96%);pointer-events:auto;background:linear-gradient(120deg,#082630f7,#071524f7);box-shadow:0 10px 32px #05192444;border-color:#bbf7ec44}
+.isle .dialogue{max-height:58dvh;overflow:auto;user-select:text}
+.isle .dialogue .strip{align-items:center;color:#8af7db}
+.isle .dialogue em,.isle .entry em{color:#c9e2e6;font-size:12px;font-style:normal}
+.dialogue p{font-size:16px;line-height:1.48;margin:.24rem 0 .7rem;min-height:2.96em}
+.isle .dialogue button,.isle .journal button{min-height:32px;font-size:13px;padding:5px 10px;touch-action:pan-y}
+.isle .dialogue .prompts,.isle .dialogue .deal,.isle .dialogue form,.isle .mic,.reeling>div{display:flex;align-items:center;gap:6px}
+.isle .dialogue .prompts,.isle .dialogue .deal{flex-wrap:wrap;margin:6px 0}
+.dialogue .prompts button{background:#b4e5ed16;color:#c7e1e6}
+.dialogue .deal button{background:#166157;color:#ecfff7;font-weight:650}
+.dialogue .bag{margin-right:auto;font-size:12px}
+.isle .dialogue input{flex:1;min-width:0;background:#061722;color:white;border:1px solid #ffffff38;padding:9px 11px;border-radius:10px;font-size:16px}
+.isle .dialogue form button{height:42px;width:46px}
+.isle button:disabled{opacity:.47;cursor:default}
+.isle .journal .entry{width:100%;justify-content:flex-start;gap:11px;margin:6px 0;min-height:41px}
+.journal .entry em{margin-left:auto}
+.journal .bag{margin:4px 0 10px}
+.isle .reeling{width:min(320px,90%);display:grid;gap:9px;text-align:center;justify-items:center}
+.reeling progress{accent-color:#ffbb51;width:100%;height:7px}
+@media(max-width:760px),(max-height:530px){
+ .isle .log-toggle{top:91px;left:7px;font-size:11px;min-height:32px;padding:4px 8px}
+ .isle .dialogue{padding:8px 10px}
+ .isle .dialogue .strip b{display:grid}
+ .isle .dialogue .deal .bag{width:100%}
+ .isle .dialogue button{font-size:12px;padding:5px 7px}
+ .isle .dialogue p{font-size:14px}
+ .isle .dialogue .prompts button:nth-child(2){display:none}
+ .isle .intent{justify-items:end;right:8px;left:auto;transform:none}
+ .isle .intent button{font-size:11px;padding:6px 8px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ .isle .dialogue{left:auto;right:9px;bottom:10px;transform:none;width:49%;max-height:94dvh}
+ .isle .dialogue p{min-height:auto}
+ .isle .log-toggle span{display:none}
+ .isle .intent{right:auto;left:50%;transform:translateX(-50%)}
+}

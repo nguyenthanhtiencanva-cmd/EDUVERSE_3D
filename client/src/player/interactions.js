@@ -1,5 +1,6 @@
 import { COURTYARD, LIGHTHOUSE_WORLD, stairEntryAt, TOWER, VIEWPOINT } from '../world/lighthouse/layout.js';
 import VAN_GIA_DATA from '../education/van-gia-stops.json' with { type: 'json' };
+import { withinReach } from '../world/vangia/conversations.js';
 
 const CAMPUS_PROGRESS_KEY = 'eduverse-campus-stops-v1';
 
@@ -108,15 +109,17 @@ export const INTERACTABLES = {
       scope: 'vangia',
       kind: 'npc',
       stopId: 'vg-ben-ca-no',
-      speaker: 'Nhân viên bến Cảng Vạn Gia',
-      title: 'Lên Đảo Từ Phao Ca Nô',
-      category: 'NPC hướng dẫn',
+      speaker: 'Nhân viên bến ca nô',
+      guideName: 'Nhân viên bến',
+      title: 'Lên đảo từ phao ca nô',
+      category: 'Hướng dẫn',
       actionLabel: 'Trò chuyện với nhân viên bến',
       position: [14, -2.5, -32],
-      facing: Math.PI,
-      npcModel: 'portNhanVienBen',
+      facing: -Math.PI / 2,
+      npcModel: 'portGuideCano',
+      portrait: '/images/van-gia/cano_portrait.webp',
       radius: 4.5,
-      image: '/images/preview_island_overview.png',
+      image: '/images/van-gia/ben-ca-no.webp',
       description:
         '"Chào mừng bạn tới Cảng Vạn Gia, cửa ngõ đường biển từ Mũi Ngọc ra đảo Vĩnh Thực! Bạn đi theo cầu dẫn vào bờ là tới quảng trường và nhà ga hành khách. Muốn xem bến phà và bến tàu hàng thì đi tiếp về phía Tây."',
       details: [
@@ -136,7 +139,7 @@ export const INTERACTABLES = {
       position: [-10, 0, 15],
       facing: Math.PI,
       radius: 4.5,
-      image: '/images/preview_island_overview.png',
+      image: '/images/van-gia/nha-ga.webp',
       description: vanGiaById['vg-nha-ga']?.description || '',
       details: [
         { label: 'Căn cứ', value: 'Quyết định 1061/QĐ-BXD (2026): bến Vạn Gia có bến hành khách' },
@@ -155,7 +158,8 @@ export const INTERACTABLES = {
       position: [76, 0, 11],
       facing: Math.PI,
       radius: 5.0,
-      image: '/images/preview_island_overview.png',
+      image: '/images/van-gia/kiem-soat.webp',
+      imageAlt: 'Toàn cảnh mô phỏng Cảng Vạn Gia nhìn từ biển',
       description: vanGiaById['vg-kiem-soat']?.description || '',
       details: [
         { label: 'Lực lượng', value: 'Hải quan cửa khẩu cảng Vạn Gia, Đồn Biên phòng Cửa khẩu Cảng Vạn Gia' },
@@ -167,15 +171,17 @@ export const INTERACTABLES = {
       scope: 'vangia',
       kind: 'npc',
       stopId: 'vg-ben-pha',
-      speaker: 'Anh điều hành bến phà',
-      title: 'Bến Nghiêng Cho Phà Một Lưỡi',
-      category: 'NPC hướng dẫn',
+      speaker: 'Chị điều hành bến phà',
+      guideName: 'Người điều hành bến phà',
+      title: 'Bến nghiêng cho phà một lưỡi',
+      category: 'Hướng dẫn',
       actionLabel: 'Trò chuyện với người điều hành bến phà',
       position: [-80, 0, 76],
-      facing: -Math.PI / 2,
-      npcModel: 'portNhanVienBen',
+      facing: Math.PI / 2,
+      npcModel: 'portGuidePha',
+      portrait: '/images/van-gia/pha_portrait.webp',
       radius: 4.5,
-      image: '/images/preview_island_overview.png',
+      image: '/images/van-gia/ben-pha.webp',
       description:
         '"Xe xếp theo làn ở đây chờ phà. Phà cập vào, hạ cái lưỡi thép ở mũi xuống mặt bến nghiêng, thế là ô tô, xe máy lăn bánh lên phà. Nước lên hay xuống thì lưỡi phà vẫn tì được lên một đoạn nào đó của dốc bê tông."',
       details: [
@@ -195,7 +201,7 @@ export const INTERACTABLES = {
       position: [-296, 0, 66],
       facing: Math.PI,
       radius: 5.0,
-      image: '/images/preview_island_overview.png',
+      image: '/images/van-gia/ben-tong-hop.webp',
       description: vanGiaById['vg-ben-tong-hop']?.description || '',
       details: [
         { label: 'Cỡ tàu quy hoạch', value: 'Đến 20.000 tấn hoặc lớn hơn khi đủ điều kiện' },
@@ -214,7 +220,7 @@ export const INTERACTABLES = {
       position: [-246, 0, 80],
       facing: Math.PI,
       radius: 4.5,
-      image: '/images/preview_island_overview.png',
+      image: '/images/van-gia/kho-bai.webp',
       description: vanGiaById['vg-kho-bai']?.description || '',
       details: [
         { label: 'Hàng hóa chính', value: 'Hàng tổng hợp qua khu vực Móng Cái, vật liệu xây dựng cho đảo' },
@@ -226,17 +232,19 @@ export const INTERACTABLES = {
       scope: 'vangia',
       kind: 'npc',
       stopId: 'vg-neo-dau',
-      speaker: 'Bác ngư dân ngồi câu ở cầu cá',
-      title: 'Khu Neo Đậu Tàu Cá',
-      category: 'NPC địa phương',
+      speaker: 'Bác ngư dân ở cầu cá',
+      guideName: 'Ngư dân ở cầu cá',
+      title: 'Khu neo đậu tàu cá',
+      category: 'Chuyện ở bến',
       actionLabel: 'Trò chuyện với ngư dân',
       position: [-476, 0, 73.6],
       facing: Math.PI,
       npcModel: 'portNguDanCauCa',
+      portrait: '/images/van-gia/angler_portrait.webp',
       radius: 5.0,
-      image: '/images/preview_island_overview.png',
+      image: '/images/van-gia/neo-dau.webp',
       description:
-        '"Có đê chắn sóng này, mùa gió bà con kéo thuyền về đây nằm yên tâm hơn. Sáng sớm thuyền về, cá mực được bán ngay dưới lán. Mấy con tàu hàng to đằng kia thì phải neo ngoài luồng sâu."',
+        '“Nhờ có đê chắn sóng, mùa gió bà con đưa thuyền về đây neo đậu cũng yên tâm hơn. Sáng sớm thuyền về, bà con bán cá, mực ngay dưới lán. Mấy con tàu hàng lớn đằng kia thì phải neo ngoài luồng sâu.”',
       details: [
         { label: 'Căn cứ', value: 'Bản đồ quy hoạch giao thông xã Vĩnh Thực: Khu neo đậu tàu Vạn Gia ở phía Tây cảng' },
       ],
@@ -345,6 +353,75 @@ export const INTERACTABLES = {
       ],
       audioUrl: null,
     },
+    // NPC có hội thoại: CampusLife đặt người đứng đúng tại `position`, hướng `facing` (0 = nhìn về +Z, phía cổng).
+    // Lời thoại chỉ dùng thông tin đã có trên các bảng giới thiệu của trường.
+    {
+      id: 'cp-npc-guard',
+      scope: 'campus',
+      kind: 'npc',
+      stopId: 'cp-npc-guard',
+      speaker: 'Bác bảo vệ',
+      title: 'Bác Bảo Vệ Ở Cổng Trường',
+      category: 'NPC hướng dẫn',
+      actionLabel: 'Chào bác bảo vệ',
+      position: [10.6, 0, 33.2],
+      facing: -2.3,
+      npcModel: 'staffGuard',
+      radius: 2.6,
+      image: '/images/frame_025.jpg',
+      description:
+        '"Chào cháu! Bác trực ở nhà bảo vệ mái ngói đỏ ngay cạnh cổng này. Cổng trường mở ra đường liên thôn của xã đảo. Cháu cứ đi thẳng vào sân: giữa sân là khu vui chơi, phía Bắc là lễ đài chào cờ, cánh Đông là Tòa nhà A có các lớp học."',
+      details: [
+        { label: 'Khẩu hiệu cổng', value: '"HIỀN TÀI LÀ NGUYÊN KHÍ QUỐC GIA"' },
+        { label: 'Gợi ý', value: 'Đi về phía Bắc qua khu vui chơi để tới lễ đài và gặp cô giáo' },
+      ],
+      audioUrl: null,
+    },
+    {
+      id: 'cp-npc-teacher',
+      scope: 'campus',
+      kind: 'npc',
+      stopId: 'cp-npc-teacher',
+      speaker: 'Cô giáo',
+      title: 'Cô Giáo Trước Lễ Đài',
+      category: 'NPC hướng dẫn',
+      actionLabel: 'Trò chuyện với cô giáo',
+      position: [5.0, 0, -16.6],
+      facing: -0.45,
+      npcModel: 'staffTeacherFemale',
+      radius: 2.6,
+      image: '/images/486703373_1164970822088336_2558455371153302740_n.jpg',
+      description:
+        '"Chào em, chào mừng em đến Phân hiệu Vĩnh Trung! Phía sau cô là lễ đài, đầu tuần cả trường chào cờ ở đây. Hai ô cỏ giữa sân là khu vui chơi của các em tiểu học. Em muốn xem lớp học thì sang Tòa nhà A ở cánh Đông, bước lên hành lang Tầng 1 rồi vào lớp nhé."',
+      details: [
+        { label: 'Khẩu hiệu lễ đài', value: '"Quản lý tốt - Dạy tốt - Học tốt"' },
+        { label: 'Gợi ý', value: 'Phòng học Tầng 1 Tòa nhà A đang có tiết học, thầy giáo đứng trên bục giảng' },
+      ],
+      audioUrl: null,
+    },
+    {
+      id: 'cp-npc-class-teacher',
+      scope: 'campus',
+      kind: 'npc',
+      stopId: 'cp-npc-class-teacher',
+      speaker: 'Thầy giáo',
+      title: 'Tiết Học Ở Tòa Nhà A',
+      category: 'NPC hướng dẫn',
+      actionLabel: 'Chào thầy giáo',
+      position: [18.6, 0.5, 2.0],
+      facing: Math.PI,
+      npcModel: 'staffTeacherMale',
+      npcClip: 'Point',
+      radius: 2.4,
+      image: '/images/486607577_1164971158754969_5964131103210838734_n.jpg',
+      description:
+        '"Chào em! Lớp mình đang vào tiết học. Phòng học ở Tòa nhà A có bàn ghế gỗ đôi, bục giảng và bảng xanh. Các bạn đang làm bài, bạn nào muốn phát biểu thì giơ tay nhé."',
+      details: [
+        { label: 'Tòa nhà A', value: '3 tầng, 10 nhịp phòng học cho các lớp Tiểu học và THCS' },
+        { label: 'Khẩu hiệu', value: '"Mỗi thầy giáo, cô giáo là một tấm gương đạo đức tự học và sáng tạo"' },
+      ],
+      audioUrl: null,
+    },
   ],
 };
 
@@ -366,6 +443,7 @@ export function findNearbyInteraction({
   lighthouseLevel = 'ground',
   playerPosition,
   playerTeleport = null,
+  portSpeakers,
 }) {
   if (cameraMode !== 'fps' || playerTeleport || !Array.isArray(playerPosition)) return null;
   const [px, eyeY, pz] = playerPosition;
@@ -399,6 +477,16 @@ export function findNearbyInteraction({
     if (dist <= item.radius && dist < closestDist) {
       closest = item;
       closestDist = dist;
+    }
+  }
+  if (worldScope === 'vangia' && portSpeakers) {
+    for (const item of Object.values(portSpeakers)) {
+      if (!withinReach(playerPosition, item.position, item.radius)) continue;
+      const dist = Math.hypot(px - item.position[0], pz - item.position[2]);
+      if (dist < closestDist) {
+        closest = item;
+        closestDist = dist;
+      }
     }
   }
   return closest;

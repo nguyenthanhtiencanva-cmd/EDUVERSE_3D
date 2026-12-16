@@ -107,6 +107,22 @@ test('vangia and campus interactables match NPCs/boards and reference real publi
   assert.equal(cpPlay?.id, 'cp-board-playground');
   assert.equal(cpPlay?.kind, 'board');
 
+  // NPC ở trường (cô giáo, thầy giáo, bác bảo vệ): CampusLife đặt người tại `position`; đứng trước mặt NPC 1,2 m
+  // thì [E] phải chọn đúng NPC đó, không bị bảng giới thiệu gần đó giành mất.
+  const campusNpcs = INTERACTABLES.campus.filter((i) => i.kind === 'npc');
+  assert.ok(campusNpcs.length >= 3, 'trường cần ít nhất 3 NPC có hội thoại');
+  for (const item of campusNpcs) {
+    assert.ok(item.npcModel && item.speaker, `${item.id} thiếu npcModel hoặc speaker`);
+    const [x, y, z] = item.position;
+    const f = item.facing ?? 0;
+    const near = findNearbyInteraction({
+      worldScope: 'campus',
+      cameraMode: 'fps',
+      playerPosition: [x + Math.sin(f) * 1.2, y + 1.4, z + Math.cos(f) * 1.2],
+    });
+    assert.equal(near?.id, item.id);
+  }
+
   // Verify every scene has interactables and every referenced image file exists on disk
   for (const scope of ['lighthouse', 'vangia', 'campus']) {
     const items = INTERACTABLES[scope];

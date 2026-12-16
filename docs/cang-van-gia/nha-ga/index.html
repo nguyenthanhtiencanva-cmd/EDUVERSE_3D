@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cảng Vạn Gia · Từ cầu dẫn vào nhà ga</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f0f6f5;background:#081e26;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:clamp(18px,4vw,54px)}
+header,footer{display:flex;align-items:center;gap:18px;justify-content:space-between;flex-wrap:wrap}
+header{margin-bottom:26px}small{font-size:12px;letter-spacing:.16em;font-weight:650;color:#86ded2}
+h1{margin:.14em 0 0;font-size:clamp(27px,4.4vw,52px);line-height:1.15;letter-spacing:-.04em}
+a{color:#98eade}a.play{color:#052832;background:#ffc464;padding:11px 19px;border-radius:30px;text-decoration:none;font-weight:750}
+section{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:22px}
+video,#photo{width:100%;aspect-ratio:1.6;display:block;border-radius:14px;background:#05151a}
+[hidden]{display:none!important}p{color:#b6ccce;margin:.75em 0}nav{display:grid;gap:7px;align-content:start}
+button{background:#10333c;border:1px solid #2a4650;border-radius:10px;display:flex;align-items:center;gap:12px;color:inherit;font:600 14px/1.22 system-ui;text-align:left;padding:6px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#174853;border-color:#7ed8cc}button[aria-pressed=true]{color:#ffda92}
+button img{width:69px;border-radius:5px;aspect-ratio:1.6;object-fit:cover}
+footer{margin-top:20px;border-top:1px solid #28505a;padding-top:16px;font-size:14px;color:#a4bec1}
+@media(max-width:830px){section{grid-template-columns:1fr;gap:5px}nav{grid-template-columns:1fr 1fr}button img{width:48px}button{font-size:12px;gap:7px}}
+</style>
+<main>
+<header><div><small>VĨNH THỰC &nbsp; / &nbsp; MÔ PHỎNG 2030</small>
+<h1>Từ cầu dẫn vào nhà ga Vạn Gia</h1></div>
+<a class="play" href="http://127.0.0.1:4173/?cang=vangia&den=cua&tiet=mua">Vào cảng 3D &nbsp;↗</a></header>
+<section>
+<div>
+<video controls playsinline preload="metadata" src="trai-nghiem.webm" poster="studio.png"></video>
+<img id="photo" hidden alt="">
+<p id="caption" aria-live="polite">Bấm phát để nghe tiếng mưa ngoài bến và cuộc trò chuyện tại ki-ốt. Đoạn phim dài 38 giây, có chuyển góc máy.</p>
+</div>
+<nav aria-label="Chọn cảnh"></nav>
+</section>
+<footer><span>16.12.2026 &nbsp; · &nbsp; Kiến trúc minh họa. Giọng Việt tổng hợp từ Linh trên macOS.</span><a href="am-thanh.webm">Nghe riêng bản stereo</a></footer>
+<p style="font-size:13px">Phim và ảnh xem được ngoại tuyến. Liên kết vào cảng 3D cần bản chạy trên máy ở cổng 4173.</p>
+</main>
+<script>
+const caption=document.getElementById('caption'),photo=document.getElementById('photo'),video=document.querySelector('video');
+const views=[
+  ['studio','▶ Phim trải nghiệm',caption.textContent],
+  ['quay','Bến ca nô','Cầu dẫn và nhà ga nhìn từ phía biển lúc trời quang.'],
+  ['rain','Mưa trên biển','Mưa làm giảm tầm nhìn và để lại những vệt phản sáng trên mặt bến.'],
+  ['hall','Sảnh hành khách','Từ cửa vào, đi dọc hai dải gạch xanh để tới quầy. Hai bên là khu ghế chờ.'],
+  ['seated','Chờ tàu','Hành khách ngồi trên ghế và đi lại dọc lối giữa các hàng ghế.'],
+  ['ticket','Quầy vé','Quầy vé ca nô, quầy thông tin và quầy vé phà là các chi tiết minh họa trong nhà ga.'],
+  ['face5','Cận cảnh nhân vật','Lớp vật liệu da và tóc bám theo khuôn mặt khi nhân vật chuyển động.'],
+  ['talk','Chị bán nước','Khi mở hội thoại, bấm Nghe thoại để bật giọng Việt. Chọn câu khác để chuyển lời đáp.'],
+  ['touch568','Điều khiển cảm ứng','Ảnh thử nghiệm trên Chrome ở kích thước mô phỏng 568 × 320.']
+];
+views.forEach(([src,name,description],i)=>{
+  const btn=document.createElement('button'),thumb=new Image();
+  thumb.src=src+'.png';thumb.alt='';btn.append(thumb,name);
+  btn.setAttribute('aria-pressed',String(i===0));
+  btn.onclick=()=>{
+    document.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
+    btn.setAttribute('aria-pressed','true');video.hidden=i!==0;photo.hidden=!i;
+    if(i){video.pause();photo.src=thumb.src;photo.alt=name;}else video.play();
+    caption.textContent=description;
+  };
+  document.querySelector('nav').append(btn);
+});
+</script>
+</html>

@@ -1,0 +1,210 @@
+import React,{useLayoutEffect,useMemo,useRef} from 'react';
+import {useFrame} from '@react-three/fiber';
+import {useGLTF} from '@react-three/drei';
+import {DoubleSide,MathUtils,Object3D,Vector3} from 'three';
+import shortsM from '../../assets/models/swim_male.glb?url';
+import shortsF from '../../assets/models/swim_female.glb?url';
+import model from '../../assets/models/island_rider.glb?url';
+import {useStore} from '../../store/useStore';
+import {MODEL_URLS} from '../models';
+import {outfit} from '../vangia/outfit';
+import {actor} from './swimwear';
+import {cameraArm} from './contact';
+import {transferPose} from './transfer';
+import {doorstep,floorAt} from './household';
+import {flotation} from './marine';
+import {detailBuilder} from '../vangia/detailGeometry';
+import {offset,advance} from './journey';
+import {weather} from '../vangia/weather';
+import {seaHeight} from '../vangia/atmosphere';
+
+function frame(){
+  const {rod,box,finish}=detailBuilder();
+  const red='#b52c21',metal='#b6c8cb',dark='#172932',leather='#482f29';
+  box(0,.32,-.035,.4,.122,.83,dark);
+  rod([0,.4,.195],[0,.88,.48],.168,red,.09,12);
+  rod([0,.4,-.23],[0,.68,-.18],.226,red,.18,14);
+  box(0,.663,-.249,.397,.153,.66,red);
+  box(0,.77,-.228,.373,.102,.65,leather);
+  box(0,.702,-.609,.34,.087,.059,'#fb4427');
+  box(0,.583,-.64,.24,.124,.017,'#f9f4e5');
+  rod([0,.84,.48],[0,1.08,.384],.069,dark);
+  rod([-.37,1.079,.38],[.37,1.079,.38],.021,metal);
+  rod([0,1.078,.346],[0,1.078,.526],.112,red,.11,16);
+  for(const side of [-1,1]){
+    const x=side*.115;
+    rod([x,.31,.635],[x,.909,.44],.032,metal);
+    rod([x,.31,-.613],[x,.43,-.13],.042,dark);
+    rod([x,.31,-.604],[x,.617,-.42],.032,metal);
+    rod([side*.22,1.079,.38],[side*.377,1.079,.38],.029,dark);
+    rod([side*.213,1.079,.38],[side*.34,1.276,.437],.01,dark);
+    box(side*.34,1.277,.437,.136,.083,.039,dark);
+    box(side*.34,1.277,.416,.119,.069,.008,metal);
+    box(side*.218,.31,.055,.145,.055,.18,dark);
+    box(x*1.57,.64,-.29,.02,.035,.36,'#ffc56a');
+  }
+  rod([.19,.31,-.72],[.19,.309,-.32],.061,metal,.075,12);
+  return finish();
+}
+function Tyre({bike,front}){
+  const axle=useRef(),wheel=useRef();
+  useFrame(()=>{
+    wheel.current.rotation.x=bike.roll;
+    if(front)axle.current.rotation.y=bike.steer*.32;
+  });
+  return <group ref={axle} position={[0,.306,front?.635:-.61]}>
+    <group ref={wheel}>
+      <mesh rotation-y={Math.PI/2} castShadow><torusGeometry args={[.24,.066,10,32]}/><meshStandardMaterial color="#192029"/></mesh>
+      <mesh rotation-y={Math.PI/2}><torusGeometry args={[.19,.024,6,24]}/><meshStandardMaterial color="#909fa4"/></mesh>
+      {Array.from({length:5},(_,i)=><mesh key={i} rotation-x={i*Math.PI/5}>
+        <boxGeometry args={[.049,.382,.019]}/><meshStandardMaterial color="#4a5256"/>
+      </mesh>)}
+      <mesh rotation-z={Math.PI/2}><cylinderGeometry args={[.084,.084,.199,14]}/><meshStandardMaterial color="#adb4ad"/></mesh>
+    </group>
+  </group>;
+}
+function grade(land,pos,yaw){
+  const a=offset(pos,yaw,.62),b=offset(pos,yaw,-.62);
+  return Math.atan2(land.height(b.x,b.z)-land.height(a.x,a.z),1.24);
+}
+export function Explorer({p,land,keys}){
+  const female=useStore(s=>s.avatarGender==='female');
+  const source=useGLTF(model);
+  const visitor=useGLTF(female?MODEL_URLS.touristFemale:MODEL_URLS.tourist);
+  const garment=useGLTF(female?shortsF:shortsM);
+  const bike=useRef(),human=useRef(),light=useRef(),pose=useRef(),helmet=useRef();
+  const aim=useMemo(()=>new Vector3(),[]),target=useMemo(()=>new Object3D(),[]);
+  const geo=useMemo(frame,[]);
+  const dry=useMemo(()=>actor(female?visitor:source,source,null,female),[source,visitor,female]);
+  const wet=useMemo(()=>actor(visitor,source,garment,female),[source,visitor,garment,female]);
+  useLayoutEffect(()=>()=>{dry.dispose();wet.dispose();},[dry,wet]);
+  const vest=useRef(),knee=useRef();
+  useLayoutEffect(()=>{
+    const remove=outfit(wet.body,'vest');
+    vest.current=wet.body.getObjectByName('VanGia_vest');
+    return remove;
+  },[wet]);
+  useLayoutEffect(()=>()=>geo.dispose(),[geo]);
+  useFrame(({camera},elapsed)=>{
+    const delta=p.paused?0:Math.min(.18,elapsed);
+    for(let t=delta;t>0;t-=1/60)advance(p,land,keys,Math.min(1/60,t),weather.wet);
+    const motion=transferPose(p);
+    const {x,z,yaw,facing}=motion||p;
+    const {bike:b,mode,clock,seconds,speed}=p;
+    const room=p.room=mode==='foot'&&!motion?doorstep(p,land):null;
+    let view=p.view||room?.inside||room?.porch||!!p.cast||!!p.chat;
+    const mounted=mode==='bike',swim=mode==='swim',depth=p.immersion;
+    const boat=mode==='boat',seated=boat||mounted;
+    const bob=boat?flotation(p.craft,p):null;
+    const ride=motion?.ride??+seated;
+    const suited=motion?.boat||((p.suit||boat||swim)&&!mounted);
+    dry.body.visible=!suited;wet.body.visible=suited;
+    const {actions,mixer}=suited?wet:dry;
+    const pitchBike=grade(land,b,b.yaw);
+    bike.current.position.set(b.x,land.height(b.x,b.z)+.016,b.z);
+    bike.current.rotation.set(pitchBike,b.yaw,b.lean,'YXZ');
+    Object.assign(bike.current.userData,{impact:p.impact,speed:seated&&!p.paused?Math.abs(speed):0,
+      night:clock.day<.3,shore:Math.max(0,(land.height(x,z)-clock.tide)*8),mode,submerged:p.immersion>.6});
+    light.current.intensity=mounted?(1-clock.day)*135:0;
+    const tide=clock.tide+seaHeight(x,z,seconds);
+    const floor=room?floorAt(room.h,p,land):land.height(x,z);
+    const f=motion?.afloat??MathUtils.damp(p.blend??(swim?1:0),swim?1:0,8,delta);
+    p.blend=f;
+    human.current.position.set(x,boat?bob.y+.038:MathUtils.lerp(floor+.018,tide-depth-.307,f),z);
+    human.current.rotation.set(boat?bob.pitch:mounted?pitchBike:0,facing,boat?bob.roll:mounted?b.lean:0,'YXZ');
+    if(motion){
+      const base=q=>q.craft?flotation(q.craft,p).y+.038:q.mode==='swim'?clock.tide+seaHeight(q.x,q.z,seconds)-.307:land.height(q.x,q.z)+.018;
+      human.current.position.y=MathUtils.lerp(base(motion.from),base(motion.to),motion.f)+motion.lift;
+      human.current.rotation.set(.13*motion.arc,facing,-motion.side*motion.arc*.124,'YXZ');
+    }
+    human.current.userData.swimming=swim;
+    helmet.current.visible=ride>.48&&!motion?.boat&&!boat;
+    if(vest.current)vest.current.visible=(boat||!!motion?.boat)&&ride>.36;
+    pose.current.rotation.x=f*(1.39+.035*Math.sin(seconds*4.72));
+    pose.current.position.set(0,ride*(female?.034:-.037),-.159*ride-.83*f);
+    const moving=motion?.walking??MathUtils.smoothstep(speed,.01,1.4),running=MathUtils.smoothstep(speed,2.63,4.64);
+    const walk=Math.max(0,1-ride-f);
+    actions.Ride.setEffectiveWeight(ride);
+    actions.Idle.setEffectiveWeight(walk*(1-moving));
+    actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(1.27);
+    actions.Run.setEffectiveWeight(walk*running);
+    actions.Swim.setEffectiveWeight(f).setEffectiveTimeScale(.65+.24*speed);
+    if(knee.current){
+      const {thigh,shin,arc}=knee.current;
+      thigh.rotateX(arc*.65);shin.rotateX(-arc*.82);knee.current=null;
+    }
+    mixer.update(delta);
+    if(motion){
+      // Co gối qua yên hoặc mạn tàu trước khi đặt chân.
+      const {side,arc}=motion;
+      const limb=side>0?'Right':'Left';
+      const body=suited?wet.body:dry.body;
+      const thigh=body.getObjectByName(limb+'UpLeg'),shin=body.getObjectByName(limb+'Leg');
+      thigh.rotateX(-arc*.65);shin.rotateX(arc*.82);
+      knee.current={thigh,shin,arc};
+    }
+    const sin=Math.sin(yaw),cos=Math.cos(yaw);
+    const pitch=motion?.boat ? .198 : boat?(view?.17:.208):mounted?.155:p.pitch;
+    const near=motion?(motion.boat?4.86+3.5*ride:3.7+.75*ride):
+      boat?8.36+Math.abs(speed)*.076:mounted?4.45+.068*Math.abs(speed):swim?3.35:3.7;
+    let reach=view?0:near*Math.max(1,.74/camera.aspect);
+    if(!view&&!boat&&!swim&&!motion?.boat){
+      const safe=cameraArm(land,x,z,yaw,reach);
+      reach=Math.min(safe,MathUtils.damp(p.cameraArm??safe,safe,7,delta));
+      if(reach<(mounted?1.53:1.07))view=true;
+    }
+    if(!p.chat&&!p.cast)p.cameraArm=reach;
+    if(view)reach=0;
+    human.current.visible=!view;
+    const ex=x-reach*sin,ez=z-reach*cos;
+    let ey=human.current.position.y+(swim?(view?.65:.96):view?1.52:1.29)+reach*(Math.tan(pitch)+.086);
+    if(swim&&depth>.59)ey=Math.min(ey,clock.tide-depth+.37);
+    else ey=Math.max(ey,clock.tide+.33);
+    ey=Math.max(ey,land.height(ex,ez)+.43);
+    if(motion?.boat)ey=clock.tide+3.88;
+    else if(boat&&!view)ey+=.76;
+    if(!boat&&!motion&&!view&&depth<.55)for(const o of p.boats){
+      if(Math.hypot(o.x-x,o.z-z)>reach+3)continue;
+      const t=MathUtils.clamp((x-o.x)*sin+(z-o.z)*cos,0,reach);
+      if(Math.hypot(x-t*sin-o.x,z-t*cos-o.z)<2.64)ey=Math.max(ey,clock.tide+3.88);
+    }
+    const shake=p.impact?Math.max(0,1-5*(seconds-p.impact.at))*p.impact.power:0;
+    camera.position.set(ex+shake*.089*Math.sin(seconds*98),ey+shake*.109*Math.cos(seconds*65),ez);
+    aim.set(x+sin*2.3,human.current.position.y+(swim?.35:view?1.5:1.17)-2.3*Math.tan(pitch),z+cos*2.3);
+    if(p.chat){
+      const {who,angle}=p.chat;
+      const base=who.home?floorAt(who.home,who,land):land.height(who.x,who.z);
+      const face=base+(who.voice==='NF'?1.407:1.382);
+      const wide=camera.aspect>1.84;
+      const radius=wide?.87:camera.aspect<.86?.984:.83;
+      camera.position.set(who.x+radius*Math.sin(angle),face+.017,who.z+radius*Math.cos(angle));
+      const offset=wide?camera.aspect*.185:0;
+      aim.set(who.x+offset*Math.cos(angle),face-(wide?.045:camera.aspect<.86?.181:who.voice==='NF'?.12:.074),who.z-offset*Math.sin(angle));
+    }else if(p.cast){
+      const h=land.height(x,z)+1.52;
+      camera.position.set(x,h,z);aim.set(x+sin*13,h-3.74,z+cos*13);
+    }
+    camera.lookAt(aim);
+  },-1);
+  return <>
+    <group name="IslandMotorbike" ref={bike}>
+      <mesh geometry={geo} castShadow><meshStandardMaterial vertexColors side={DoubleSide} roughness={.37}/></mesh>
+      <Tyre bike={p.bike} front/><Tyre bike={p.bike}/>
+      <mesh position={[0,1.078,.532]} rotation-x={Math.PI/2}><circleGeometry args={[.093,18]}/><meshBasicMaterial color="#fff2c9"/></mesh>
+      <primitive object={target} position={[0,0,10]}/>
+      <spotLight ref={light} target={target} position={[0,1.08,.56]} angle={.59} penumbra={.56} distance={22} color="#ffefcf"/>
+      <mesh rotation-x={-Math.PI/2} position-y={.02} scale={[.45,1,1]}>
+        <circleGeometry args={[1,24]}/><meshBasicMaterial transparent opacity={.26} color="#121918" depthWrite={false}/>
+      </mesh>
+    </group>
+    <group ref={human} name="BeachVisitor">
+      <group ref={pose}>
+        <primitive object={dry.body}/><primitive object={wet.body}/>
+        <group ref={helmet} position={[0,1.598,.065]}>
+          <mesh scale={[1,1,1.12]}><sphereGeometry args={[.169,24,16,0,Math.PI*2,0,1.83]}/><meshStandardMaterial color="#193848" roughness={.28}/></mesh>
+          <mesh rotation-x={Math.PI/2}><torusGeometry args={[.171,.009,6,28]}/><meshStandardMaterial color="#ffab4a"/></mesh>
+        </group>
+      </group>
+    </group>
+  </>;
+}

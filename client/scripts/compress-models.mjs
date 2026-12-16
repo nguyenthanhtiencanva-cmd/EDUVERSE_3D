@@ -39,16 +39,30 @@ const MODELS = [
   { source: 'student_primary_girl.glb', output: 'student_primary_girl.glb', texture: 768 },
   { source: 'student_mid_boy.glb', output: 'student_mid_boy.glb', texture: 768 },
   { source: 'student_mid_girl.glb', output: 'student_mid_girl.glb', texture: 768 },
+  // Cô giáo, thầy giáo, bác bảo vệ (assets/characters/build_vinh_trung_staff.py), cùng cách dựng với học sinh.
+  { source: 'staff_teacher_female.glb', output: 'staff_teacher_female.glb', texture: 768 },
+  { source: 'staff_teacher_male.glb', output: 'staff_teacher_male.glb', texture: 768 },
+  { source: 'staff_guard.glb', output: 'staff_guard.glb', texture: 768 },
   // Cảng Vạn Gia 1:1, sinh bởi assets/landmarks/cang_van_gia/build_cang_van_gia.py. Không có texture.
   { source: 'cang_van_gia.glb', output: 'cang_van_gia.glb', merge: true },
   // Thuyền, phao, cờ của cảng: không gộp, vì web cần từng vật thể (theo tên) để cho dập dềnh, bay trong gió.
   { source: 'cang_van_gia_dong.glb', output: 'cang_van_gia_dong.glb' },
   // Người dân Cảng Vạn Gia dựng bằng Meshy (scripts/generate-port-people-meshy.mjs), có Idle + Walk + Run.
+  ...['resident_male', 'resident_female'].map(role => ({
+    source: role + '.glb', output: role + '.glb', texture: 1024,
+  })),
   { source: 'port_ngu_dan.glb', output: 'port_ngu_dan.glb', texture: 1024 },
   // Bác ngư dân ngồi câu ở cầu cá (assets/characters/generate_fisherman_npc.py)
   { source: 'port_ngu_dan_cau_ca.glb', output: 'port_ngu_dan_cau_ca.glb', texture: 512 },
   { source: 'port_ban_hang.glb', output: 'port_ban_hang.glb', texture: 1024 },
   { source: 'port_nhan_vien_ben.glb', output: 'port_nhan_vien_ben.glb', texture: 1024 },
+  // Hai hướng dẫn viên Cảng Vạn Gia, dựng từ mẫu Meshy bằng build_vangia_guides.py.
+  { source: 'port_guide_cano.glb', output: 'port_guide_cano.glb', texture: 1024 },
+  { source: 'port_guide_pha.glb', output: 'port_guide_pha.glb', texture: 1024 },
+  // Vai diễn và đạo cụ Meshy sau bước dựng hoạt cảnh trong build_vangia_life.py.
+  ...['angler', 'dock', 'guest', 'vendor'].map(role => ({
+    source: 'port_life_' + role + '.glb', output: 'port_life_' + role + '.glb', texture: 1024,
+  })),
   { source: 'port_khach_du_lich.glb', output: 'port_khach_du_lich.glb', texture: 1024 },
   // Đợt thử mô hình 3DLabTools ở Cảng Vạn Gia (assets/props/build_3dlabtools_pilot.py, nguồn ghi trong docs/THIRD_PARTY_ASSETS.md).
   // Cây được vẽ hàng loạt (instancing) nên giữ một mesh; xe đẩy giữ texture 1024 cho chữ trên biển đọc được.
@@ -68,7 +82,8 @@ for (const model of MODELS) {
   let step = 0;
   const run = (command, ...options) => {
     const next = path.join(temp, `${++step}.glb`);
-    execFileSync('npx', ['--yes', CLI, command, current, next, ...options], { stdio: ['ignore', 'ignore', 'inherit'] });
+    const local = process.env.GLTF_TRANSFORM_BIN;
+    execFileSync(local || 'npx', [...(local ? [] : ['--yes', CLI]), command, current, next, ...options], { stdio: ['ignore', 'ignore', 'inherit'] });
     current = next;
   };
   try {

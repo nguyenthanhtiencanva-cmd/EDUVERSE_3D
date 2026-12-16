@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vĩnh Thực · Một ngày trên đảo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071e27;color:#fffae9;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1120px,91%);margin:0 auto;padding:4vw 0}
+header{padding-top:18px}
+b,small{color:#8addc6;letter-spacing:.08em;text-transform:uppercase}
+h1,h2{line-height:1.08;letter-spacing:-.045em;text-wrap:balance}
+h1{font-size:clamp(2.6rem,7vw,5.7rem);margin:.2em 0}
+h2{font-size:clamp(1.9rem,4vw,3.4rem);margin:.4em 0}
+p,figcaption,footer{color:#c9dfde;max-width:66ch}
+header p{font-size:1.15rem}
+a{color:#99f1d4;text-underline-offset:4px}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:.9rem 1.6rem;margin:1.4rem 0 2rem}
+nav a:first-child{border-radius:2rem;padding:.72rem 1.25rem;background:#ffd282;color:#132e30;text-decoration:none;font-weight:750}
+figure{margin:0;min-width:0}
+img,video{display:block;width:100%;border-radius:15px;background:#04191b}
+figcaption{margin:.8rem 0 1.5rem}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem;align-items:center;border-top:1px solid #34545d;padding:2.5rem 0}
+footer{max-width:100%;border-top:1px solid #34545d;padding-top:1rem;font-size:.88rem}
+kbd{color:#ffe3a5;font-weight:bold}
+@media(max-width:690px){section{grid-template-columns:1fr;gap:1rem;padding:1.7rem 0}header{margin-top:1rem}}
+</style>
+<main>
+<header>
+<small>Quảng Ninh · Khám phá Vĩnh Thực</small>
+<h1>Một ngày trên đảo</h1>
+<p>Rời Vạn Gia bằng xe máy, tìm đường xuống Bến Hèn rồi bơi ra vùng nước sâu. Khi trời tối, bật bản đồ để tìm lại chiếc xe đã đỗ bên bờ.</p>
+<nav>
+<a href="http://127.0.0.1:4173/?cang=vangia&amp;den=dao">Lái xe từ Vạn Gia</a>
+<a href="http://127.0.0.1:4173/?cang=vangia&amp;den=dao&amp;diem=bai-ben-hen">Bến Hèn</a>
+<a href="http://127.0.0.1:4173/?cang=vangia&amp;den=dao&amp;diem=bai-dau-dong&amp;avatar=nu">Đầu Đông · Nhân vật nữ</a>
+<a href="http://127.0.0.1:4173/?cang=vangia&amp;den=dao&amp;diem=hai-dang&amp;buoi=dem">Hải đăng ban đêm</a>
+</nav>
+</header>
+<figure>
+<video controls playsinline preload="metadata" poster="isle-motor.png" src="xe-may.webm" aria-label="Lái xe máy từ Vạn Gia, đổi góc nhìn, tua thời gian đến tối"></video>
+<figcaption><b>01 · Qua những khúc cua</b><br>Giữ W để lên ga, dùng A và D để rẽ. Nhấn V để nhìn qua mắt người lái. Phim ghi trực tiếp hình ảnh và âm thanh của trò chơi.</figcaption>
+</figure>
+<section>
+<div><b>02 · Tám điểm đến</b><h2>Chọn đường ra biển</h2>
+<p>Nhấn <kbd>M</kbd> rồi chọn số 3 để đi Bến Hèn. Xe tự đi theo đường màu vàng. Thầy có thể tự cầm lái bất cứ lúc nào bằng WASD. Phanh bằng phím cách và nhấn <kbd>F</kbd> khi xe gần dừng hẳn.</p></div>
+<img src="isle-chart.png" alt="Bản đồ địa hình Vĩnh Thực với tám điểm chọn đường">
+</section>
+<section>
+<figure><img src="isle-evening.png" alt="Ánh sáng buổi chiều trên con đường quanh đồi"><figcaption><b>03 · Buổi chiều</b><br>Nhấn T để thời gian trôi nhanh gấp 20 lần. Quan sát mực triều và hướng bóng cây.</figcaption></figure>
+<figure><img src="isle-dark.png" alt="Đèn xe chiếu đường ban đêm"><figcaption><b>04 · Đêm xuống</b><br>Đèn pha tự bật khi trời tối. Nhấn T lần nữa để quay về tốc độ thời gian ban đầu.</figcaption></figure>
+</section>
+<section>
+<div><b>05 · Bãi Bến Hèn</b><h2>Từ bờ cát xuống biển</h2>
+<p>Chạy về phía biển bằng <kbd>Shift + W</kbd>. Khi chân rời đáy, nhân vật chuyển sang bơi. Bơi thêm một đoạn rồi nhấn <kbd>C</kbd> để lặn. Nhấn lại để nổi lên.</p>
+<p>Chọn <strong>Nhìn về xe</strong> để xoay về hướng chiếc xe đã đỗ. Giữ W về bờ rồi nhấn F khi đến cạnh xe.</p></div>
+<img src="isle-surf.png" alt="Du khách bơi trên mặt biển, xe hiện bằng chấm cam trên bản đồ nhỏ">
+</section>
+<figure><video controls playsinline preload="metadata" poster="isle-fish.png" src="boi-lan.webm" aria-label="Đi bộ, bơi, lặn và nhìn về phía bờ"></video>
+<figcaption><b>06 · Dưới mặt nước</b><br>Âm thanh dịu đi khi lặn. Quan sát đàn cá, bọt khí và ánh sáng trên đáy biển mô phỏng.</figcaption></figure>
+<footer>
+<p>Các phim và ảnh xem được ngoại tuyến. Liên kết chơi dùng máy chủ cục bộ ở cổng 4173. <a href="README.md">Hướng dẫn chạy và dữ liệu</a> · <a href="../kham-pha-dao/index.html">Tuyến xe điện</a></p>
+Đảo thu nhỏ phục vụ trò chơi. Mực triều và đáy biển được mô phỏng. © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018. Produced using Copernicus WorldDEM-30.
+</footer>
+</main>
+</html>

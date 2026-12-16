@@ -121,7 +121,7 @@ export function InteractionMarkers() {
   const worldScope = useStore((state) => state.worldScope);
   const lighthouseLevel = useStore((state) => state.lighthouseLevel);
   const visitedHotspots = useStore((state) => state.visitedHotspots);
-  const vanGiaVisited = useStore((state) => state.vanGiaVisited);
+  const vanGiaOpened = useStore((state) => state.vanGiaOpened);
   const campusVisited = useStore((state) => state.campusVisited);
   const playerPosition = useStore((state) => state.playerPosition);
 
@@ -136,7 +136,7 @@ export function InteractionMarkers() {
     worldScope === 'lighthouse'
       ? visitedHotspots
       : worldScope === 'vangia'
-      ? vanGiaVisited
+      ? vanGiaOpened
       : campusVisited,
   );
 
@@ -151,7 +151,7 @@ export function InteractionMarkers() {
             key={item.id}
             item={item}
             worldScope={worldScope}
-            isVisited={Boolean(item.stopId && visitedSet.has(item.stopId))}
+            isVisited={visitedSet.has(worldScope === 'vangia' ? item.id : item.stopId)}
             isNearby={isNearby}
           />
         );

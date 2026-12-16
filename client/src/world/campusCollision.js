@@ -90,10 +90,10 @@ export function campusCanWalk(from, toX, toZ) {
 }
 
 // Khoảng cách camera lùi được từ `target` theo `direction` trước khi chạm tường hoặc mái.
-export function campusCameraDistance(target, direction, maxDistance) {
+export function campusCameraDistance(target, direction, maxDistance, minimum = .8) {
   if (!bvh) return maxDistance;
   ray.origin.copy(target);
   ray.direction.copy(direction);
   const hit = firstHit(maxDistance);
-  return hit ? Math.max(0.8, hit.distance - 0.25) : maxDistance;
+  return hit ? Math.max(minimum, hit.distance - 0.25) : maxDistance;
 }

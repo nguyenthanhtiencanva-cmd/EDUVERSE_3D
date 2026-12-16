@@ -9,6 +9,9 @@ import { GEO_MAP_ENABLED } from './world/geo';
 import { LighthouseScene } from './world/lighthouse/LighthouseScene';
 import { VanGiaModel } from './world/vangia/VanGiaModel';
 import { VanGiaLife } from './world/vangia/VanGiaLife';
+import { Buggy } from './world/vangia/Buggy';
+import { IslandDrive } from './world/vangia/IslandDrive';
+import { RideHUD } from './ui/TripHUD';
 import { VanGiaPlants } from './world/vangia/VanGiaProps';
 import { CharacterController } from './world/CharacterController';
 import { InteractionMarkers } from './world/InteractionMarkers';
@@ -30,6 +33,8 @@ function LoadingFlag({ onChange }) {
   return null;
 }
 
+import {useRide} from './world/vangia/ride';
+const OpenIsland=React.lazy(()=>import('./world/roam/OpenIsland'));
 const MAX_DPR = { low: 1, medium: 1.5, high: 2 };
 // Bản đồ đảo nhìn từ rất xa. Mặt gần 0,2 làm bộ đệm độ sâu không đủ mịn ở khoảng cách đó,
 // khiến mặt biển và bờ đất tranh nhau từng điểm ảnh (nhấp nháy). Camera không bao giờ tới gần hơn 12.
@@ -61,6 +66,9 @@ function usePageSteady() {
 export default function LegacyWorld() {
   const worldScope = useStore((state) => state.worldScope);
   const campusTour = useStore((state) => state.campusTour);
+  const phase=useStore(s=>s.trip.phase);
+  const driving=worldScope==='vangia' && phase==='driving';
+  const riding=driving || (worldScope==='vangia' && phase==='sailing');
   const [loading, setLoading] = useState(false);
   const pageSteady = usePageSteady();
   const geoIsland = GEO_MAP_ENABLED && worldScope === 'island';
@@ -69,6 +77,8 @@ export default function LegacyWorld() {
   const lowerQuality = useStore((state) => state.lowerQuality);
   // Khử răng cưa chỉ chọn được lúc tạo canvas, nên lấy theo mức chất lượng lúc mở cảnh.
   const [antialias] = useState(() => quality !== 'low');
+  const explore=useRide(s=>s.explore);
+  if(driving&&explore)return <Suspense fallback={<SceneLoader/>}><OpenIsland start={explore}/></Suspense>;
 
   return (
     <>
@@ -91,11 +101,14 @@ export default function LegacyWorld() {
             </>
           ) : worldScope === 'vangia' ? (
             <>
-              <VanGiaModel />
+              <VanGiaModel>{uniforms=>driving && <IslandDrive uniforms={uniforms}/>}</VanGiaModel>
               <VanGiaLife />
               <VanGiaPlants />
-              <InteractionMarkers />
-              <CharacterController key="tourist-vangia" tourist />
+              {!driving && <Buggy/>}
+              {!riding && <>
+                <InteractionMarkers />
+                <CharacterController key="tourist-vangia" tourist />
+              </>}
             </>
           ) : (
             <>
@@ -109,7 +122,8 @@ export default function LegacyWorld() {
         <CameraController />
         {STATS_ENABLED && <PerfProbe />}
       </Canvas>
-      {campusTour ? <CampusTourHUD /> : <HUDOverlay />}
+      {campusTour ? <CampusTourHUD /> : <div hidden={riding}><HUDOverlay /></div>}
+      {riding && <RideHUD sailing={!driving}/>}
       <InteractionHUD />
       {loading && <SceneLoader />}
       {GEO_MAP_ENABLED && worldScope === 'island' && (

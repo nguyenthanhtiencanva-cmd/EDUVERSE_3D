@@ -1,0 +1,171 @@
+{
+  "stats": {
+    "ok": true,
+    "objects": {
+      "Body_cano": {
+        "tris": 10240,
+        "verts": 5115,
+        "materials": 1,
+        "modifiers": [
+          "ARMATURE"
+        ],
+        "uv_maps": 1,
+        "shape_keys": 0
+      },
+      "Kit_cano": {
+        "tris": 744,
+        "verts": 416,
+        "materials": 1,
+        "modifiers": [
+          "ARMATURE"
+        ],
+        "uv_maps": 0,
+        "shape_keys": 0
+      }
+    },
+    "total_tris": 10984,
+    "total_verts": 5531,
+    "draw_calls_est": 2,
+    "unique_materials": 2,
+    "textures": [
+      {
+        "name": "Image_0",
+        "size": [
+          1024,
+          1024
+        ],
+        "mb": 5.3
+      }
+    ],
+    "texture_vram_mb_uncompressed": 5.3,
+    "bones": 24,
+    "kind": "character",
+    "budget": {
+      "name": "web",
+      "limits": {
+        "char_tris": 30000,
+        "prop_tris": 10000,
+        "materials": 2,
+        "tex": 2048,
+        "bones": 100
+      },
+      "over": [],
+      "pass": true
+    }
+  },
+  "loop": {
+    "ok": true,
+    "object": "Guide_cano",
+    "action": "Idle",
+    "frames": [
+      1,
+      121
+    ],
+    "loops": true,
+    "pops": [],
+    "hitches": []
+  },
+  "uv_body": {
+    "ok": true,
+    "pass": true,
+    "errors": [],
+    "warnings": [],
+    "ground_z": -0.0,
+    "zfighting": [],
+    "floating": [],
+    "back_to_back": [],
+    "enclosed": [],
+    "objects": {
+      "Body_cano": {
+        "verts": 5115,
+        "faces": 10240,
+        "tris": 10240,
+        "ngons": 0,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 0,
+        "islands": 1,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 1,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0,
+        "uv_maps": 1,
+        "uv_oob_pct": 0.0,
+        "uv_zero_area_faces": 0,
+        "uv_overlap_pct": 0.0,
+        "uv_coverage_pct": 62.6
+      }
+    }
+  },
+  "qa": {
+    "ok": true,
+    "pass": true,
+    "errors": [],
+    "warnings": [],
+    "ground_z": -0.0,
+    "zfighting": [],
+    "floating": [],
+    "back_to_back": [],
+    "enclosed": [],
+    "objects": {
+      "Body_cano": {
+        "verts": 5115,
+        "faces": 10240,
+        "tris": 10240,
+        "ngons": 0,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 0,
+        "islands": 1,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 1,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0
+      },
+      "Kit_cano": {
+        "verts": 416,
+        "faces": 558,
+        "tris": 744,
+        "ngons": 0,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 0,
+        "islands": 22,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 1,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0
+      }
+    }
+  }
+}

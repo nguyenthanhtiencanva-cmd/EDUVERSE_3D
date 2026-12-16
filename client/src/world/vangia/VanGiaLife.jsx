@@ -1,13 +1,21 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { createPortal, useFrame } from '@react-three/fiber';
+import { Cruise } from './Cruise';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MODEL_URLS } from '../models';
-import { campusGroundAt } from '../campusCollision';
+import { campusCameraDistance, campusGroundAt } from '../campusCollision';
 import { useStore } from '../../store/useStore';
 import { VAN_GIA_OFFSET } from './layout';
-import { INTERACTABLES } from '../../player/interactions';
+import { PORT_PEOPLE } from './people';
+import { seaHeight } from './atmosphere';
+import { attachVesselDetails } from './boatKits';
+import { addExpression } from './expressions';
+import { PortAudio, lipMotion } from './PortAudio';
+import { Crowd } from './Crowd';
+import { createPortPose, walkPace } from './behavior';
+import { faceVisitor, PORT_CONVERSATIONS, portSpeaker, withinReach } from './conversations';
 
 // Cảng Vạn Gia "sống": thuyền và phao dập dềnh, cờ bay, phà và ca nô khách ra vào bến,
 // mòng biển lượn và người đi lại trên bến. Vật thể động nằm trong cang_van_gia_dong.glb
@@ -131,6 +139,7 @@ function makeFlagMaterial(mesh) {
 }
 
 function Harbor() {
+  const sailing=useStore(s=>s.trip.phase==='sailing');
   const { scene } = useGLTF(MODEL_URLS.vanGiaDong);
 
   // Bọc mỗi vật thể trong một trục quay đặt ở tâm của nó: sau khi lượng tử hóa, gốc của node không còn ở tâm,
@@ -159,6 +168,7 @@ function Harbor() {
       scene.add(pivot);
       pivot.updateMatrixWorld(true);
       pivot.attach(node);
+      attachVesselDetails(node,pivot);
       list.push({
         pivot,
         base: pivot.position.clone(),
@@ -178,7 +188,8 @@ function Harbor() {
     for (const item of items) {
       const { pivot, base, phase, kind, route } = item;
       const speed = kind === 'buoy' ? 1.7 : 1.1;
-      const lift = Math.sin(t * speed + phase) * (kind === 'buoy' ? 0.12 : 0.07);
+      const lift = seaHeight(pivot.position.x,pivot.position.z,t) * (kind === 'buoy' ? 1 : .56)
+        + Math.sin(t * speed + phase) * (kind === 'buoy' ? .035 : .022);
       pivot.rotation.x = Math.sin(t * speed * 0.8 + phase) * 0.022;
       pivot.rotation.z = Math.sin(t * speed * 0.6 + phase * 1.7) * 0.03;
       if (kind !== 'shuttle') {
@@ -186,6 +197,10 @@ function Harbor() {
         continue;
       }
       const target = shuttleTarget(route, t % route.cycle);
+      const dx=target.position[0]-pivot.position.x, dz=target.position[1]-pivot.position.z;
+      const travelSpeed = Math.hypot(dx,dz) / Math.max(.001,delta);
+      pivot.userData.speed = travelSpeed > 18 ? 0 : travelSpeed;
+      pivot.userData.course=Math.atan2(dx,dz);
       pivot.position.set(target.position[0], base.y + lift * 0.6, target.position[1]);
       if (target.heading !== null) {
         // Bẻ lái từ từ, tối đa khoảng 30° mỗi giây
@@ -197,7 +212,11 @@ function Harbor() {
     }
   });
 
-  return <primitive object={scene} />;
+  const ship=items.find(i=>i.pivot.name==='pivot_Tau_Vinh_Thuc_08');
+  return <>
+    <primitive object={scene} />
+    {sailing && createPortal(<Cruise ship={ship}/>,ship.pivot)}
+  </>;
 }
 
 // Mòng biển: một InstancedMesh hình chữ V, vỗ cánh bằng cách co giãn theo chiều đứng. Tọa độ cảnh (đã dời gốc).
@@ -286,88 +305,273 @@ function Gulls() {
   );
 }
 
-// Người dân Cảng Vạn Gia (mô hình Meshy, scripts/generate-port-people-meshy.mjs), tọa độ cảnh (đã dời gốc;
-// mặt bến cao 0, z hướng Nam). Mỗi người đi qua lại giữa các điểm, dừng một lúc ở hai đầu; một điểm duy nhất = đứng yên.
-// Mô hình Meshy nhìn về +Z khi chưa xoay, giống nhân vật khách du lịch của người chơi.
-// Người đi lại cho cảnh sinh động, không có hội thoại [E].
-const WALKERS = [
-  // Khách vừa lên bờ: từ phao nổi theo cầu dẫn lên quảng trường trước nhà ga
-  { model: 'portKhachDuLich', route: [[6, -22], [6, -1], [4, 14]], speed: 1.05, pause: 5 },
-  // Ngư dân đi dọc cầu cá ở khu neo đậu
-  { model: 'portNguDan', route: [[-545, 77], [-492, 77]], speed: 0.9, pause: 8 },
-  // Chị bán hàng đứng trong ki-ốt cạnh quảng trường, nhìn ra biển
-  { model: 'portBanHang', route: [[-31, 27.6]], facing: Math.PI },
-];
-
-// NPC có hội thoại [E] lấy vị trí từ interactions.js (một nguồn tọa độ duy nhất), đứng yên tại chỗ.
-// Bác ngư dân ngồi câu ở đầu Đông cầu cá (mép z = 72), ngoài dãy thuyền đậu, để cần câu vươn ra mặt nước trống.
-const NPCS = INTERACTABLES.vangia
-  .filter((item) => item.npcModel)
-  .map((item) => ({ id: item.id, model: item.npcModel, route: [[item.position[0], item.position[2]]], facing: item.facing }));
-const PEOPLE = [...WALKERS.map((person) => ({ ...person, id: person.model })), ...NPCS];
+// Bù ánh sáng khuếch tán cho gương mặt bị vành mũ che khi nhìn ngược nắng.
+// Chỉ áp dụng cho bản sao trong cảnh cảng, cả trên màu đỉnh của áo.
+function guideMaterial(base, fill) {
+  const material = base.clone();
+  if (material.map) {
+    material.map.minFilter = THREE.LinearMipmapLinearFilter;
+    material.map.anisotropy = 4;
+    material.map.needsUpdate = true;
+  }
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.harborFill = fill;
+    shader.fragmentShader = 'uniform float harborFill;\n' + shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+       vec3 bounce = diffuseColor.rgb * harborFill * (0.38 + 0.62 * saturate(normal.z));
+       reflectedLight.indirectDiffuse += max(vec3(0.0), bounce - 0.75 * reflectedLight.directDiffuse);`,
+    );
+  };
+  return material;
+}
 
 function Person({ person, source, animations, castShadow }) {
   const group = useRef();
-  const { scene, mixer, actions } = useMemo(() => {
+  const beacon = useRef();
+  const dialogue = PORT_CONVERSATIONS[person.id];
+  const look = useMemo(() => ({
+    target: new THREE.Vector3(), direction: new THREE.Vector3(),
+  }), []);
+  const { scene, mixer, actions, fill, materials, face } = useMemo(() => {
     const clone = cloneSkinned(source);
-    clone.traverse((child) => {
-      if (child.isMesh) child.castShadow = castShadow;
-    });
+    const fill = { value: 0 };
+    const materials = [];
+    let face;
     const clipMixer = new THREE.AnimationMixer(clone);
     const byName = Object.fromEntries(animations.map((clip) => [clip.name, clipMixer.clipAction(clip)]));
-    return { scene: clone, mixer: clipMixer, actions: byName };
-  }, [source, animations, castShadow]);
+    for (const [name, action] of Object.entries(byName)) {
+      if (name === 'Idle' || name === 'Walk') continue;
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+    }
+    clone.traverse((child) => {
+      if (!child.isMesh) return;
+      child.material = guideMaterial(child.material, fill);
+      if (child.name.startsWith('Body_')) face = addExpression(child);
+      materials.push(child.material);
+      // Khung bao tư thế gốc không chứa phao và ngọn cần khi bác giật cần.
+      if (child.name === 'Tackle') child.frustumCulled = false;
+    });
+    return { scene: clone, mixer: clipMixer, actions: byName, fill, materials, face };
+  }, [source, animations]);
+  const pose = useMemo(() => createPortPose(scene,phaseOf(person.id)), [scene,person.id]);
 
   // Lệch nhịp giữa các người (không đi đồng loạt)
-  const state = useRef({ leg: 0, forward: true, waitUntil: Math.random() * 3, clip: '' });
+  const state = useRef({ leg: 0, forward: true, waitUntil: 0, pace: 0, clip: '' });
 
-  useEffect(() => () => mixer.stopAllAction(), [mixer]);
+  useEffect(() => {
+    scene.traverse((child) => { if (child.isMesh) child.castShadow = castShadow; });
+  }, [scene, castShadow]);
+
+  useEffect(() => () => {
+    if (dialogue) useStore.getState().setPortSpeaker(person.id, null);
+  }, [dialogue, person.id]);
+
+  useEffect(() => {
+    state.current.clip = 'Idle';
+    actions.Idle.reset().play();
+    mixer.update(0);
+    state.current.near = false;
+    return () => {
+      pose.restore();
+      mixer.stopAllAction();
+      materials.forEach((material) => material.dispose());
+    };
+  }, [mixer, materials, actions, pose]);
 
   useFrame(({ clock }, delta) => {
     if (!group.current) return;
     const dt = Math.min(delta, 0.1);
-    mixer.update(dt);
     const s = state.current;
     const position = group.current.position;
+    // Trên máy yếu vẫn cho xem đủ nhân vật ở gần, bỏ cập nhật khung xương người ở xa.
+    const { cameraMode, playerPosition, playerTeleport, timeOfDay, portSpeakers, setPortSpeaker,
+      activeInteraction, vanGiaListOpen } = useStore.getState();
+    const dx = playerPosition[0] - position.x;
+    const dz = playerPosition[2] - position.z;
+    const dist = Math.hypot(dx, dz);
+    group.current.visible = castShadow || dist < 65;
+    pose.restore();
+    if (group.current.visible) mixer.update(dt);
     const play = (name) => {
       if (s.clip === name || !actions[name]) return;
       actions[s.clip]?.fadeOut(0.3);
-      actions[name].reset().fadeIn(0.3).play();
+      const action = actions[name].reset();
+      if (s.clip) action.fadeIn(0.3);
+      action.play();
       s.clip = name;
     };
     const { route } = person;
-    if (route.length === 1 || clock.elapsedTime < s.waitUntil) {
-      play('Idle');
+    fill.value = timeOfDay === 'night' ? 0.11 : timeOfDay === 'sunset' ? 0.25 : 0.41;
+    const now = clock.elapsedTime;
+    if (face && dist < 32) {
+      const talking = activeInteraction?.id === person.id;
+      if (talking && activeInteraction !== s.speech) s.beganSpeaking = now;
+      s.speech = talking ? activeInteraction : null;
+      face(dt,now,phaseOf(person.id),talking || !!s.near,talking ? now-s.beganSpeaking : -1,
+        talking ? lipMotion(person.id) : 0);
+    }
+    if (!s.started) {
+      s.started = true;
+      s.waitUntil = now + .8 + phaseOf(person.id)*.3;
+      s.nextBite = now + 3;
+    }
+    if (group.current.visible && dist < 36) {
+      const beat = (now - s.spokeAt) / 1.7;
+      const nod = s.line?.answer && !s.line.answer.gesture && beat < 1
+        ? -.16*Math.sin(beat*Math.PI*2)**2*(1-beat*.5) : 0;
+      const relative = angleDelta(group.current.rotation.y, Math.atan2(dx,dz));
+      const attentive = cameraMode === 'fps' && dist > .45 && dist < person.radius+2 &&
+        !playerTeleport && Math.abs(relative)<1.45 && !actions.Jig;
+      pose.apply(now,dt,s.clip,relative,attentive,nod);
+    }
+    const current = actions[s.clip];
+    const finished = current && current.time >= current.getClip().duration - .3;
+    if (dialogue) {
+      const line = activeInteraction?.id === person.id ? activeInteraction : null;
+      if (!line && (dist <= person.radius || !person.speed)) {
+        position.y = campusGroundAt(position.x, position.y, position.z) ?? position.y;
+      }
+      const registered = portSpeakers[person.id];
+      const canTalk = cameraMode === 'fps' && !playerTeleport && !vanGiaListOpen &&
+        (!activeInteraction || line);
+      let near = canTalk && dist <= person.radius &&
+        withinReach(playerPosition, [position.x, position.y, position.z], person.radius);
+      // Không bắt chuyện xuyên qua vách ki-ốt hoặc dãy hàng ở bến.
+      if (near && !line && dist > .8) {
+        look.target.copy(position).y += 1.2;
+        look.direction.set(dx / dist, 0, dz / dist);
+        near = campusCameraDistance(look.target, look.direction, dist) >= dist;
+      }
+      if (near && (!registered || (!line && position.distanceToSquared(look.target.fromArray(registered.position)) > .0025))) {
+        setPortSpeaker(person.id, portSpeaker(person, position));
+      } else if (!near && registered) {
+        setPortSpeaker(person.id, null);
+      }
+      beacon.current.visible = !activeInteraction && !near && dist < 24;
+      beacon.current.position.y = person.height + .35 + .045 * Math.sin(now * 2.5);
+      beacon.current.rotation.y = now * 1.4;
+      beacon.current.scale.setScalar(.86);
+
+      // Dừng để khách có thể bấm E. Sau khi chào tạm biệt, chỉ mời lại khi khách đã rời đi.
+      if (near && !s.near) s.inviteUntil = now + 7;
+      if (s.line && !line) {
+        s.inviteUntil = 0;
+        s.waitUntil = now;
+        s.line = null;
+        s.gestureAt = null;
+        if (!person.speed) play('Idle');
+      }
+      if (near || dist > person.radius + .5 || playerTeleport || cameraMode !== 'fps') s.near = near;
+      if (line || (near && (!person.speed || now < s.inviteUntil))) {
+        s.pace = 0;
+        const yaw = line?.facing ?? faceVisitor(playerPosition, [position.x, position.y, position.z], group.current.rotation.y);
+        group.current.rotation.y += angleDelta(group.current.rotation.y, yaw) * (1 - Math.exp(-8 * dt));
+        if (!line) {
+          if (!person.speed && !s.offered) { play(person.clip); s.offered = true; }
+          else if (person.speed || finished) play('Idle');
+        } else {
+          if (line !== s.line) {
+            s.line = line;
+            s.spokeAt = now;
+            const gesture = !line.answer || line.answer.gesture;
+            // Hạ tay trước khi phát lại cùng động tác để tránh đổi tư thế đột ngột.
+            s.gestureAt = gesture ? now + (s.clip === person.clip ? .32 : 0) : null;
+            if (!gesture || s.clip === person.clip) play('Idle');
+          }
+          if (s.gestureAt !== null && now >= s.gestureAt) {
+            play(person.clip);
+            s.gestureAt = null;
+          } else if (finished) play('Idle');
+        }
+        return;
+      }
+      if (!s.near) s.offered = false;
+      if (!person.speed) {
+        play('Idle');
+        group.current.rotation.y += angleDelta(group.current.rotation.y, person.facing) * (1 - Math.exp(-5 * dt));
+        return;
+      }
+    }
+    if (route.length === 1) {
+      // Hai bán kính tránh chào lặp lại khi người chơi đi dọc ranh giới.
+      const near = cameraMode === 'fps' && !playerTeleport &&
+        Math.abs(playerPosition[1] - 1.4 - position.y) < 1.5 &&
+        dist < person.radius + (s.near ? 3 : 1.5);
+      if (near && !s.near) {
+        play(actions.Listen ? 'Listen' : person.clip);
+        s.nextBite = now + 5;
+      } else if (actions.Jig && now >= (s.nextBite ?? 3)) {
+        play('Jig');
+        s.nextBite = now + 11 + Math.random() * 4;
+      } else if (finished || (!near && !actions.Jig)) {
+        play('Idle');
+      }
+      s.near = near;
+      // Giữ nguyên hướng ghế và đường dây. Bác chỉ xoay cổ, vai trong clip Listen.
+      if (!actions.Jig) {
+        const yaw = !near ? person.facing : dist < .35 ? group.current.rotation.y : Math.atan2(dx, dz);
+        group.current.rotation.y += angleDelta(group.current.rotation.y, yaw) * (1 - Math.exp(-5 * dt));
+      }
+    } else if (now < s.waitUntil) {
+      if (s.photoYaw !== undefined) {
+        const turn = angleDelta(group.current.rotation.y,s.photoYaw);
+        group.current.rotation.y += turn*(1-Math.exp(-5*dt));
+        if (s.aiming && Math.abs(turn)<.14) {
+          play('Photo');
+          s.aiming = false;
+        }
+      }
+      if (finished) play('Idle');
     } else {
+      s.photoYaw = undefined;
       const next = route[s.forward ? s.leg + 1 : s.leg - 1];
-      const dx = next[0] - position.x;
-      const dz = next[1] - position.z;
-      const distance = Math.hypot(dx, dz);
-      const step = person.speed * dt;
+      const tx = next[0] - position.x;
+      const tz = next[1] - position.z;
+      const distance = Math.hypot(tx,tz);
+      const turn = angleDelta(group.current.rotation.y,Math.atan2(tx,tz));
+      const sameDeck = cameraMode === 'fps' && !playerTeleport && Math.abs(playerPosition[1]-1.4-position.y)<1.1;
+      const along = sameDeck ? (dx*tx + dz*tz)/(distance||1) : -1;
+      s.pace = walkPace(s.pace,dt,distance,turn,along,(dx*tz-dz*tx)/(distance||1));
+      const step = person.speed * dt * s.pace;
+      group.current.rotation.y += turn*(1-Math.exp(-6*dt));
       if (distance <= step) {
         position.x = next[0];
         position.z = next[1];
         s.leg += s.forward ? 1 : -1;
-        if (s.leg === route.length - 1 || s.leg === 0) {
-          s.forward = s.leg === 0;
+        const end = s.leg === route.length - 1 || s.leg === 0;
+        if (end) s.forward = s.leg === 0;
+        if (end || (actions.Photo && s.forward)) {
+          s.pace = 0;
           s.waitUntil = clock.elapsedTime + person.pause;
+          if (actions.Photo) {
+            // Dừng ở đầu cầu, xoay người về phía biển trước khi nâng máy ảnh.
+            s.photoYaw = s.leg === 0 ? .1 : -2.55;
+            s.aiming = true;
+            play('Idle');
+          } else play(person.clip);
         }
       } else {
-        position.x += (dx / distance) * step;
-        position.z += (dz / distance) * step;
-        const yaw = Math.atan2(dx, dz);
-        group.current.rotation.y += angleDelta(group.current.rotation.y, yaw) * (1 - Math.exp(-10 * dt));
-        play('Walk');
+        position.x += (tx / distance) * step;
+        position.z += (tz / distance) * step;
+        play(s.pace < .12 ? 'Idle' : 'Walk');
+        actions.Walk.setEffectiveTimeScale(Math.max(.24,s.pace));
       }
     }
-    const ground = campusGroundAt(position.x, position.y + 1, position.z);
+    const ground = campusGroundAt(position.x, position.y, position.z);
     if (ground !== null) position.y = ground;
   });
 
   const [x, z] = person.route[0];
   return (
-    <group ref={group} position={[x, 0, z]} rotation-y={person.facing ?? 0}>
+    <group ref={group} name={'Port_' + person.id}
+      position={[x, person.ground ?? 0, z]} rotation-y={person.facing ?? 0}>
       <primitive object={scene} />
+      {dialogue && <mesh ref={beacon} visible={false}>
+        <octahedronGeometry args={[.105]} />
+        <meshBasicMaterial color="#54e5c1" />
+      </mesh>}
     </group>
   );
 }
@@ -377,10 +581,8 @@ function PersonFromModel({ person, castShadow }) {
   return <Person person={person} source={scene} animations={animations} castShadow={castShadow} />;
 }
 
-// Chất lượng Thấp: bỏ người đi lại, chỉ giữ NPC có hội thoại (không đổ bóng) để [E] không nói chuyện với khoảng trống.
 function People({ lowQuality }) {
-  const list = lowQuality ? NPCS : PEOPLE;
-  return list.map((person) => <PersonFromModel key={person.id} person={person} castShadow={!lowQuality} />);
+  return PORT_PEOPLE.map((person) => <PersonFromModel key={person.id} person={person} castShadow={!lowQuality} />);
 }
 
 export function VanGiaLife() {
@@ -388,8 +590,10 @@ export function VanGiaLife() {
   return (
     <>
       <Harbor />
+      <PortAudio/>
       {!lowQuality && <Gulls />}
       <People lowQuality={lowQuality} />
+      <Crowd/>
     </>
   );
 }

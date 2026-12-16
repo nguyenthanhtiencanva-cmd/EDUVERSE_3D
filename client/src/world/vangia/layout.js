@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import STOP_DATA from '../../education/van-gia-stops.json';
+import STOP_DATA from '../../education/van-gia-stops.json' with { type: 'json' };
 
 // Mô hình dựng trong Blender (assets/landmarks/cang_van_gia/build_cang_van_gia.py), 1 đơn vị = 1 m.
 // Gốc tọa độ ở điểm bến Vạn Gia thật trên OpenStreetMap; Blender X hướng Đông, Y hướng Bắc (ra biển), mặt bến cao 3,5 m.
@@ -27,22 +27,22 @@ export function nearbyVanGiaStop([x, , z]) {
   return VAN_GIA_STOPS.find((stop) => Math.hypot(stop.position[0] - x, stop.position[1] - z) < STOP_RADIUS) || null;
 }
 
-// Đổi khóa lưu khi dựng lại cảng theo quy hoạch 2030: các điểm cũ không còn.
-const PROGRESS_KEY = 'eduverse-van-gia-stops-2030';
+// Xe đẩy bán nước dừa trên quảng trường bến khách, mặt quầy quay về phía Đông (lối từ cầu dẫn vào nhà ga).
+// Xe được gắn vào cảnh cảng (VanGiaModel) trước khi dựng lưới va chạm, nên người chơi không đi xuyên qua.
+export const VAN_GIA_CART = { position: [-16, 0.05, 9], yaw: Math.PI / 2 };
 
-export function readVanGiaProgress() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '[]');
-    return Array.isArray(saved) ? saved.filter((id) => VAN_GIA_STOPS.some((stop) => stop.id === id)) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveVanGiaProgress(ids) {
-  try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(ids));
-  } catch {
-    // Không lưu được (chế độ ẩn danh) thì vẫn giữ trong phiên này.
-  }
+// Gắn một lần vào cảnh cảng (useGLTF dùng lại cùng một cảnh khi quay lại Vạn Gia).
+export function attachVanGiaCart(scene, cart) {
+  if (scene.getObjectByName('Xe_day_hang_vg')) return;
+  const copy = cart.clone(true);
+  copy.name = 'Xe_day_hang_vg';
+  copy.position.set(...VAN_GIA_CART.position).sub(scene.position);
+  copy.rotation.y = VAN_GIA_CART.yaw;
+  copy.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+  scene.add(copy);
 }

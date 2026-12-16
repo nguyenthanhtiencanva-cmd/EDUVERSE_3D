@@ -3,16 +3,13 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { MODEL_URLS } from '../models';
+import { Palms } from './PortDetails';
 import { campusCollisionReady, campusGroundAt } from '../campusCollision';
 import { useStore } from '../../store/useStore';
 
 // Đợt thử mô hình 3DLabTools ở Cảng Vạn Gia (giấy phép và nguồn: docs/THIRD_PARTY_ASSETS.md).
 // Bản web giảm tải bằng assets/props/build_3dlabtools_pilot.py rồi nén bằng `npm run models:compress`.
 // Tọa độ [x, z] trong cảnh (mét): x hướng Đông, z hướng Nam, mặt bến ở y = 0.
-
-// Xe đẩy bán nước dừa trên quảng trường bến khách, mặt quầy quay về phía Đông (lối từ cầu dẫn vào nhà ga).
-// Xe được gắn vào cảnh cảng (VanGiaModel) trước khi dựng lưới va chạm, nên người chơi không đi xuyên qua.
-export const VAN_GIA_CART = { position: [-16, 0.05, 9], yaw: Math.PI / 2 };
 
 // Cây: [x, z, tỉ lệ]. Đặt ngoài lối đi chính, nên không tính va chạm (vẽ hàng loạt, một lệnh vẽ mỗi loại).
 const PLANTS = {
@@ -24,22 +21,6 @@ const PLANTS = {
 
 // Số giả ngẫu nhiên ổn định theo vị trí, để mỗi cây quay một hướng khác nhau.
 const yawOf = (x, z) => ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI * 2;
-
-// Gắn một lần vào cảnh cảng (useGLTF dùng lại cùng một cảnh khi quay lại Vạn Gia).
-export function attachVanGiaCart(scene, cart) {
-  if (scene.getObjectByName('Xe_day_hang_vg')) return;
-  const copy = cart.clone(true);
-  copy.name = 'Xe_day_hang_vg';
-  copy.position.set(...VAN_GIA_CART.position).sub(scene.position);
-  copy.rotation.y = VAN_GIA_CART.yaw;
-  copy.traverse((child) => {
-    if (child.isMesh) {
-      child.castShadow = true;
-      child.receiveShadow = true;
-    }
-  });
-  scene.add(copy);
-}
 
 function PlantInstances({ url, spots, castShadow }) {
   const { scene } = useGLTF(url);
@@ -88,9 +69,46 @@ function PlantInstances({ url, spots, castShadow }) {
   );
 }
 
+// Tán cây và hoa trong bốn bồn của nhà ga. Các cụm lá dùng chung một lưới.
+function Planters({low}) {
+  const ref = useRef();
+  const count = low ? 100 : 320;
+  React.useLayoutEffect(()=>{
+    const part = new THREE.Object3D();
+    const tint = new THREE.Color();
+    let seed = 279;
+    const rng = () => (seed = seed*16807%2147483647)/2147483647;
+    let n = 0;
+    for (const x of [-26,-8,22,42]) {
+      for (let i=0;i<count;i++) {
+        const a = i*2.39996, height = rng()*1.43-.43;
+        const width = Math.sqrt(1-height*height);
+        const radius = 1.36 + rng()*.21;
+        part.position.set(x+Math.sin(a)*width*radius,1.45+height*radius,20+Math.cos(a)*width*radius);
+        part.rotation.set(rng(),a,rng());
+        const flower = i%9===0;
+        const r = flower ? .093 : (low ? .44 : .32)*(.62+rng()*.67);
+        part.scale.set(r,.79*r,r*1.23);
+        part.updateMatrix();
+        ref.current.setMatrixAt(n,part.matrix);
+        tint.set(flower ? (i%2 ? '#ee7381' : '#ffd375') : '#4b7436');
+        tint.offsetHSL((rng()-.5)*.042,0,.11*height+(rng()-.5)*.09);
+        ref.current.setColorAt(n++,tint);
+      }
+    }
+    ref.current.computeBoundingSphere();
+    ref.current.instanceMatrix.needsUpdate = true;
+    ref.current.instanceColor.needsUpdate = true;
+  },[count,low]);
+  return <instancedMesh ref={ref} args={[undefined,undefined,count*4]} receiveShadow castShadow={!low}>
+    <icosahedronGeometry args={[1,0]}/>
+    <meshStandardMaterial roughness={.94}/>
+  </instancedMesh>;
+}
+
 export function VanGiaPlants() {
   const lowQuality = useStore((state) => state.quality === 'low');
-  return Object.entries(PLANTS).map(([key, spots]) => (
+  return <><Palms low={lowQuality}/><Planters low={lowQuality}/>{Object.entries(PLANTS).map(([key, spots]) => (
     <PlantInstances key={key} url={MODEL_URLS[key]} spots={spots} castShadow={!lowQuality} />
-  ));
+  ))}</>;
 }

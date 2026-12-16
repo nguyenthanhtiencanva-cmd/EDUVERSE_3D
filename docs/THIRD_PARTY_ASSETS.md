@@ -12,6 +12,11 @@ Mỗi lần thêm mô hình ngoài, ghi thêm một dòng ở đây.
 
 ## Đợt thử 3DLabTools ở Cảng Vạn Gia (03/12/2026)
 
+[Bảng kê 3DLabTools](../assets/3dlabtools.json) lưu nguồn, hồ sơ giấy phép, cảnh sử dụng, SHA-256 và thông số của từng bản gốc, bản đã xử lý và bản nén cho web.
+Từ `client/`, chạy `npm run assets:check` để đối chiếu các tệp với bảng kê. Lệnh báo nếu thiếu bản gốc cục bộ và vẫn kiểm tra hai bản còn lại.
+Trước khi thêm mô hình, chạy `npm run assets:check -- "/đường/dẫn/tới/thư mục"` hoặc truyền đường dẫn GLB để tìm tệp trùng. Dùng `npm run --silent assets:check -- --json` để lấy kết quả JSON.
+Khi thay mô hình có chủ đích, kiểm tra lại nguồn, thông số và hình hiển thị rồi cập nhật bảng kê. Công cụ chỉ đọc tệp.
+
 Giấy phép chung: **3DLabTools Original Content License**: không cần ghi công, được dùng thương mại, được sửa,
 không được phát tán lại hay bán lại riêng file gốc. 3DLabTools giữ quyền với file gốc; sản phẩm làm ra thuộc về dự án.
 
@@ -31,4 +36,4 @@ không được phát tán lại hay bán lại riêng file gốc. 3DLabTools gi
 **Hiệu năng đo bằng `?stats` (Mac, Chrome, chất lượng Cao):** tăng 2–5 lệnh vẽ và 17–30 nghìn tam giác tùy góc nhìn
 (đã tính cả lượt vẽ bóng), vẫn 60 FPS. Chưa đo trên điện thoại.
 
-Code: `client/src/world/vangia/VanGiaProps.jsx` (vị trí đặt, vẽ hàng loạt cây), `VanGiaModel.jsx` (gắn xe đẩy vào lưới va chạm).
+[VanGiaProps.jsx](../client/src/world/vangia/VanGiaProps.jsx) đặt và vẽ cây theo nhóm. [VanGiaModel.jsx](../client/src/world/vangia/VanGiaModel.jsx) gọi hàm trong [layout.js](../client/src/world/vangia/layout.js) để gắn xe đẩy trước khi dựng lưới va chạm.

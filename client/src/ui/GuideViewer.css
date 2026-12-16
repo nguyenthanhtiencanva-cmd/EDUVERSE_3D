@@ -1,0 +1,91 @@
+.vg-studio {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 40% 60%;
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(12px, 3vh, 32px) clamp(14px, 6vw, 104px);
+  color: #103746;
+  background: radial-gradient(ellipse at 66% 40%, #fffdf3 8%, transparent 54%),
+              linear-gradient(118deg, #ecf6ef, #c1dedb);
+}
+.vg-studio :is(header,footer,button,header div,footer div,footer span,.vg-roles) {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+.vg-studio :is(header,footer) { grid-column: 1/-1; justify-content: space-between; }
+.vg-studio header div { font-weight: 800; font-size: clamp(1rem,2vw,1.25rem); letter-spacing: -.04em; }
+.vg-studio header svg { color: #0b766e; }
+.vg-studio button {
+  justify-content: center;
+  font-weight: 650;
+  font-size: .9rem;
+  white-space: nowrap;
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 0 1.1rem;
+  background: #ffffffb8;
+  border: 1px solid #1f655424;
+  transition: background .16s, box-shadow .16s;
+}
+.vg-studio button:is(:hover,:focus-visible) { box-shadow: 0 0 0 3px #32897e50; }
+.vg-studio .vg-wave, .vg-studio [aria-pressed=true] { background: #0e4e56; color: white; }
+.vg-studio .vg-cast { align-self: center; padding-left: 3vw; }
+.vg-cast > p {
+  color: #17675f;
+  font-size: clamp(.68rem,1vw,.78rem);
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+}
+.vg-cast h1 {
+  margin: .28em 0 .65em;
+  font-size: min(4.6vw, 8.2vh, 86px);
+  font-weight: 780;
+  letter-spacing: -.032em;
+  line-height: 1.08;
+}
+.vg-cast h1 span { display: block; }
+.vg-studio .vg-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 326px; }
+.vg-studio .vg-roles button { justify-content: flex-start; padding: 4px 8px 4px 4px; }
+.vg-studio .vg-visit { position: absolute; z-index: 1; right: 0; top: 1rem; color: #12655c; }
+.vg-roles img { width: 42px; height: 42px; background: #e5f3ee; border-radius: 100%; }
+.vg-stage { min-height: 0; min-width: 0; position: relative; }
+.vg-studio footer span { font-size: .85rem; font-weight: 550; color: #41646a; }
+.vg-studio footer button:last-child { width: 44px; padding: 0; }
+.vg-studio footer .vg-hint { white-space: nowrap; }
+@media (max-width: 880px) {
+  .vg-studio { padding-inline: 3vw; }
+  .vg-studio .vg-cast { padding-left: 0; }
+  .vg-studio button { font-size: .8rem; padding-inline: .8rem; gap: .45rem; }
+  .vg-studio .vg-roles { gap: 6px; }
+  .vg-roles img { width: 34px; height: 34px; }
+}
+@media (max-aspect-ratio: 9/10) {
+  .vg-studio { grid-template-columns: 100%; grid-template-rows: auto auto 1fr auto; }
+  .vg-studio .vg-cast { text-align: center; padding-top: 2vh; }
+  .vg-studio .vg-roles, .vg-studio > footer:last-child { justify-content: center; }
+  .vg-cast h1 { font-size: min(6.4vw, 2.2rem); max-width: none; }
+  .vg-cast h1 span { display: inline; }
+  .vg-studio .vg-cast > p, .vg-studio footer .vg-hint { display: none; }
+  .vg-studio .vg-roles { margin-inline: auto; grid-template-columns: repeat(3, minmax(0,1fr)); max-width: 430px; }
+  .vg-studio .vg-visit { top: 4px; min-height: 36px; padding-inline: .55rem; }
+}
+@media (max-width: 460px) {
+  .vg-studio .vg-roles button, .vg-studio footer button { font-size: clamp(11px,3.25vw,14px); gap: 4px; }
+  .vg-studio footer button { padding-inline: 2.4vw; }
+  .vg-studio footer div { gap: 4px; }
+  .vg-studio footer button:not(:last-child) svg { display: none; }
+  .vg-roles img { width: 7.7vw; height: 7.7vw; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .vg-studio { padding-block: 6px; grid-template-columns: 46% 54%; }
+  .vg-roles img { width: 32px; height: 32px; }
+  .vg-studio .vg-roles { gap: 5px; }
+  .vg-studio .vg-roles button { padding-right: 9px; }
+  .vg-studio footer .vg-hint { display: none; }
+  .vg-studio > footer:last-child { justify-content: center; }
+  .vg-studio .vg-cast > p { display: none; }
+  .vg-cast h1 { font-size: min(4vw, 7vh); margin: 0 0 .4em; }
+  .vg-studio .vg-visit { top: 0; min-height: 32px; font-size: .75rem; }
+}

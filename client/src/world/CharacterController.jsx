@@ -3,16 +3,37 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { outfit } from './vangia/outfit';
 import { useStore } from '../store/useStore';
 import { LIGHTHOUSE_WORLD, STAIRS, advanceLighthousePlayer, footGroundAt, getSpiralPose, onRotundaSteps } from './lighthouse/layout';
 import { MODEL_URLS } from './models';
 import { campusCameraDistance, campusCanWalk, campusGroundAt } from './campusCollision';
 import { createAvatarMotion } from '../player/avatarMotion';
+import { createPortMotion, placeShoulder, stepPortMotion } from './vangia/shoulder';
+import { clearsSpeakers } from './vangia/behavior';
+import { crowdPositions } from './vangia/passengers';
+import { polishAvatar } from './vangia/skin';
 import { movementHeading, firstPersonHeading, rebaseMovementHeading, followHeading, manualStairStep, stepSpeed } from '../player/thirdPersonMovement';
 
 const BASE_CAMERA_FOV = 52;
 const WALK_CAMERA_FOV = 66;
 const FIRST_PERSON_FOV = 72;
+
+// Phần cảnh còn trống bên trên (hoặc bên trái) khung lời thoại. Giữ cả mặt và đạo cụ trong hình.
+function frameSpeaker(camera, { width, height }, item, { eye, target, direction }) {
+  const side = height <= 520 && width > height;
+  const panel = side ? 0 : Math.min(height * .52, width <= 620 ? 285 : 234);
+  const [x,y,z] = item.position;
+  target.set(x, y + 1.0, z);
+  direction.set(Math.sin(item.facing), .11, Math.cos(item.facing)).normalize();
+  const distance = campusCameraDistance(target, direction, 2.35);
+  eye.copy(target).addScaledVector(direction, distance);
+  camera.position.copy(eye);
+  camera.lookAt(target);
+  const frameHeight = 1.68 * height / (height - panel);
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(frameHeight / (2 * distance)));
+  camera.setViewOffset(width, height, side ? width * .265 : 0, panel / 2, width, height);
+}
 
 const MOVE_KEYS = new Set([
   'KeyW',
@@ -28,23 +49,42 @@ const MOVE_KEYS = new Set([
   'Space',
   'KeyE',
   'KeyV',
+  'KeyQ',
+  'KeyM',
   'Escape',
 ]);
 
 export function CharacterController({ tourist = true }) {
   const group = useRef(null);
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
+  const portMotion = useMemo(createPortMotion, []);
   const avatarGender = useStore((state) => state.avatarGender);
   const touristUrl = avatarGender === 'female' ? MODEL_URLS.touristFemale : MODEL_URLS.tourist;
   const { scene: sourceScene, animations } = useGLTF(tourist ? touristUrl : MODEL_URLS.student);
-  const scene = useMemo(() => clone(sourceScene), [sourceScene]);
+  const atPort=useStore(s=>s.worldScope==='vangia');
+  const scene = useMemo(() => {
+    const body=clone(sourceScene);
+    if(atPort)outfit(body,'pack');
+    return body;
+  }, [sourceScene,atPort]);
+  useEffect(()=>{
+    if(useStore.getState().worldScope!=='vangia')return;
+    const originals=new Map();
+    scene.traverse(o=>{
+      if(!o.isMesh || !['MAT_Hair','MAT_Skin'].includes(o.material.name))return;
+      originals.set(o,o.material);
+      o.material=o.material.clone();
+      polishAvatar(o.material);
+    });
+    return ()=>originals.forEach((mat,o)=>{o.material.dispose();o.material=mat;});
+  },[scene]);
   const motion = useMemo(() => tourist ? createAvatarMotion(scene) : null, [scene, tourist]);
   // Undo last frame's procedural pose before Drei advances the animation mixer.
   useFrame(() => motion?.restore(), -1);
   const { actions } = useAnimations(animations, group);
   const walking = useStore((state) => state.cameraMode === 'fps');
   const viewPerspective = useStore((state) => state.viewPerspective);
-  const activeInteraction = useStore((state) => state.activeInteraction);
+  const activeInteraction = useStore((state) => state.activeInteraction || state.vanGiaListOpen);
   const playerTeleport = useStore((state) => state.playerTeleport);
 
   const initSpawn =
@@ -71,6 +111,10 @@ export function CharacterController({ tourist = true }) {
     positionTimer: 0,
   }).current;
 
+  useEffect(() => () => {
+    if (player.framedSpeaker) camera.clearViewOffset();
+  }, [camera, player]);
+
   const scratch = useMemo(
     () => ({
       target: new THREE.Vector3(),
@@ -89,17 +133,20 @@ export function CharacterController({ tourist = true }) {
       player.yaw = playerTeleport.yaw;
       player.facing = tourist ? playerTeleport.yaw : playerTeleport.yaw + Math.PI;
     }
+    if (Number.isFinite(playerTeleport.pitch)) player.pitch = playerTeleport.pitch;
     player.lift = 0;
     player.jumpHeight = 0;
     player.snap = true;
     player.movementActive = false;
+    player.moveSpeed = 0;
+    stepPortMotion(portMotion, null, 0, 0, true);
     motion?.reset();
     if (group.current) {
       group.current.position.copy(player.position);
       group.current.rotation.y = player.facing;
     }
     useStore.getState().setPlayerPosition([tx, ty + 1.4, tz], true);
-  }, [playerTeleport, player, tourist, motion]);
+  }, [playerTeleport, player, tourist, motion, portMotion]);
 
   useEffect(() => {
     // Da bị đồ che thì ẩn, để da không lộ qua vải khi cử động:
@@ -140,18 +187,21 @@ export function CharacterController({ tourist = true }) {
   useEffect(() => {
     if (activeInteraction) {
       player.keys.clear();
+      player.pointer = null;
       player.movementActive = false;
       player.moveSpeed = 0;
     }
   }, [activeInteraction, player]);
 
   useEffect(() => {
+    stepPortMotion(portMotion, null, 0, 0, true);
+    player.moveSpeed = 0;
     if (!walking) return;
     player.snap = true;
     player.pitch = viewPerspective === 'first'
       ? THREE.MathUtils.clamp(player.pitch, -0.85, 0.85)
       : THREE.MathUtils.clamp(player.pitch, -0.25, 1.2);
-  }, [viewPerspective, walking, player]);
+  }, [viewPerspective, walking, player, portMotion]);
 
   useEffect(() => {
     if (!walking) return;
@@ -165,20 +215,22 @@ export function CharacterController({ tourist = true }) {
       player.moveSpeed = 0;
       player.jumpPressed = false;
       player.jumpHeld = false;
+      stepPortMotion(portMotion, null, 0, 0, true);
       const pointer = player.pointer;
       player.pointer = null;
       if (pointer && canvas.hasPointerCapture(pointer.id)) canvas.releasePointerCapture(pointer.id);
     };
     const keyDown = (event) => {
       if (!MOVE_KEYS.has(event.code) || event.ctrlKey || event.metaKey || event.altKey) return;
+      const st = useStore.getState();
+      if (st.vanGiaListOpen) return;
       if (
         event.target instanceof HTMLElement &&
         (event.target.closest('input, select, textarea, [contenteditable]') ||
           (event.target.closest('button') &&
-            (event.code === 'Space' || (event.code !== 'KeyE' && event.code !== 'Escape'))))
+            (event.code === 'Space' || (st.worldScope !== 'vangia' && event.code !== 'KeyE' && event.code !== 'Escape'))))
       )
         return;
-      const st = useStore.getState();
       if (event.code === 'Escape') {
         if (st.activeInteraction) {
           event.preventDefault();
@@ -194,6 +246,13 @@ export function CharacterController({ tourist = true }) {
         return;
       }
       if (st.activeInteraction) return;
+      if (event.code === 'KeyQ' || event.code === 'KeyM') {
+        if (st.worldScope !== 'vangia' || event.repeat) return;
+        event.preventDefault();
+        if (event.code === 'KeyM') st.setVanGiaListOpen(true);
+        else if (st.viewPerspective === 'third') st.switchPortShoulder();
+        return;
+      }
       if (event.code === 'KeyV') {
         if (!event.repeat) {
           event.preventDefault();
@@ -248,7 +307,7 @@ export function CharacterController({ tourist = true }) {
       canvas.style.touchAction = previousTouchAction;
       reset();
     };
-  }, [walking, gl, player]);
+  }, [walking, gl, player, portMotion]);
 
   useEffect(() => () => {
     if (camera.fov !== BASE_CAMERA_FOV) {
@@ -274,18 +333,28 @@ export function CharacterController({ tourist = true }) {
     const entryStairs = isLighthouse && level === 'ground' &&
       position.x > 2.5 && position.x < 6 && position.z > 4.1 && position.z < 5.7;
     const onStairs = hillStairs || entryStairs || (isLighthouse && (level === 'spiral' || onRotundaSteps(position.x, position.z)));
-    const checkWalk = (x, z) => campusCanWalk(position, x, z);
+    const checkWalk = (x, z) => (state.worldScope !== 'vangia' ||
+      (clearsSpeakers(position,x,z,state.portSpeakers) && clearsSpeakers(position,x,z,crowdPositions))) && campusCanWalk(position, x, z);
     const getGroundY = (x, z) =>
       isLighthouse
         ? LIGHTHOUSE_WORLD.groundAt(x, z, level, state.spiralProgress)
         : campusGroundAt(x, position.y, z) ?? position.y;
 
     const isFirstPerson = walking && state.viewPerspective === 'first';
-    scene.visible = !isFirstPerson;
+    const overShoulder = state.worldScope === 'vangia' && !isFirstPerson;
+    const booking=state.activeInteraction?.id==='counter';
+    const speaker = state.activeInteraction?.dialogue || booking ? state.activeInteraction : null;
+    // Giải phóng góc nhìn ngay trong khung kế tiếp, kể cả khi mở rồi đóng rất nhanh.
+    if (player.framedSpeaker && !speaker) {
+      camera.fov = isFirstPerson ? FIRST_PERSON_FOV : WALK_CAMERA_FOV;
+      camera.clearViewOffset();
+      player.framedSpeaker = false;
+    }
+    scene.visible = !isFirstPerson && !speaker;
 
     if (walking) {
       const { joystickInput, setPlayerPosition } = state;
-      const locked = Boolean(state.activeInteraction);
+      const locked = Boolean(state.activeInteraction || state.vanGiaListOpen);
       const axis = (positive, alternate, negative, other) =>
         Number(keys.has(positive) || keys.has(alternate)) -
         Number(keys.has(negative) || keys.has(other));
@@ -364,12 +433,17 @@ export function CharacterController({ tourist = true }) {
         const targetSpeed = magnitude > 0.12
           ? (tourist ? (running ? 5.2 : 2.6) : running ? 7.2 : 3.8) * Math.min(magnitude, 1)
           : 0;
-        player.moveSpeed = stepSpeed(player.moveSpeed, targetSpeed, dt);
-        if (magnitude > 0.12 && player.moveSpeed > 0.05) {
-          const yaw = inputHeading;
+        if (overShoulder) {
+          stepPortMotion(portMotion, inputHeading, targetSpeed, dt, locked);
+          player.moveSpeed = Math.hypot(portMotion.vx, portMotion.vz);
+        } else {
+          player.moveSpeed = stepSpeed(player.moveSpeed, targetSpeed, dt);
+        }
+        if ((overShoulder || magnitude > 0.12) && player.moveSpeed > 0.05) {
+          const yaw = overShoulder ? Math.atan2(portMotion.dx, portMotion.dz) : inputHeading;
           const distance = player.moveSpeed * dt;
-          const x = position.x + Math.sin(yaw) * distance;
-          const z = position.z + Math.cos(yaw) * distance;
+          const x = position.x + (overShoulder ? portMotion.dx : Math.sin(yaw) * distance);
+          const z = position.z + (overShoulder ? portMotion.dz : Math.cos(yaw) * distance);
           let moved = false;
           if (checkWalk(x, z)) {
             position.x = x;
@@ -385,7 +459,12 @@ export function CharacterController({ tourist = true }) {
               moved = true;
             }
           }
-          if (moved) clip = running ? 'Run' : 'Walk';
+          if (overShoulder) {
+            if (position.x === startX) portMotion.vx = 0;
+            if (position.z === startZ) portMotion.vz = 0;
+            player.moveSpeed = Math.hypot(portMotion.vx, portMotion.vz);
+            if (moved && player.moveSpeed > .27) clip = player.moveSpeed > 3.45 ? 'Run' : 'Walk';
+          } else if (moved) clip = running ? 'Run' : 'Walk';
           if (isFirstPerson) {
             player.facing = tourist ? player.yaw : player.yaw + Math.PI;
           } else {
@@ -416,12 +495,24 @@ export function CharacterController({ tourist = true }) {
 
       const { target, eye, direction } = scratch;
       const desiredFov = isFirstPerson ? FIRST_PERSON_FOV : WALK_CAMERA_FOV;
-      if (Math.abs(camera.fov - desiredFov) > 0.05) {
+      if (!speaker && !overShoulder && Math.abs(camera.fov - desiredFov) > 0.05) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, desiredFov, 1 - Math.exp(-10 * dt));
         camera.updateProjectionMatrix();
       }
 
-      if (isFirstPerson) {
+      if (speaker) {
+        if(booking){
+          camera.position.set(4.12,1.64,41.87);
+          camera.lookAt(4.45,1.36,43.56);
+          const portrait=size.width<760 && size.height>=size.width;
+          camera.fov=portrait?45:33;
+          camera.setViewOffset(size.width,size.height,
+            portrait ? 0 : size.width*(size.width>=760 ? .18 : .25),portrait ? size.height*.248 : 0,
+            size.width,size.height);
+        }else frameSpeaker(camera, size, speaker, scratch);
+        player.framedSpeaker = true;
+        player.snap = true;
+      } else if (isFirstPerson) {
         eye.set(position.x, position.y + 1.56, position.z);
         target.set(
           eye.x + Math.sin(player.yaw) * Math.cos(player.pitch),
@@ -431,6 +522,20 @@ export function CharacterController({ tourist = true }) {
         camera.position.copy(eye);
         player.snap = false;
         camera.lookAt(target);
+      } else if (overShoulder) {
+        if (forward > .12 && player.moveSpeed > .3 && Math.abs(right) < .12) {
+          player.yaw = followHeading(player.yaw, player.facing, dt, !!player.pointer);
+        }
+        const fov = placeShoulder(portMotion, player, state.portShoulder, camera.aspect,
+          dt, campusCameraDistance, eye, target);
+        if (Math.abs(camera.fov - fov) > .015) {
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+        }
+        scene.visible = portMotion.radius > .84;
+        camera.position.copy(eye);
+        camera.lookAt(target);
+        player.snap = false;
       } else {
         if (Math.hypot(position.x - startX, position.z - startZ) > 0.0001) {
           player.yaw = followHeading(player.yaw, player.facing - (tourist ? 0 : Math.PI), dt, !!player.pointer);
@@ -464,6 +569,9 @@ export function CharacterController({ tourist = true }) {
       player.positionTimer += dt;
       if (player.positionTimer >= 0.08) {
         player.positionTimer = 0;
+        if (state.worldScope === 'vangia' && Math.abs(state.vanGiaYaw - player.yaw) > 0.01) {
+          useStore.setState({ vanGiaYaw: player.yaw });
+        }
         const previous = state.playerPosition;
         if (
           previous[0] !== position.x ||

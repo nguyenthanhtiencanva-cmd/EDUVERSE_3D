@@ -1,0 +1,95 @@
+[
+  {
+    "id": "cay_tre",
+    "scene": "vangia",
+    "url": "https://3dlabtools.com/resources/young-bamboo-plant-realistic-vietnamese-tropical-vegetation-3d-model-1b53de9e",
+    "license": "3DLabTools Original Content License",
+    "licenseRecord": "docs/THIRD_PARTY_ASSETS.md",
+    "original": {
+      "file": "assets/thirdparty/3dlabtools/young_bamboo_plant.glb",
+      "sha256": "fac49a1e81857dc835d792cd6161b33b3010500b970c315313ed24522ca18503",
+      "bytes": 8694252,
+      "triangles": 116750,
+      "materials": 1,
+      "animations": []
+    },
+    "source": {
+      "file": "assets/web-models/cay_tre.glb",
+      "sha256": "653e2cdb01490f661cb9242d2ee3db71707535fef8f2288e4c2ce657ec32fb88",
+      "bytes": 1778316,
+      "triangles": 2534,
+      "materials": 1,
+      "animations": []
+    },
+    "web": {
+      "file": "client/src/assets/models/cay_tre.glb",
+      "sha256": "7e4c1915c35f4189f996a3bb0330dc8fff69790719335301d22df271efcdccce",
+      "bytes": 147048,
+      "triangles": 2534,
+      "materials": 1,
+      "animations": []
+    }
+  },
+  {
+    "id": "cay_chuoi",
+    "scene": "vangia",
+    "url": "https://3dlabtools.com/resources/mature-banana-tree-realistic-tropical-vegetation-3d-model-e13ee9f6",
+    "license": "3DLabTools Original Content License",
+    "licenseRecord": "docs/THIRD_PARTY_ASSETS.md",
+    "original": {
+      "file": "assets/thirdparty/3dlabtools/mature_banana_tree.glb",
+      "sha256": "4588afe47eb7644b0e532d1c44e49985fa25d3da7a11d62117cf9a622d763618",
+      "bytes": 7109984,
+      "triangles": 92608,
+      "materials": 1,
+      "animations": []
+    },
+    "source": {
+      "file": "assets/web-models/cay_chuoi.glb",
+      "sha256": "0327bc04d50e02d8e4dd9429ceeebce9aa0173de14abee95cb08277e5f3a3520",
+      "bytes": 1779236,
+      "triangles": 2075,
+      "materials": 1,
+      "animations": []
+    },
+    "web": {
+      "file": "client/src/assets/models/cay_chuoi.glb",
+      "sha256": "f18b9689f30f41ef699f5f8ff02de5839f4064b30b7cca7944aff4033cc6894d",
+      "bytes": 132380,
+      "triangles": 2075,
+      "materials": 1,
+      "animations": []
+    }
+  },
+  {
+    "id": "xe_day_hang",
+    "scene": "vangia",
+    "url": "https://3dlabtools.com/resources/mobile-vendor-cart-street-food-and-retail-3d-environment-asset-ca06f61c",
+    "license": "3DLabTools Original Content License",
+    "licenseRecord": "docs/THIRD_PARTY_ASSETS.md",
+    "original": {
+      "file": "assets/thirdparty/3dlabtools/mobile_vendor_cart.glb",
+      "sha256": "3cb64e62eddef7332623ff3244843e2f2e5f345b4d99b10b73e66ecdf5a3f9ee",
+      "bytes": 5606332,
+      "triangles": 6518,
+      "materials": 21,
+      "animations": []
+    },
+    "source": {
+      "file": "assets/web-models/xe_day_hang.glb",
+      "sha256": "da1b427cd0acbd844a699ee9d28fa12bc22a3c75cee525ef93e86db7dd808ce6",
+      "bytes": 2262516,
+      "triangles": 6518,
+      "materials": 3,
+      "animations": []
+    },
+    "web": {
+      "file": "client/src/assets/models/xe_day_hang.glb",
+      "sha256": "5e78ea16fdcc6de79b7e5f89781c44d7f962070e8864813db503e39257baf7d8",
+      "bytes": 364364,
+      "triangles": 6518,
+      "materials": 3,
+      "animations": []
+    }
+  }
+]

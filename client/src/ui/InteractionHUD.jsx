@@ -2,6 +2,10 @@ import React from 'react';
 import { ArrowUpDown, BookOpen, CheckCircle2, Info, MessageCircle, X } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { findNearbyInteraction } from '../player/interactions';
+import { TourDialog } from './TourDialog';
+import { PortConversation } from './PortConversation';
+import { TripDialog } from './TripHUD';
+import { SoundButton } from '../world/vangia/PortAudio';
 
 export function InteractionHUD() {
   const worldScope = useStore((state) => state.worldScope);
@@ -13,21 +17,20 @@ export function InteractionHUD() {
   const triggerInteraction = useStore((state) => state.triggerInteraction);
   const closeInteraction = useStore((state) => state.closeInteraction);
   const visitedHotspots = useStore((state) => state.visitedHotspots);
-  const vanGiaVisited = useStore((state) => state.vanGiaVisited);
   const campusVisited = useStore((state) => state.campusVisited);
 
   if (worldScope === 'island') return null;
+  if (activeInteraction?.kind==='trip')return <TripDialog item={activeInteraction}/>;
+  if (activeInteraction?.dialogue) {
+    return <PortConversation item={activeInteraction} onClose={closeInteraction} />;
+  }
 
-  const nearby = !activeInteraction
+  // Ở Vạn Gia nút E nằm trong thẻ chỉ đường, tránh che cần di chuyển.
+  const nearby = worldScope !== 'vangia'
     ? findNearbyInteraction({ worldScope, cameraMode, lighthouseLevel, playerPosition, playerTeleport })
     : null;
 
-  const visitedList =
-    worldScope === 'lighthouse'
-      ? visitedHotspots
-      : worldScope === 'vangia'
-      ? vanGiaVisited
-      : campusVisited;
+  const visitedList = worldScope === 'lighthouse' ? visitedHotspots : campusVisited;
 
   const isVisited = Boolean(nearby?.stopId && visitedList.includes(nearby.stopId));
 
@@ -65,25 +68,27 @@ export function InteractionHUD() {
 
       {/* Bảng thông tin chi tiết / Hộp thoại NPC (Chữ + Hình ảnh) */}
       {activeInteraction && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm pointer-events-auto"
-          onClick={closeInteraction}
-        >
-          <article
-            className="glass-panel w-full max-w-lg overflow-hidden rounded-3xl border border-white/20 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <TourDialog label={activeInteraction.title} onDismiss={closeInteraction}>
+          <article>
             {/* Ảnh minh họa */}
-            <div className="relative h-48 w-full overflow-hidden bg-slate-800 sm:h-52">
+            <div className="relative h-[clamp(8rem,30dvh,13rem)] w-full overflow-hidden bg-slate-800">
               <img
                 src={activeInteraction.image || '/images/preview_island_overview.png'}
-                alt={activeInteraction.title}
+                alt={activeInteraction.imageAlt || activeInteraction.title}
                 className="h-full w-full object-cover object-center"
                 onError={(e) => {
                   e.target.src = '/images/preview_island_overview.png';
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent" />
+              {activeInteraction.portrait && (
+                <img src={activeInteraction.portrait} alt=""
+                  className="absolute bottom-0 right-0 h-[92%] w-[47%] object-contain object-bottom drop-shadow-xl"
+                  onError={(event) => { event.currentTarget.hidden = true; }} />
+              )}
+              {worldScope === 'vangia' && <span className="absolute left-3 top-3 rounded-full bg-slate-950/85 px-3 py-1 text-[11px] text-white">
+                Mô phỏng theo quy hoạch 2030
+              </span>}
               <button
                 type="button"
                 onClick={closeInteraction}
@@ -92,7 +97,7 @@ export function InteractionHUD() {
               >
                 <X className="h-5 w-5" />
               </button>
-              <div className="absolute bottom-3 left-4 flex flex-wrap items-center gap-2">
+              <div className={`absolute bottom-3 left-4 flex flex-wrap gap-2 ${activeInteraction.portrait ? 'max-w-[51%] flex-col items-start' : 'items-center'}`}>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-bold ${
                     activeInteraction.kind === 'npc'
@@ -130,6 +135,8 @@ export function InteractionHUD() {
                 >
                   {activeInteraction.description}
                 </p>
+                {worldScope==='vangia' && activeInteraction.kind==='npc' &&
+                  <div className="mt-2 flex [&>button]:flex [&>button]:items-center [&>button]:gap-2 text-sm"><SoundButton dialog/></div>}
               </div>
 
               {activeInteraction.details?.length > 0 && (
@@ -159,12 +166,12 @@ export function InteractionHUD() {
                   className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300 cursor-pointer"
                 >
                   <span>Tiếp tục khám phá</span>
-                  <kbd className="rounded bg-slate-950/20 px-1.5 py-0.5 text-[11px] font-bold">E / Esc</kbd>
+                  <kbd className="tour-desktop-tip rounded bg-slate-950/20 px-1.5 py-0.5 text-[11px] font-bold">E / Esc</kbd>
                 </button>
               </div>
             </div>
           </article>
-        </div>
+        </TourDialog>
       )}
     </>
   );

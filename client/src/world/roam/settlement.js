@@ -1,0 +1,111 @@
+import {beaches,dist,scale,sites,roads} from './island.js';
+import {market,cafe,stalls} from './islandLife.js';
+import {fitHome} from './household.js';
+import houses from '../../education/island-houses.json' with {type:'json'};
+import trees from '../../education/island-trees.json' with {type:'json'};
+
+export const span=64;
+export const cell=v=>Math.floor(v/span);
+const code=(x,z)=>cell(x)+cell(z)*256;
+function next(p,yaw,d){
+  return {x:p.x+d*Math.sin(yaw),z:p.z+d*Math.cos(yaw)};
+}
+export function populate(land){
+  const chunks=new Map(),quays=stalls();
+  land.nearby=p=>{
+    const id=code(p.x,p.z),result=[];
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+      const list=chunks.get(id+i+j*256);
+      if(list)for(const o of list)if(Math.abs(o.x-p.x)<14&&Math.abs(o.z-p.z)<14)result.push(o);
+    }
+    for(const o of quays)if(Math.abs(o.x-p.x)<14&&Math.abs(o.z-p.z)<14)result.push(o);
+    return result;
+  };
+  function add(type,x,z,size,yaw,radius){
+    const h=land.height(x,z);
+    if(type==='tree'&&(dist({x,z},market)<4.5||dist({x,z},cafe)<4.5))return;
+    if(h<.82||land.road(x,z)<radius+3.85)return;
+    const house=type.startsWith('house');
+    // Chừa lối từ bãi đỗ qua cát tới mép nước, kể cả nhánh đi về ca nô.
+    for(const b of beaches){
+      const u=(x-b.x)*Math.cos(b.yaw)-(z-b.z)*Math.sin(b.yaw);
+      const v=(x-b.x)*Math.sin(b.yaw)+(z-b.z)*Math.cos(b.yaw);
+      if(v>-25-radius&&v<20+radius&&Math.abs(u)<4+radius)return;
+    }
+    const obj={type,x,z,h,size,yaw,radius};
+    if(house){
+      obj.width=size*7.52;obj.length=size*7.01;
+      // Loại những nền nhà tràn xuống nước hoặc vắt qua sườn dốc.
+      for(const i of [-1,1])for(const j of [-1,1]){
+        const corner=next(next(obj,yaw,i*size*3.5),yaw+Math.PI/2,j*size*3.7);
+        const y=land.height(corner.x,corner.z);
+        if(y<.68||Math.abs(y-h)>1.24||land.road(corner.x,corner.z)<3.65)return;
+      }
+    }
+    if(land.nearby(obj).some(o=>o.type!=='stall'&&dist(obj,o)<o.radius+radius+(house?1:.64)))return;
+    if(type==='shade'){obj.width=2.24;obj.length=2.36;}
+    const k=code(x,z);
+    if(!chunks.has(k))chunks.set(k,[]);
+    chunks.get(k).push(obj);
+    return obj;
+  }
+  for(const s of sites){
+    if(s.kind==='beach')continue;
+    const tower=s.kind==='lighthouse';
+    for(let i=0;i<36;i++){
+      const a=(i%12)*Math.PI/6;
+      const q=next(s,a,13+Math.floor(i/12)*4);
+      if(add(tower?'tower':'house0',q.x,q.z,tower?1:1.18,a+Math.PI,tower?3.34:6.1))break;
+    }
+  }
+  function garden(h){
+    if(!h)return;
+    for(const sign of [-1,1]){
+      const side=next(h,h.yaw+Math.PI/2,sign*(h.radius+1.73));
+      add(sign===1?'banana':'bamboo',side.x,side.z,1+.19*Math.sin(h.x),h.yaw,.67);
+    }
+  }
+  for(const [x,z,,a,t,k] of houses.houses){
+    const size=.79+k*.67;
+    const p={x:x*scale,z:z*scale};
+    // Hướng hiên về đường gần nhất.
+    let best=Infinity,yaw=a;
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8,q=next(p,angle,9);
+      const d=land.road(q.x,q.z);
+      if(d<best){best=d;yaw=angle;}
+    }
+    for(const extra of [0,3,6,9]){
+      const lot=next(p,yaw,-extra);
+      const home=add('house'+t%3,lot.x,lot.z,size,yaw,5.08*size);
+      if(home){garden(home);break;}
+    }
+  }
+  for(const s of beaches){
+    for(let i=-6;i<=6;i++){
+      if(!i)continue;
+      const p=next(next(s,s.yaw+Math.PI/2,i*10),s.yaw,-10+5*Math.sin(i*44));
+      add('palm',p.x,p.z,.85+.19*Math.sin(i*71),0,.45);
+      if(i%2===0){
+        const q=next(p,s.yaw,7);
+        add('shade',q.x,q.z,1,i,1.26);
+      }
+    }
+  }
+  for(const path of roads)for(let i=4;i<path.length;i+=6){
+    const p=path[i];
+    if(p.h>4.3)continue;
+    const a=Math.atan2(p.x-path[i-1].x,p.z-path[i-1].z)+(i%4?1:-1)*Math.PI/2;
+    const q=next(p,a,7.6);
+    add('palm',q.x,q.z,.9+.18*Math.cos(i),0,.42);
+    if(i%4===0){
+      const r=next(p,a,11.3);
+      add('banana',r.x,r.z,.81,a,.57);
+    }
+  }
+  for(const [x,z,,k] of trees.trees)add('tree',x*scale,z*scale,k,x,.33*k);
+  land.homes=[];
+  for(const group of chunks.values())for(const h of group)
+    if(h.type.startsWith('house')&&fitHome(h,land,land.homes.length))land.homes.push(h);
+  return chunks;
+}
