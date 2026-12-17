@@ -30,6 +30,22 @@ export function bather(land,s,i,time,tide){
   return {...yard(s,u,v),yaw,swim,speed:Math.abs(Math.cos(phase))};
 }
 
+// A passing swimmer yields toward deeper water. Waders step back toward dry sand.
+export function giveWay(q,s,land,p,previous,dt){
+  const distance=dist(p,q);
+  const influence=Math.max(0,Math.min(1,(3.45-distance)/2.1));
+  const avoid=p.immersion>.8?0:influence*influence*(3-2*influence);
+  const prior=Math.abs(previous);
+  const k=prior+(avoid-prior)*(1-Math.exp(-dt*(avoid>prior?7:2.1)));
+  if(k<.001)return 0;
+  const dx=Math.sin(s.yaw),dz=Math.cos(s.yaw);
+  const along=(q.x-p.x)*dx+(q.z-p.z)*dz;
+  const side=previous?Math.sign(previous):q.swim?(along<-.76&&p.clock.tide-land.height(q.x-dx*1.85,q.z-dz*1.85)>1.24?-1:1):-1;
+  const offset=side*(q.swim?1.85:1.29)*k;
+  q.x+=dx*offset;q.z+=dz*offset;
+  return side*k;
+}
+
 export function coastalLots(land,add){
   land.racks=[];
   for(const s of shores){
@@ -89,6 +105,13 @@ export function shoreWorker(land,p,i){
     clip:walk?'Walk':i===0?(Math.sin(t*.45)>.35?'Idle':'Tend'):'Idle',walking:walk};
 }
 export function coastView(p,id,land){
+  if(id==='boi-ben-hen'){
+    const q=yard(hen,-1,profile(land,hen,-1,p.clock.tide-2.16));
+    const yaw=hen.yaw+Math.PI*.79;
+    Object.assign(p.bike,{x:hen.stop.x,z:hen.stop.z,yaw:hen.yaw});
+    Object.assign(p,q,{mode:'swim',yaw,facing:yaw,suit:true,target:port,line:route(hen.stop,port),pitch:.065});
+    return;
+  }
   const sand=id==='cat-uot';
   const s=sand||id==='lang-chai'?hen:id==='ghenh-da'?dong:null;
   if(s){

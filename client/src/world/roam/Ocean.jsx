@@ -39,7 +39,7 @@ void main(){
   float k=1.-smoothstep(20.,110.,distance(cameraPosition.xz,pos.xz));
   pos.y+=k*(.064*sin(dot(pos.xz,vec2(.38,.62))-seconds*2.67)+.032*sin(dot(pos.xz,vec2(-.92,.38))-seconds*3.12));
   float depth=tide-seaFloor(pos.xz);
-  pos.y+=shoal(depth)*(.32*crest(setPhase(pos.xz,depth,seconds))-.084);
+  pos.y+=breaker(pos.xz,depth,seconds);
   pos.y+=rippleField(pos.xz).x;
   gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
@@ -78,12 +78,15 @@ void main(){
   }
   n+=wake.z*vec2(.27,-.32);
   vec2 slope=vec2(seaFloor(uv+vec2(.64,0.)),seaFloor(uv+vec2(0.,.64)))-seaFloor(uv);
-  n+=surf*clamp(slope*3.8,vec2(-1.),vec2(1.))*sin(phase)*.65;
+  vec2 shoreDir=slope/max(.02,length(slope));
+  float steep=crest(phase+.17)-crest(phase-.17);
+  n+=surf*clamp(slope*4.2,vec2(-1.),vec2(1.))*steep*2.8;
+  n+=.26*surf*(texture2D(grain,uv*.29+shoreDir*.11*sin(1.2*seconds)).rg-.5);
   vec3 norm=normalize(vec3(.49*n.x,1.,.49*n.y));
   vec3 r=reflect(-view,norm);
   float f=pow(1.-clamp(dot(view,norm),0.,1.),4.);
   float glint=pow(max(0.,dot(r,sunDir)),265.);
-  vec3 c=mix(deep*vec3(.62,1.68,1.48),skyLight(r),.075+.69*f);
+  vec3 c=mix(deep*vec3(.52,1.56,1.67),skyLight(r),.065+.53*f);
   vec3 shallow=mix(vec3(.12,.53,.46),vec3(.018,.298,.33),smoothstep(.15,3.6,depth));
   c=mix(c,shallow*(1.-.87*night)*(1.-.49*cloudCover),.73*(1.-smoothstep(2.,5.6,depth))*(1.-f));
   if(mirrorWeight>.01&&below<.5){
@@ -92,19 +95,24 @@ void main(){
     vec2 edge=min(coord,1.-coord);
     float border=smoothstep(.0,.055,min(edge.x,edge.y));
     vec3 reflected=texture2D(mirrorMap,clamp(coord,.001,.999)).rgb;
-    float film=.24+.52*f;
+    float film=.21+.46*f;
     c=mix(c,reflected,mirrorWeight*border*film*(1.-smoothstep(84.,196.,d)));
   }
   c+=glow*glint*(1.-cloudCover)*(3.1-night*2.);
   c=mix(c,horizon,smoothstep(65.,319.,d));
-  float lace=texture2D(grain,uv*.38+seconds*.034).b;
+  vec2 flow=uv+shoreDir*(.25*sin(phase)-.15*cos(phase));
+  float lace=texture2D(grain,flow*.37+seconds*.036).b;
   float speckle=texture2D(grain,uv*.14-seconds*.077).a;
   float foam=smoothstep(.054,.7,wake.y*(.38+1.75*lace)*speckle)*.84;
-  float bubbles=texture2D(grain,uv*.89+seconds*vec2(.08,-.13)).r;
-  float broken=smoothstep(.35,.93,crest(phase+.72*(lace-.5))+.49*(speckle-.45))*surf;
-  float fringe=1.-smoothstep(.035,.34,abs(actual+.19*(lace-.5)));
-  float streaks=smoothstep(.31,.77,.6*lace+.39*bubbles+.21*speckle);
-  foam=max(foam,max(fringe,broken)*(.22+.75*streaks));
+  float bubbles=texture2D(grain,flow*.98+seconds*vec2(.08,-.13)).r;
+  float curl=phase+1.24*(lace-.5)+.49*(bubbles-.5);
+  float broken=smoothstep(.27,.95,crest(curl)+.41*(speckle-.45))*surf;
+  float churn=crest(curl-1.14)*surf*smoothstep(.41,.68,lace);
+  float fringe=1.-smoothstep(.03,.27,abs(actual+.23*(lace-.5)));
+  float filaments=1.-smoothstep(.018,.129,abs(bubbles-.49));
+  float streaks=smoothstep(.39,.72,.65*lace+.22*filaments+.29*speckle);
+  foam=max(foam,max(fringe,broken)*(.24+.73*streaks)+churn*.37*filaments);
+  c+=vec3(.016,.146,.106)*broken*(1.-night)*(1.-cloudCover);
   c=mix(c,vec3(.83,1.,.98)*(1.-.68*night),foam);
   if(below>.5)c=mix(vec3(.31,.83,.71)*(1.+n.x),vec3(.00972,.09531,.12214),smoothstep(0.,16.,d))*(1.-.68*night);
   gl_FragColor=vec4(c,below>.5?1.:mix(.22+.45*f,.99,max(foam,smoothstep(.1,3.7,actual))));
@@ -138,7 +146,11 @@ export function Ocean({p,u,quality,land}){
     u.sunDir.value.set(Math.cos(phase)*(day*2-1),.058+Math.abs(Math.sin(phase)),-.34).normalize();
     const colors=[u.horizon.value,u.zenith.value,u.deep.value,u.glow.value,fill.current.color,fill.current.groundColor,sun.current.color];
     colors.forEach((v,i)=>v.copy(palettes[i][0]).lerp(palettes[i][1],day).lerp(palettes[i][2],dusk));
-    fill.current.intensity=.7+.8*day;
+    const islandSun=day*(1-weather.cloud);
+    fill.current.intensity=.68+.72*day+.28*day*weather.cloud;
+    fill.current.groundColor.lerp(u.glow.value,.19*islandSun);
+    u.horizon.value.multiplyScalar(1-.18*islandSun);
+    u.zenith.value.multiplyScalar(1-.12*islandSun);
     target.position.set(Math.round(p.x),Math.round(camera.position.y),Math.round(p.z));
     sun.current.position.copy(target.position).addScaledVector(u.sunDir.value,94);
     sun.current.intensity=(.69+day*2.65)*(1-weather.cloud*.81);
@@ -156,15 +168,15 @@ export function Ocean({p,u,quality,land}){
     <group ref={rain}><Weather quality={quality} uniforms={u}/></group>
     <hemisphereLight ref={fill}/>
     <primitive object={target}/>
-    <directionalLight ref={sun} target={target} castShadow={quality!=='low'} shadow-mapSize-width={1024} shadow-mapSize-height={1024}
+    <directionalLight ref={sun} target={target} castShadow={quality!=='low'} shadow-mapSize-width={quality==='high'?2048:1024} shadow-mapSize-height={quality==='high'?2048:1024}
       shadow-camera-left={-21} shadow-camera-right={21} shadow-camera-top={21} shadow-camera-bottom={-21}
-      shadow-camera-far={170} shadow-normalBias={.033} shadow-bias={-.00014}/>
+      shadow-camera-far={170} shadow-normalBias={.018} shadow-bias={-.00014}/>
     <mesh ref={sky} frustumCulled={false} renderOrder={3}>
       <sphereGeometry args={[1,24,16]}/>
       <shaderMaterial uniforms={u} vertexShader={skyVertex} fragmentShader={skyFragment} side={BackSide} depthWrite={false}/>
     </mesh>
     <mesh ref={water} onBeforeRender={(gl,scene,camera)=>mirror.draw(gl,scene,camera,water.current,p)} rotation-x={-Math.PI/2} name="TidalSurface">
-      <planeGeometry args={[970,970,260,260]}/>
+      <planeGeometry args={quality==='low'?[970,970,212,212]:[970,970,324,324]}/>
       <shaderMaterial uniforms={fields} vertexShader={vertex} fragmentShader={fragment} side={DoubleSide} transparent depthWrite={false} forceSinglePass/>
     </mesh>
     <Fish {...{p,land,quality}}/>

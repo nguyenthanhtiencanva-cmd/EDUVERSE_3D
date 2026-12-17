@@ -87,7 +87,7 @@ export function createAvatarMotion(scene) {
     leg.offset.x = scene.worldToLocal(point).x;
     leg.offset.y = 0;
     scene.traverse((mesh) => {
-      if (!mesh.isSkinnedMesh) return;
+      if (!mesh.isSkinnedMesh || !mesh.visible) return;
       mesh.skeleton.update();
       const footIndex = mesh.skeleton.bones.indexOf(leg.foot);
       const toeIndex = mesh.skeleton.bones.indexOf(leg.toe);
@@ -156,7 +156,7 @@ export function createAvatarMotion(scene) {
     legs,
     restore,
     reset() { restore(); initialized = false; onStairs = false; pelvisOffset = 0; pelvisHorizontal.set(0, 0, 0); },
-    update({ dt, groundAt, stairStride = null, airborne = false, moving = false, runWeight = 0 }) {
+    update({ dt, groundAt, stairStride = null, airborne = false, moving = false, runWeight = 0, planted = false }) {
       restore();
       scene.updateWorldMatrix(true, true);
       scene.getWorldPosition(root);
@@ -196,7 +196,7 @@ export function createAvatarMotion(scene) {
         leg.foot.getWorldQuaternion(leg.rotation);
         let soleY = Infinity;
         for (const p of leg.points) soleY = Math.min(soleY, worldPoint.copy(p).applyQuaternion(leg.rotation).add(leg.animated).y);
-        const clearance = Math.max(0, soleY - root.y - 0.02);
+        const clearance = planted ? 0 : Math.max(0, soleY - root.y - 0.02);
         const flat = scratch.q.copy(rootQ).multiply(leg.restRotation);
         leg.rotation.slerp(flat, stairs ? 1 : 1 - clamp(clearance / 0.1, 0, 1));
         leg.toe.quaternion.slerp(leg.restToe, stairs ? 1 : 1 - clamp(clearance / 0.1, 0, 1));

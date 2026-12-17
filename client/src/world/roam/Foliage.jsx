@@ -62,12 +62,12 @@ function wind(s,u){
   s.uniforms.sunDir=u.sunDir;s.uniforms.night=u.night;
   s.fragmentShader='uniform vec3 sunDir;uniform float night;varying float depthTint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
-    diffuseColor.rgb*=vec3(.88,1.,.81)*depthTint;
+    diffuseColor.rgb*=vec3(.66,.81,.62)*depthTint;
   `).replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
     vec3 toward=normalize(mat3(viewMatrix)*sunDir);
     float back=pow(max(0.,dot(-normalize(vViewPosition),toward)),2.);
-    totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.31,1.,.55)*(.16+.68*back)*(1.-night);
+    totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.31,1.,.55)*(.115+.39*back)*(1.-night);
   `);
   s.uniforms.seconds=u.seconds;s.uniforms.rainfall=u.rainfall;
   s.vertexShader='varying float depthTint;uniform float seconds,rainfall;\n'+s.vertexShader.replace('#include <begin_vertex>',`

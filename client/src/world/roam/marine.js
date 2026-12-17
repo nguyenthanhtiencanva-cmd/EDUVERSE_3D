@@ -97,7 +97,7 @@ export function flotation(b,p){
 export function disturb(p,depth){
   const craft=p.mode==='boat';
   if(!craft&&(p.mode==='bike'||depth<.06||p.immersion>.53))return;
-  const last=p.wakes.at(-1);
+  const last=p.wakes.findLast(w=>!w.limb);
   const gap=last?p.seconds-last.time:10;
   const speed=Math.abs(p.speed);
   if((craft&&speed<.6)||gap<(craft?.125:.21)||(!craft&&speed<.2&&gap<.73))return;

@@ -10,6 +10,19 @@ Bản chơi trên đảo thu nhỏ, ngày 17/12/2026. Mở trong `client` bằng
 | `bai-dau-dong` và `ghenh-da` | Từ bãi chính tới cụm đá phía rìa rừng | [Bãi tắm](bai-dau-dong.jpg) · [Mép đá](ghenh-da.jpg) |
 | `doi-hai-dang` | Đi bộ lên bậc thang phía chân tháp. Thêm `&buoi=dem` để xem đèn quét | [Ngày](doi-hai-dang.jpg) · [Đêm](doi-hai-dang.dem.jpg) |
 
+## Bản nâng cấp chuyển động tại Bến Hèn
+
+Thêm `?cang=vangia&den=dao&diem=boi-ben-hen&tiet=quang` vào địa chỉ game để bắt đầu ngay trong nước. Giữ W để bơi sải, thả phím để nổi tại chỗ. Giữ Shift khi bơi để tăng tốc. Phím C dùng để lặn và nổi ở chỗ đủ sâu. Với `diem=cat-uot`, đi dọc mép bãi rồi nhìn lại dấu chân trên cát.
+
+- [Bơi sải nam](boi-sai-nam.jpg) · [Bơi sải nữ](boi-sai-nu.jpg) · [Nổi tại chỗ](noi-tai-cho.jpg)
+- [Bước chân sát bờ](buoc-tren-cat.jpg) · [Sóng lúc hoàng hôn](song-chieu.jpg) · [Cấu hình thấp, màn hình dọc](bo-doc.jpg)
+
+Hai bộ xương MPFB của dự án dùng các động tác riêng với chu kỳ 48 khung hình ở 30 khung hình/giây. [Mã tạo chuyển động](../../../../client/scripts/bake-beach-motion.py) dùng Blender 5.3 và `loop_check.py` của skill Blender Animation để kiểm tra điểm nối trước khi ghi `beach-motion.json`. Chỉ cần chạy lại khi thay đổi động tác hoặc bộ xương. Bản web dùng dữ liệu đã xuất sẵn.
+
+Nhịp sóng dùng chung cho vật liệu cát và mặt nước. Giọt bắn xuất hiện khi khớp tay hoặc chân cắt mặt nước. Người chơi đi chân trần để lại tối đa 16 dấu, mỗi dấu mờ dần trong khoảng 20 giây hoặc nhanh hơn khi nước tràn tới. Chuyển động phi lao và bóng cây cùng dựa trên hướng gió mô phỏng. Ở cấu hình thấp, game giảm số giọt nước, số khách và tắt bóng đổ động.
+
+[Bài kiểm tra chuyển động](../../../../client/scripts/beach-motion.test.mjs) đọc hai GLB đã nén để đo độ cao cổ tay, đầu và chân trên mặt nước phẳng, đồng thời kiểm tra hướng sóng, vị trí bắt đầu, hành vi nhường đường và tốc độ mờ của dấu chân. Mô hình tránh người chỉ điều chỉnh quỹ đạo trong phạm vi gần. Đây là hiệu ứng sóng thời gian thực, chưa mô phỏng chất lỏng ba chiều.
+
 ## Phần dựng trong game
 
 - Bọt sóng và màu nước dùng độ sâu lấy từ lưới địa hình trong vùng 192 × 192 quanh người chơi. Sóng dịch về bờ, cát sẫm và bóng theo mực triều. Đây là mô phỏng hình ảnh với đồng hồ riêng.

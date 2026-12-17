@@ -7,8 +7,11 @@ import shortsM from '../../assets/models/swim_male.glb?url';
 import shortsF from '../../assets/models/swim_female.glb?url';
 import rider from '../../assets/models/island_rider.glb?url';
 import {MODEL_URLS} from '../models';
+import {Splashes} from './Splashes';
+import {createAvatarMotion} from '../../player/avatarMotion';
+import {animateWater,shoreGaze} from './beachMotion';
 import {actor} from './swimwear';
-import {fleet,bather,shores} from './coastLife';
+import {fleet,bather,shores,giveWay} from './coastLife';
 import {dist,closest,terrace} from './island';
 import {swell} from './surf';
 import {weather} from '../vangia/weather';
@@ -161,7 +164,9 @@ function Guests({p,land,quality}){
   const [man,woman,model,m,f]=useGLTF([MODEL_URLS.tourist,MODEL_URLS.touristFemale,rider,shortsM,shortsF]);
   const visitors=useMemo(()=>Array.from({length:quality==='low'?3:5},(_,i)=>{
     const female=i===0||i===4;
-    const guest=actor(female?woman:man,model,female?f:m,female);
+    const guest=actor(female?woman:man,model,female?f:m,female,i+1);
+    guest.gaze=shoreGaze(guest.body);
+    if(i>=3)guest.feet=createAvatarMotion(guest.body);
     guest.mixer.setTime(i*.38);
     return guest;
   }),[man,woman,model,m,f,quality]);
@@ -174,24 +179,33 @@ function Guests({p,land,quality}){
     const s=closest(p,shores);
     const open=p.clock.hour>6.1&&p.clock.hour<18.28&&weather.rain<.53&&weather.wet<.75&&dist(s,p)<83;
     p.bathers=open?(p.bathers??[]):null;
-    visitors.forEach(({body,mixer,actions},i)=>{
+    const step=p.paused?0:Math.min(.18,dt);
+    visitors.forEach((guest,i)=>{
+      const {body,mixer,actions}=guest;
       const root=people.current[i];
       root.visible=open;
       if(!root.visible)return;
       const q=bather(land,s,i,p.seconds,p.clock.tide);
+      guest.avoid=giveWay(q,s,land,p,guest.avoid??0,step);
       p.bathers[i]=q;
+      q.avatar=guest;
       const wave=swell(q.x,q.z,p,land);
       const blend=q.swim?1:0;
       root.position.set(q.x,q.swim?p.clock.tide+wave-.307:land.height(q.x,q.z),q.z);
       root.rotation.y=q.yaw;
-      body.position.z=-.83*blend;
-      body.rotation.x=blend*(1.39+.043*Math.sin(p.seconds*4.35+i));
-      actions.Swim.setEffectiveWeight(blend).setEffectiveTimeScale(.52+.36*q.speed);
-      actions.Walk.setEffectiveWeight((1-blend)*q.speed).setEffectiveTimeScale(.76);
-      actions.Idle.setEffectiveWeight((1-blend)*(1-q.speed));
-      if(!p.paused)mixer.update(Math.min(.18,dt));
+      const level=p.clock.tide+wave;
+      animateWater(guest,body,blend,q.speed*.77,level-land.height(q.x,q.z),0,p.seconds+i,step,level);
+      const moving=Math.min(1,q.speed*2.1);
+      actions.Walk.setEffectiveWeight((1-blend)*moving).setEffectiveTimeScale(.26+.28*q.speed);
+      actions.Idle.setEffectiveWeight((1-blend)*(1-moving));
+      guest.gaze.restore();
+      guest.feet?.restore();
+      mixer.update(step);
+      guest.feet?.update({dt:step,groundAt:land.height,moving:moving>.15,planted:moving<.15});
+      const glance=dist(q,p)<6?Math.atan2(p.x-q.x,p.z-q.z)-q.yaw:0;
+      guest.gaze.look(p.seconds+i*3.71,step,blend?1-guest.crawl:1-.45*moving,glance);
     });
-  });
+  },-.5);
   return <group name="SeaBathers">{visitors.map(({body},i)=><group key={i} ref={o=>people.current[i]=o} scale={.954+.025*(i%3)}>
     <primitive object={body}/>
   </group>)}</group>;
@@ -205,6 +219,7 @@ export function CoastScene({p,land,quality}){
   });
   return <>
     <Anchorage p={p} land={land}/>
+    <Splashes p={p} land={land} quality={quality}/>
     <Suspense fallback={null}>
       {zone===2&&<><Approach/><Lighthouse tower={land.tower} p={p}/></>}
       {zone===1&&<Guests p={p} land={land} quality={quality}/>}

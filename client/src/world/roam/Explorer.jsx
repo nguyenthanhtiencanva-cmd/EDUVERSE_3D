@@ -8,6 +8,8 @@ import model from '../../assets/models/island_rider.glb?url';
 import {useStore} from '../../store/useStore';
 import {MODEL_URLS} from '../models';
 import {outfit} from '../vangia/outfit';
+import {createAvatarMotion} from '../../player/avatarMotion';
+import {animateWater,shoreGaze} from './beachMotion';
 import {actor} from './swimwear';
 import {reachRig} from './armReach';
 import {supper,crewView} from './cinema';
@@ -79,6 +81,8 @@ export function Explorer({p,land,keys}){
   const geo=useMemo(frame,[]);
   const dry=useMemo(()=>actor(female?visitor:source,source,null,female),[source,visitor,female]);
   const wet=useMemo(()=>actor(visitor,source,garment,female),[source,visitor,garment,female]);
+  const gaze=useMemo(()=>shoreGaze(wet.body),[wet]);
+  const feet=useMemo(()=>createAvatarMotion(wet.body),[wet]);
   const diningRig=useMemo(()=>reachRig(dry.body),[dry]);
   const workRig=useMemo(()=>reachRig(wet.body),[wet]);
   useLayoutEffect(()=>()=>{dry.dispose();wet.dispose();},[dry,wet]);
@@ -125,9 +129,10 @@ export function Explorer({p,land,keys}){
     human.current.userData.swimming=swim;
     helmet.current.visible=ride>.48&&!motion?.boat&&!boat;
     if(vest.current)vest.current.visible=!!p.trip||(boat||!!motion?.boat)&&ride>.36;
-    pose.current.rotation.x=f*(1.39+.035*Math.sin(seconds*4.72));
-    pose.current.position.set(0,ride*(female?.034:-.037),-.159*ride-.83*f);
-    const moving=motion?.walking??MathUtils.smoothstep(speed,.01,1.4),running=MathUtils.smoothstep(speed,2.63,4.64);
+    const wading=mode==='foot'&&!motion&&!room?MathUtils.smoothstep(tide-floor,.06,.87):0;
+    animateWater(wet,pose.current,f,Math.abs(speed),boat?-1:tide-floor,depth,seconds,delta,tide,ride);
+    p.swimmer=suited&&!motion&&!seated&&!view&&(swim||wading>0)&&depth<.4?wet:null;
+    const moving=motion?.walking??MathUtils.smoothstep(speed,.01,1.4),running=MathUtils.smoothstep(speed,2.63,4.64)*(1-wading);
     const age=p.meal?.age??0;
     const eat=MathUtils.smoothstep(age,0,.97)*(1-MathUtils.smoothstep(age,6.28,7.3));
     actions.Eat.paused=true;
@@ -136,15 +141,21 @@ export function Explorer({p,land,keys}){
     const walk=Math.max(0,1-ride-f-eat);
     actions.Ride.setEffectiveWeight(ride);
     actions.Idle.setEffectiveWeight(walk*(1-moving));
-    actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(1.27);
+    actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(1.27-.26*wading);
     actions.Run.setEffectiveWeight(walk*running);
-    actions.Swim.setEffectiveWeight(f).setEffectiveTimeScale(.65+.24*speed);
     if(knee.current){
       const {thigh,shin,arc}=knee.current;
       thigh.rotateX(arc*.65);shin.rotateX(-arc*.82);knee.current=null;
     }
     diningRig.restore();workRig.restore();
+    gaze.restore();
+    feet?.restore();
     mixer.update(delta);
+    const onSand=suited&&mode==='foot'&&!room&&!motion&&!p.meal&&!p.trip&&f<.015&&floor<2.3;
+    if(onSand)feet?.update({dt:delta,groundAt:land.height,moving:speed>.12,runWeight:running,planted:speed<.12});
+    else feet?.reset();
+    p.bareFeet=onSand?feet?.legs:null;
+    if(onSand||swim)gaze.look(seconds,delta,swim?1-wet.crawl:1-moving);
     const hand=dry.body.getObjectByName('RightHand');
     if(p.meal){
       hand.scale.set(1,.49,.86);

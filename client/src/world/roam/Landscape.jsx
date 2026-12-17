@@ -3,6 +3,8 @@ import {useFrame} from '@react-three/fiber';
 import {DoubleSide,Float32BufferAttribute,Object3D,PlaneGeometry,IcosahedronGeometry,Vector3} from 'three';
 import {Palms} from '../vangia/PortDetails';
 import {detailBuilder} from '../vangia/detailGeometry';
+import {sandGLSL,sandTrail} from './sand';
+import {breakGLSL} from './surf';
 import {netRack,granite,gear} from './shoreProps';
 import {span,cell} from './settlement';
 import {SlidingDoors} from './Boardwalk';
@@ -22,7 +24,9 @@ function groundMaterial(shader,u){
     #include <begin_vertex>
     loc=position; surfaceData=verge;
   `);
-  shader.fragmentShader=`varying vec3 loc; varying vec4 surfaceData;
+  shader.fragmentShader=`${breakGLSL}
+    ${sandGLSL}
+    varying vec3 loc; varying vec4 surfaceData;
     uniform sampler2D grain;
     uniform vec4 sandWalk,eastWalk;
     uniform float tide, seconds, wetness;
@@ -48,8 +52,9 @@ function groundMaterial(shader,u){
     vec3 beach=mix(vec3(.78,.587,.34),vec3(.93,.803,.569),moss)*(.62+.42*n+.29*fine+.046*ribs);
     vec3 soil=mix(grass,beach,sand);
     float submerged=tide-loc.y;
-    float wash=.108*sin(1.51*seconds+.24*loc.x+.07*loc.z)+.082*(n-.5);
-    float film=sand*smoothstep(-.94,-.01,submerged+wash+.14*(moss-.5));
+    float wash=runUp(loc.xz,seconds)+.092*(n-.5);
+    float residue=runUp(loc.xz,seconds-1.32);
+    float film=sand*smoothstep(-.92,-.06,submerged+max(wash,residue*.88)+.16*(moss-.5));
     soil*=1.-.17*smoothstep(-.79,.06,submerged);
     vec3 asphalt=vec3(.104,.113,.121)*(.34+.95*n);
     float pooling=smoothstep(.37,.64,wetness*.62+.54*(.5-n));
@@ -86,7 +91,9 @@ function groundMaterial(shader,u){
     float glass=film*(1.-smoothstep(.02,.16,submerged));
     soil+=vec3(.086,.102,.118)*glass*(.68+.54*fine)*pow(1.-abs(normalize(cameraPosition-loc).y),2.);
     wet=max(wet,film);
-    soil+=vec3(.62,.66,.59)*(1.-smoothstep(.022,.19,abs(submerged+wash)))*smoothstep(.26,.6,n);
+    float trail=1.-smoothstep(.012,.083,abs(submerged+residue+.085*(n-.5)));
+    soil+=vec3(.59,.67,.62)*trail*sand*smoothstep(.28,.68,n)*smoothstep(.33,.76,fine);
+    if(sand>.2&&distance(cameraPosition,loc)<18.)soil*=1.-sand*.34*footMark(loc.xz);
     diffuseColor.rgb=soil*(.73+.53*stone.a)*(1.-.29*wetness);
   `);
   relief(shader,u,'mix(.94,.21,wet)','mix(stone.b+.12,.13+.17*stone.b,wet)');
@@ -207,6 +214,9 @@ function Instances({items,type,u}){
 }
 
 export function Landscape({land,p,u,quality}){
+  const trail=useMemo(sandTrail,[]);
+  const ground=useMemo(()=>({...u,prints:trail.prints,soles:trail.soles}),[u,trail]);
+  useFrame(()=>trail.update(p,land));
   const [[cx,cz],set]=useState([cell(p.x),cell(p.z)]);
   useFrame(()=>{if(cx!==cell(p.x)||cz!==cell(p.z))set([cell(p.x),cell(p.z)]);});
   const {tiles,items,palms,nearPalms}=useMemo(()=>{
@@ -228,7 +238,7 @@ export function Landscape({land,p,u,quality}){
               const q=yard(o,sign*(2.83+.415*k),3.83+.18*Math.sin(14*k));
               plant(k%2?'grass':'shrubs',q.x,q.z,.81+.18*Math.cos(k+sign),k*1.6);
             }
-          }else if(o.type==='tree'||o.type==='palm'){
+          }else if(o.type==='tree'||o.type==='palm'||o.type==='casuarina'){
             for(let t=0;t<(quality==='low'?2:5);t++){
               const a=o.x+t*2.4,r=.54+.83*(t%3);
               plant(t===1?'shrubs':'grass',o.x+r*Math.sin(a),o.z+r*Math.cos(a),.91+.34*Math.sin(a*5),a);
@@ -252,7 +262,7 @@ export function Landscape({land,p,u,quality}){
     <DirectionSigns signs={land.signs} cx={cx} cz={cz}/>
     <Quay land={land} cx={cx} cz={cz}/>
     <SlidingDoors p={p} homes={[...items.open0,...items.open1,...items.open2]}/>
-    {tiles.map(([i,j,near])=><Patch key={i+','+j} {...{i,j,near,land,u}}/>)}
+    {tiles.map(([i,j,near])=><Patch key={i+','+j} {...{i,j,near,land,u:ground}}/>)}
     {Object.entries(items).map(([type,list])=>!list.length?null:
       type==='casuarina'?<BeachGrove key={type} items={list} u={u} quality={quality}/>:
       ['shrubs','grass'].includes(type)?<Understory key={type} items={list} type={type} u={u}/>:
