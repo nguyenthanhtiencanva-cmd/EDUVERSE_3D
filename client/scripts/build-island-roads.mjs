@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { applyVillageLanes } from './lib/village-lanes.mjs';
 
-const STEP = 2; // Phải khớp STEP trong build-island-terrain.mjs
+const STEP = 1; // Phải khớp STEP trong build-island-terrain.mjs
 const SPACING_METERS = 30; // Chèn điểm để đường uốn theo địa hình
 const MAIN_ROADS = new Set(['primary', 'secondary', 'tertiary', 'unclassified']);
 // Đường phụ: trong khu dân cư và đường nội bộ (bê tông). Đường mòn tách riêng (đất).

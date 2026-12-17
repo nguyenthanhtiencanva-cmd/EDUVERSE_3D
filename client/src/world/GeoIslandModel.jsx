@@ -13,6 +13,8 @@ import { GeoPin } from '../ui/GeoPin';
 import { GeoRoads } from './GeoRoads';
 import { GeoTrees } from './GeoTrees';
 import { GeoHouses } from './GeoHouses';
+import surfaceUrl from '../assets/terrain/vinh-thuc-2026.webp?url';
+import surfaceGrid from '../education/island-shore-2026.json';
 import satelliteUrl from '../assets/terrain/vinh-thuc-satellite.jpg?url';
 import { layoutLabels, pinLabelWidths, textWidth } from './labelLayout';
 
@@ -55,7 +57,7 @@ const SEA_CENTER = [(WEST_X + EAST_X) / 2, (NORTH_Z + SOUTH_Z) / 2];
 
 export function GeoIslandModel() {
   const { scene } = useGLTF(MODEL_URLS.terrain);
-  const [satellite, seaStyle] = useTexture([satelliteUrl, SEA_STYLE_URL]);
+  const [satellite, seaStyle, surface] = useTexture([satelliteUrl, SEA_STYLE_URL, surfaceUrl]);
   const setActivePOI = useStore((state) => state.setActivePOI);
   const activePOI = useStore((state) => state.activePOI);
   const quality = useStore((state) => state.quality);
@@ -70,13 +72,28 @@ export function GeoIslandModel() {
     satellite.flipY = false; // UV của địa hình theo quy ước glTF: v = 0 ở mép Bắc
     satellite.colorSpace = THREE.SRGBColorSpace;
     satellite.anisotropy = 8;
+    surface.flipY = false;
+    surface.colorSpace = THREE.SRGBColorSpace;
+    surface.anisotropy = 8;
+    const { west, north, south, east } = surfaceGrid;
+    const dx = GEO_EXTENT.east - GEO_EXTENT.west, dy = GEO_EXTENT.north - GEO_EXTENT.south;
+    const windowUV = new THREE.Vector4((west-GEO_EXTENT.west)/dx, (GEO_EXTENT.north-north)/dy,
+      (east-west)/dx, (north-south)/dy);
     // Ảnh Sentinel-2 khá tối; nhân màu lên để đảo sáng và tươi như bản đồ minh họa.
     mesh.material = new THREE.MeshStandardMaterial({ map: satellite, color: new THREE.Color(1.9, 2.0, 1.7), roughness: 1 });
     // Tăng độ tươi và nâng vùng tối, cho rừng xanh và bãi cát rõ như bản đồ minh họa.
     mesh.material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
+      shader.uniforms.observation = { value: surface };
+      shader.uniforms.windowUV = { value: windowUV };
+      shader.fragmentShader = 'uniform sampler2D observation; uniform vec4 windowUV;\n' + shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        vec2 gridUV = (vMapUv - windowUV.xy) / windowUV.zw;
+        vec2 margin = min(gridUV, 1.0 - gridUV);
+        vec4 recent = texture2D(observation, gridUV);
+        float weight = smoothstep(0.0, .016, min(margin.x, margin.y));
+        if (recent.a < .5 && weight > .5) discard;
+        diffuseColor.rgb = mix(diffuseColor.rgb, recent.rgb * 1.45, weight * recent.a);
         float geoLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
         diffuseColor.rgb = mix(vec3(geoLuma), diffuseColor.rgb, 1.5);
         diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(0.85));`,
@@ -86,7 +103,7 @@ export function GeoIslandModel() {
     mesh.receiveShadow = false;
     mesh.name = GEO_TERRAIN_NAME; // Bộ điều khiển camera tìm địa hình theo tên này
     return mesh;
-  }, [scene, satellite]);
+  }, [scene, satellite, surface]);
 
   useEffect(() => {
     seaStyle.colorSpace = THREE.SRGBColorSpace;

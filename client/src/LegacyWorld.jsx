@@ -11,6 +11,7 @@ import { VanGiaModel } from './world/vangia/VanGiaModel';
 import { VanGiaLife } from './world/vangia/VanGiaLife';
 import { Buggy } from './world/vangia/Buggy';
 import { IslandDrive } from './world/vangia/IslandDrive';
+import {Crossing} from './world/vangia/Crossing';
 import { RideHUD } from './ui/TripHUD';
 import { VanGiaPlants } from './world/vangia/VanGiaProps';
 import { CharacterController } from './world/CharacterController';
@@ -78,6 +79,11 @@ export default function LegacyWorld() {
   // Khử răng cưa chỉ chọn được lúc tạo canvas, nên lấy theo mức chất lượng lúc mở cảnh.
   const [antialias] = useState(() => quality !== 'low');
   const explore=useRide(s=>s.explore);
+  useEffect(()=>{
+    if(worldScope==='vangia'&&phase==='garage'){
+      import('./world/roam/OpenIsland').then(m=>m.loadLand()).catch(()=>{});
+    }
+  },[worldScope,phase]);
   if(driving&&explore)return <Suspense fallback={<SceneLoader/>}><OpenIsland start={explore}/></Suspense>;
 
   return (
@@ -101,6 +107,7 @@ export default function LegacyWorld() {
             </>
           ) : worldScope === 'vangia' ? (
             <>
+              <Crossing/>
               <VanGiaModel>{uniforms=>driving && <IslandDrive uniforms={uniforms}/>}</VanGiaModel>
               <VanGiaLife />
               <VanGiaPlants />
@@ -130,9 +137,9 @@ export default function LegacyWorld() {
         <p
           className="pointer-events-none absolute right-2 top-1 z-10 max-w-[60%] text-right text-[9px] leading-tight text-white/75 sm:bottom-1 sm:top-auto sm:max-w-none sm:text-[10px]"
           style={{ textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}
-          title="Sentinel-2 cloudless, s2maps.eu, EOX IT Services GmbH (dữ liệu Copernicus Sentinel 2016 đã chỉnh sửa). Cao độ: Copernicus DEM GLO-30. Đường và tuyến phà: © OpenStreetMap contributors (ODbL)."
+          title="Đảo dùng dữ liệu Copernicus Sentinel-2 đã xử lý ngày 21/09/2026. Nền vùng lân cận dùng Sentinel-2 cloudless, s2maps.eu, EOX IT Services GmbH (dữ liệu Copernicus Sentinel 2016 đã chỉnh sửa). Cao độ: Copernicus DEM GLO-30. Đường và tuyến phà: © OpenStreetMap contributors (ODbL)."
         >
-          Ảnh: Sentinel-2 cloudless © EOX (Copernicus Sentinel 2016) · Cao độ: Copernicus DEM · Đường: © OpenStreetMap
+          Đảo · Sentinel-2 21/09/2026 · Nền vùng © EOX 2016 · Copernicus DEM · © OpenStreetMap
         </p>
       )}
       {STATS_ENABLED && (

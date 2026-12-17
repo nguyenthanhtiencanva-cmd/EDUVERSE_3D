@@ -25,7 +25,7 @@ export const ISLAND_POI_LIST = [
     cameraPosition: [-19.27, 15.0, 16.0],
     image: '/images/preview_aerial_overview.png',
     description:
-      'Điểm trường Phân hiệu Vĩnh Trung (tọa độ 21.37126°N, 107.90434°E) nằm tại xã Vĩnh Trung trên trục đường chính xuyên đảo, thuộc Trường TH&THCS Vĩnh Thực. Đã được dựng chi tiết tỷ lệ 1:1 gồm: Tòa A 3 tầng, Tòa B & Lễ đài chào cờ, Tòa C2 2 tầng, Nhà Đa Năng C1, Khu vui chơi vận động 2 ô cỏ ngang và Tòa Hiệu bộ D.',
+      'Điểm trường Phân hiệu Vĩnh Trung (tọa độ 21.37126°N, 107.90434°E) nằm tại khu vực Vĩnh Trung trên trục đường chính xuyên đảo, thuộc Trường TH&THCS Vĩnh Thực. Đã được dựng chi tiết tỷ lệ 1:1 gồm: Tòa A 3 tầng, Tòa B & Lễ đài chào cờ, Tòa C2 2 tầng, Nhà Đa Năng C1, Khu vui chơi vận động 2 ô cỏ ngang và Tòa Hiệu bộ D.',
     details: [
       { label: 'Tọa độ GPS', value: '21.3712629° N, 107.9043412° E (Vĩnh Trung)' },
       { label: 'Cấu trúc công trình', value: 'Tòa A (3F), Tòa B Lễ đài (2F), Tòa C2 (2F), Nhà Đa Năng C1, Hiệu bộ D (3F)' },
@@ -48,7 +48,7 @@ export const ISLAND_POI_LIST = [
     description:
       'Điểm trường trung tâm của Trường Tiểu học & THCS Vĩnh Thực đặt tại trung tâm Vĩnh Thực (vị trí ghim định vị chính trên bản đồ đảo), nơi đặt trụ sở ban giám hiệu sau quyết định hợp nhất các trường trên địa bàn xã đảo.',
     details: [
-      { label: 'Vị trí địa lý', value: 'Xã Vĩnh Thực, TP. Móng Cái, Quảng Ninh' },
+      { label: 'Vị trí địa lý', value: 'Xã Vĩnh Thực, thành phố Quảng Ninh' },
       { label: 'Vai trò', value: 'Phân hiệu điểm chính - Trung tâm điều hành & giảng dạy TH&THCS Vĩnh Thực' },
       { label: 'Kết nối giao thông', value: 'Nằm ngay ngã ba trục đường xuyên đảo' },
       { label: 'Định hướng mở rộng 3D', value: 'Sẵn sàng tích hợp mô hình 1:1 khi cập nhật bình đồ vệ tinh & ảnh chụp thực địa' },
@@ -66,7 +66,7 @@ export const ISLAND_POI_LIST = [
     cameraPosition: [18.14, 14.0, -2.0],
     image: '/images/preview_island_overview.png',
     description:
-      'Cửa ngõ hàng hải huyết mạch nằm tại bờ Bắc đảo Vĩnh Thực, điểm đầu của tuyến tàu cao tốc kết nối đất liền (Bến Mũi Ngọc - TP. Móng Cái) với đảo.',
+      'Cửa ngõ hàng hải huyết mạch nằm tại bờ Bắc đảo Vĩnh Thực, điểm đầu của tuyến tàu cao tốc kết nối đất liền (Bến Mũi Ngọc) với đảo.',
     details: [
       { label: 'Vị trí bản đồ', value: 'Bờ Bắc đảo Vĩnh Thực (Đầu tuyến đường biển nét đứt hướng Đông Bắc)' },
       { label: 'Tuyến kết nối', value: 'Bến Mũi Ngọc ↔ Cảng Vạn Gia (~15–20 phút xuồng cao tốc)' },
@@ -111,7 +111,7 @@ export const ISLAND_POI_LIST = [
   },
   {
     id: 'island-bai-ben-hen',
-    title: 'Bãi Bến Hèn (Bờ Nam Xã Vĩnh Trung)',
+    title: 'Bãi Bến Hèn (Bờ Nam khu vực Vĩnh Trung)',
     shortTitle: '🏖️ Bãi Bến Hèn',
     category: 'Sinh thái & Danh thắng Biển đảo',
     // position/camera* chỉ dùng cho sa bàn cũ (?map=old); bản đồ thật đọc tọa độ từ island-places.json.
@@ -121,7 +121,7 @@ export const ISLAND_POI_LIST = [
     cameraPosition: [-30.0, 12.0, 20.0],
     image: '/images/preview_island_overview.png',
     description:
-      'Một trong hai bãi tắm chính của đảo Vĩnh Thực, nằm ở bờ Nam xã Vĩnh Trung. Bãi cát vàng mịn, thoải, yên tĩnh hơn Bãi Đầu Đông.',
+      'Một trong hai bãi tắm chính của đảo Vĩnh Thực, nằm ở bờ Nam khu vực Vĩnh Trung. Bãi cát vàng mịn, thoải, yên tĩnh hơn Bãi Đầu Đông.',
     details: [
       { label: 'Vị trí', value: 'Bờ Nam, phía đông nam Phân hiệu Vĩnh Trung, cạnh Đền thờ Tướng quân Lê Bá Đức' },
       { label: 'Hoạt động', value: 'Tắm biển, dạo bãi, cùng ngư dân đánh bắt hải sản theo mùa (theo báo chí, cần thầy xác nhận)' },

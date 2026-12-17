@@ -32,6 +32,7 @@ if (params.get('cang') === 'vangia' && !params.has('nhanvat')) {
     if(start==='dao')useRide.setState({explore:params.get('diem')||'cang-van-gia'});
     if(beach)useRide.setState({distance:beach.station,walking:true});
   }
+  if(start==='bai-xe')useStore.setState(s=>({...tripSpawn('garage'),trip:{...s.trip,phase:'garage'}}));
   if(start==='ve')useStore.setState(tripSpawn('counter'));
   if (start==='sanh' || start==='cua') {
     const position=start==='sanh'?[4,.084,33.15]:[5.25,.05,16];

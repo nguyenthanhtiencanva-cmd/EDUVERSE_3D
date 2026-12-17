@@ -28,7 +28,7 @@ export function footGuide(p,task){
   const {u,v}=local(market,p);
   const here=u>-25&&u<3.45&&v>1.39&&v<5.4;
   const park=dist(p.bike,beaches[1].stop)<4;
-  if(task&&!(dist(p,task.to)>100&&dist(p,p.bike)<60)){
+  if(task&&!(dist(p,task.to)>100&&dist(p,p.bike)<100)){
     if((task.id==='night'||task.id==='meet'||task.id==='sell'||task.id==='meal')&&u>3.45&&u<11&&v<2&&v>-8)return aisle;
     return task.to;
   }

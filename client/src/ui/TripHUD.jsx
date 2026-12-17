@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Ticket, Ship, Car, X, Camera, Pause, Play, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, CirclePause } from 'lucide-react';
+import {holdScene,releaseScene} from '../world/vangia/Crossing';
 import { useStore } from '../store/useStore';
 import { atStop, distanceToStop, STOPS, FARE } from '../world/vangia/trip';
 import { useRide, controls, clearRide, VOYAGE, CROSSING, ROAD_END } from '../world/vangia/ride';
@@ -41,6 +42,13 @@ export function TripDialog({item}){
   const close=useStore(s=>s.closeInteraction);
   const travel=useStore(s=>s.travel);
   const buy=item.id==='counter',drive=item.id==='garage';
+  function depart(explore){
+    holdScene();
+    travel('confirm');
+    if(useStore.getState().trip.phase==='driving'){
+      controls.clear();useRide.setState({explore});
+    }else releaseScene();
+  }
   const Icon=icons[item.id];
   return <TourDialog label={item.action} onDismiss={close} className="vg-booking">
     <div className="p-5">
@@ -73,10 +81,10 @@ export function TripDialog({item}){
         className="w-full rounded-xl bg-teal-300 p-3 font-bold text-slate-950 hover:bg-teal-200 disabled:opacity-40">
         {buy?'Mua vé · '+FARE+' xu':drive?'Bắt đầu lái':'Lên tàu'}
       </button>
-      {drive&&<button className="mt-2 w-full rounded-xl bg-amber-200 p-3 font-bold text-slate-950" onClick={()=>{
-        travel('confirm');
-        if(useStore.getState().trip.phase==='driving')useRide.setState({explore:'cang-van-gia'});
-      }}>Xe máy · Khám phá toàn đảo</button>}
+      {drive&&<>
+        <button className="mt-2 w-full rounded-xl bg-amber-200 p-3 font-bold text-slate-950" onClick={()=>depart('van-gia-ben-hen')}>Xe máy · Dẫn đường tới Bến Hèn</button>
+        <button className="mt-2 w-full rounded-xl bg-white/10 p-3 font-bold" onClick={()=>depart('cang-van-gia')}>Xe máy · Khám phá toàn đảo</button>
+      </>}
     </div>
   </TourDialog>;
 }
@@ -153,7 +161,7 @@ export function RideHUD({sailing}){
       </div>
     </div>
     {!sailing&&!parking&&!paused&&<button className="absolute left-3 top-28 bg-slate-950/90 text-xs font-bold text-teal-200" onClick={()=>{
-      controls.clear();
+      controls.clear();holdScene();
       useRide.setState({explore:walking?'bai-'+beach.key:end?'hai-dang':'cang-van-gia'});
     }}>{walking?'Bơi và khám phá đảo':'Xe máy · Toàn đảo'}</button>}
     {paused && <button onClick={pause} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-slate-950/95"><Play size={17}/>Tiếp tục</button>}

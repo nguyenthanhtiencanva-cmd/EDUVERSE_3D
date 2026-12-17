@@ -17,7 +17,7 @@
 .isle .intent,.isle .resume{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:7px;width:max-content;max-width:calc(100vw - 34px)}
 .isle .intent button{padding:7px 15px}
 .isle .main{background:#83f4dc;color:#072231;font-weight:750}
-.isle .isle-map{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(565px,96vw);max-height:94dvh;overflow:auto;background:#081d29fa;pointer-events:auto}
+.isle .isle-map{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(660px,96vw);max-height:94dvh;overflow:auto;background:#081d29fa;pointer-events:auto}
 .isle .isle-map .strip{align-items:center;font-size:16px}
 .isle .chart{width:100%;border-radius:9px}
 .isle .targets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
@@ -103,3 +103,17 @@
 @media(max-width:850px){.isle .helm{top:98px;font-size:12px;gap:7px}}
 @media(max-height:500px){.isle .helm{top:6px;left:auto;right:66px;transform:none;max-width:60vw}}
 @media(max-width:600px) and (min-height:501px){.isle .helm{top:63px}}
+.isle .route-key{display:flex;justify-content:space-around;flex-wrap:wrap;gap:4px;font-size:12px;color:#e1efe7}
+.isle .route-key span::before{display:inline-block;content:"";width:15px;border-top:3px solid #ffcf72;margin:0 5px 3px 0}
+.isle .route-key span:nth-child(2)::before{border-color:#ecf4df}
+.isle .route-key span:nth-child(3)::before{border-top:2px dashed #dfba91}
+.isle .route-key span:last-child::before{border-color:#a8a8a8}
+.isle .targets button{flex-wrap:wrap;line-height:1.2}
+.isle .targets small{position:static;color:#ffd58c;font-size:11px;margin-left:auto}
+@media (max-width:540px){.isle .targets small{width:100%;margin:0}}
+.isle .map-credit{font-size:11px;color:#96bac1;margin-top:6px}
+.isle .route-guide{position:absolute;top:16px;left:50%;transform:translateX(-50%);overflow:hidden;text-align:center;min-width:208px;padding:8px 18px 11px}
+.isle .route-guide span{display:block;font-size:11px;color:#98eadb;letter-spacing:.06em;text-transform:uppercase}
+.isle .route-guide i{position:absolute;bottom:0;left:0;height:4px;background:#ffc964}
+@media(max-width:900px){.isle .route-guide{top:93px;left:auto;right:7px;transform:none;min-width:0;padding:6px 9px 9px}}
+@media(max-height:520px){.isle .route-guide{display:none}}

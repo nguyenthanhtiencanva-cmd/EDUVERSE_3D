@@ -86,12 +86,45 @@ export function villageHome({box,rod,quad,tri},style,open=false){
   }
   box(0,3.26,3.18,7.5,.18,.24,trim);
   for(let i=0;i<3;i++)box(0,.07-.155*i,3.63+i*.31,2.04,.172,.375,'#b9b4a8');
+  // Mái hiên che mưa, máng hứng và cửa gió. Chi tiết giữ trong footprint có va chạm.
+  for(const side of [-1,1]){
+    const x=side*3.47;
+    rod([x,.12,3.34],[x,3.44,3.34],.042,steel,.042,6);
+    rod([x,3.19,3.35],[side*2.97,2.78,3.35],.038,trim);
+    box(side*2.52,3.013,3.23,.45,.29,.064,white);
+    for(let k=-1;k<=1;k++)box(side*2.52+.112*k,3.013,3.275,.066,.188,.028,trim);
+    if(style===0){
+      for(let k=-3;k<=3;k++){
+        const h=.67-.109*Math.abs(k);
+        box(side*3.52,3.82,k*.23,.075,h,.176,'#573529');
+        box(side*3.56,3.82,k*.23,.041,h,.045,white);
+      }
+    }
+  }
+  box(0,3.32,3.69,7.92,.143,.111,steel);
+  if(style===1){
+    for(let i=0;i<24;i++){
+      const x=i*.296-3.55,col=i%2?'#f2e3ba':'#318181';
+      quad([x,3.29,3.51],[x+.296,3.29,3.51],[x+.296,2.81,4.17],[x,2.81,4.17],col);
+      box(x+.148,2.737,4.163,.296,.155,.029,col);
+    }
+  }else{
+    for(let i=-3;i<=3;i++){
+      const x=i*.215;
+      box(x,2.958,2.26,.16,.329,.064,trim);
+      box(x,2.958,2.299,.095,.256,.023,glass);
+    }
+  }
   if(style!==2){
     for(const side of [-1,1]){
       const edge=side*3.66;
       quad([-3.93,3.39,edge],[3.93,3.39,edge],[3.93,4.88,0],[-3.93,4.88,0],roof);
       tri([side*3.5,3.48,-3.51],[side*3.5,3.48,3.51],[side*3.5,4.85,0],wall);
       box(0,3.392,edge,7.97,.163,.12,white);
+      if(style===0)for(let i=1;i<12;i++){
+        const t=i/12;
+        box(0,3.42+t*1.49,edge*(1-t),7.89,.044,.072,i%2?'#94361f':'#a64025');
+      }
       for(let i=0;i<40;i++){
         const x=i*.2-3.9;
         rod([x,3.41,edge],[x,4.904,0],.022,style?'#5b8996':'#d67348',.019,4);

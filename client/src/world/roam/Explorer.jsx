@@ -18,7 +18,7 @@ import {flotation} from './marine';
 import {detailBuilder} from '../vangia/detailGeometry';
 import {offset,advance} from './journey';
 import {weather} from '../vangia/weather';
-import {seaHeight} from '../vangia/atmosphere';
+import {swell} from './surf';
 
 function frame(){
   const {rod,box,finish}=detailBuilder();
@@ -111,14 +111,14 @@ export function Explorer({p,land,keys}){
     Object.assign(bike.current.userData,{impact:p.impact,speed:p.trip?.speed??(seated&&!p.paused?Math.abs(speed):0),
       night:clock.day<.3,shore:Math.max(0,(land.height(x,z)-clock.tide)*8),mode:p.trip?'boat':mode,submerged:p.immersion>.6});
     light.current.intensity=mounted?(1-clock.day)*135:0;
-    const tide=clock.tide+seaHeight(x,z,seconds);
+    const tide=clock.tide+swell(x,z,p,land);
     const floor=room?floorAt(room.h,p,land):land.height(x,z);
     const f=motion?.afloat??MathUtils.damp(p.blend??(swim?1:0),swim?1:0,8,delta);
     p.blend=f;
     human.current.position.set(x,boat?bob.y+.038:MathUtils.lerp(floor+.018,tide-depth-.307,f),z);
     human.current.rotation.set(boat?bob.pitch:mounted?pitchBike:0,facing,boat?bob.roll:mounted?b.lean:0,'YXZ');
     if(motion){
-      const base=q=>q.craft?flotation(q.craft,p).y+.038:q.mode==='swim'?clock.tide+seaHeight(q.x,q.z,seconds)-.307:land.height(q.x,q.z)+.018;
+      const base=q=>q.craft?flotation(q.craft,p).y+.038:q.mode==='swim'?clock.tide+swell(q.x,q.z,p,land)-.307:land.height(q.x,q.z)+.018;
       human.current.position.y=MathUtils.lerp(base(motion.from),base(motion.to),motion.f)+motion.lift;
       human.current.rotation.set(.13*motion.arc,facing,-motion.side*motion.arc*.124,'YXZ');
     }

@@ -110,7 +110,7 @@ export function Tracker({p,show}){
   const point=goal&&(p.mode==='bike'?goal.site.stop:p.mode==='foot'?footGuide(p,goal):goal.to);
   return <button className="panel log-toggle" onClick={show} aria-label="Sổ hành trình">
     <BookOpen size={17}/><b>{p.book.stamps.length}/6</b>
-    <span>{goal?(point.label||goal.name)+' · '+Math.round(dist(p,point))+' m '+direction(p,point):'Đã khám phá đảo'}</span>
+    <span>{goal?(point.label||goal.name)+(p.mode==='bike'?'':' · '+Math.round(dist(p,point))+' m '+direction(p,point)):'Đã khám phá đảo'}</span>
   </button>;
 }
 export function Journal({p,close}){

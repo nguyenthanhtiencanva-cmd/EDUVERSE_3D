@@ -1,5 +1,6 @@
 // Tái tạo dữ liệu tuyến từ các nguồn đã đóng gói cùng dự án. Không truy cập mạng.
 import { readFileSync,writeFileSync } from 'node:fs';
+import {shoreDistance} from '../src/world/coast2026.js';
 import { lonLatToWorld,METERS_PER_UNIT } from '../src/world/geo.js';
 import places from '../src/education/island-places.json' with {type:'json'};
 import { default as lines } from '../src/education/island-road-lines.json' with {type:'json'};
@@ -33,12 +34,13 @@ const nearest=(points,p)=>points.reduce((k,a,j)=>length(a,p)<length(points[k],p)
 const beach=(key,station,azimuth,points)=>{
   const {longitude,latitude,name}=places.find(x=>x.poiId==='island-bai-'+key);
   const point=[longitude,latitude];
-  // Hướng ra biển ước lượng theo ô lưới, lấy giao tuyến cao độ 1 m dọc 440 m bờ.
+  // Giao tuyến mép nước quan sát tháng 9 dọc 440 m bờ.
+  const [x,z]=lonLatToWorld(...point).map(v=>v*METERS_PER_UNIT);
   const a=azimuth*Math.PI/180;
   const shore=[];
   for(let along=-220;along<=220;along+=10){
     let w=-100;
-    while(w<220 && elevation(point,Math.cos(a)*along+Math.sin(a)*w,-Math.sin(a)*along+Math.cos(a)*w)>1)w++;
+    while(w<220 && shoreDistance(x+Math.cos(a)*along+Math.sin(a)*w,z-Math.sin(a)*along+Math.cos(a)*w)>0)w++;
     shore.push(w);
   }
   return {key,name,station,point,azimuth,shore,roadIndex:nearest(points,point),height:round(elevation(point))};
@@ -64,7 +66,7 @@ leg([...port].reverse(),0,88);
 leg(west.slice(hen.roadIndex,junction+1).reverse(),88,hen.station);
 leg([...west.slice(hen.roadIndex),...east.slice(cross+1,dong.roadIndex+1)],hen.station,dong.station);
 leg(east.slice(dong.roadIndex),dong.station,680);
-const result={attribution:meta.attribution,roads:'© OpenStreetMap contributors (ODbL)',
+const result={shoreSource:'Contains modified Copernicus Sentinel data 2026-09-21',attribution:meta.attribution,roads:'© OpenStreetMap contributors (ODbL)',
   columns:'lon, lat, OSM road surface m, DEM m, DEM peak 160 m, DEM peak 480 m',
   step:4,beaches:[hen,dong],samples};
 writeFileSync(url('src/education/van-gia-coast.json'),JSON.stringify(result)+'\n');

@@ -1,3 +1,4 @@
+import {fleet} from './coastLife.js';
 import {beaches,bounds,dist} from './island.js';
 import {yard} from './household.js';
 
@@ -80,7 +81,7 @@ function dock(p,t){
   p.noticeUntil=p.seconds+4;
 }
 function navigable(v,p,land){
-  if(!land||p.boats.some(o=>dist(o,v)<8))return false;
+  if(!land||fleet.some(o=>dist(o,v)<9.65)||p.boats.some(o=>dist(o,v)<8))return false;
   for(const u of [-1.93,1.93])for(const z of [-5,0,5.55]){
     const q=yard(v,u,z);
     if(q.x<bounds[0]||q.x>bounds[2]||q.z<bounds[1]||q.z>bounds[3]||land.height(q.x,q.z)>-1.48)return false;

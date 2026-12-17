@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { METERS_PER_UNIT, lonLatToWorld } from '../src/world/geo.js';
 import { STEP, columns, grid, groundHeights, rows } from './lib/island-ground.mjs';
 
-// Cao độ (m) của lưới thô 60 m, đã làm êm nền đường.
+// Cao độ (m) của lưới 30 m, đã làm êm nền đường.
 const ground = groundHeights();
 const heightAt = (column, row) => ground[row * columns + column];
 

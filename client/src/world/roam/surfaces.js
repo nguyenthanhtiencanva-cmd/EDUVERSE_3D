@@ -48,11 +48,12 @@ export function relief(shader,u,strength,roughness){
 }
 export function stucco(shader,u){
   for(const k of ['grain','night','wetness'])shader.uniforms[k]=u[k];
-  shader.vertexShader='varying vec3 localPos,localN;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='varying float finishTint; varying vec3 localPos,localN;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     localPos=position;localN=normal;
+    finishTint=fract(sin(dot(instanceMatrix[3].xz,vec2(.751,1.217)))*895.2);
   `);
-  shader.fragmentShader='uniform sampler2D grain; uniform float night,wetness; varying vec3 localPos,localN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader='uniform sampler2D grain; uniform float night,wetness; varying float finishTint; varying vec3 localPos,localN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec3 an=abs(localN);
     vec2 coord=an.y>.69?localPos.xz:an.x>an.z?localPos.zy:localPos.xy;
@@ -65,6 +66,11 @@ export function stucco(shader,u){
     float rain=wetness*smoothstep(3.32,3.52,localPos.y);
     diffuseColor.rgb*=.65+.32*stone.a+.38*dirt;
     diffuseColor.rgb*=mix(.47,1.,smoothstep(.24,1.08,localPos.y+.45*dirt))*(1.-rain*.29);
+    if(localPos.y>1.&&localPos.y<3.51&&an.y<.2&&vColor.r>.53&&vColor.g>.51){
+      diffuseColor.rgb*=mix(vec3(.72,.93,.99),vec3(1.,.84,.63),finishTint);
+      float salt=smoothstep(.19,.76,texture2D(grain,coord*vec2(1.92,.34)).a);
+      diffuseColor.rgb*=1.-.21*salt*smoothstep(2.84,3.4,localPos.y);
+    }
     if(timber){
       float vein=texture2D(grain,coord*vec2(.45,6.)+.049*dirt).b;
       diffuseColor.rgb*=.54+.87*vein;

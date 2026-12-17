@@ -4,11 +4,13 @@ import {Camera,Map,Pause,Play,Timer,ChevronLeft,ChevronRight,ArrowUp,ArrowDown,C
 import {useStore} from '../../store/useStore';
 import {atmosphereUniforms,harborTexture} from '../vangia/atmosphere';
 import {WeatherButton} from '../vangia/Weather.jsx';
+import {Crossing,holdScene,releaseScene} from '../vangia/Crossing';
+import {routeStart,guidance} from './benHen';
 import {clearRide} from '../vangia/ride';
 import {SoundButton,PortAudio} from '../vangia/PortAudio';
 import {PerfProbe,STATS_ENABLED} from '../PerfProbe';
-import {bounds,destinations,dist,roads,terrain,closest} from './island';
-import {bearing,createJourney,navigate,notify,toggleBike} from './journey';
+import {bounds,destinations,dist,roads,terrain,closest,metres,remainingMetres} from './island';
+import {bearing,offset,createJourney,navigate,notify,toggleBike} from './journey';
 import {changeVehicle} from './transfer';
 import {Conversation,FishingControls,Journal,talk,targetOf,Tracker} from './IslandJournal';
 import {castLine,doorNear,familyName,footGuide,market,cafe,nightMarket,nightOpen,fishingSpots,nearbySpeaker,spotAt,startLife,toggleDoor} from './islandLife';
@@ -25,6 +27,8 @@ import {circuit,seaTarget,startCircuit} from './circuit';
 import {port} from './island';
 import {Reef} from './Reef';
 import {RoadLife} from './RoadLife';
+import {CoastScene} from './CoastScene';
+import {coastView} from './coastLife';
 import {Ocean} from './Ocean';
 import {Landscape} from './Landscape';
 import {mineralMap} from './surfaces';
@@ -33,7 +37,7 @@ import {populate} from './settlement';
 import './roam.css';
 
 let pending;
-function loadLand(){
+export function loadLand(){
   return pending??=fetch(import.meta.env.BASE_URL+'terrain/vinh-thuc.f32').then(r=>{
     if(!r.ok)throw Error('DEM '+r.status);
     return r.arrayBuffer();
@@ -48,11 +52,13 @@ function Scene({land,p,keys,quality,ready}){
     mineral:{value:mineralMap(quality==='low'?512:1024)}}),[quality]);
   useEffect(()=>{ready(true);return ()=>{u.grain.value.dispose();u.mineral.value.dispose();};},[u,ready]);
   return <>
+    <Crossing/>
     <Explorer {...{land,p,keys}}/>
     <Ocean {...{p,u,quality,land}}/>
     <Landscape {...{land,p,u,quality}}/>
     <Launches p={p}/>
     <FishingBoat p={p}/>
+    <CoastScene {...{p,land,quality}}/>
     <Boardwalk {...{land,p}}/>
     <NightMarket {...{land,p}}/>
     <Angling {...{land,p}}/>
@@ -64,15 +70,35 @@ function Scene({land,p,keys,quality,ready}){
   </>;
 }
 const [left,top,right,bottom]=bounds;
+const atlases=new WeakMap();
 function coastMap(land){
+  if(atlases.has(land))return atlases.get(land);
   const c=document.createElement('canvas');
-  c.width=(right-left)/5;c.height=(bottom-top)/5;
+  c.width=(right-left)/2;c.height=(bottom-top)/2;
   const ctx=c.getContext('2d');
-  for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++){
-    const h=land.node(left+i*5,top+j*5);
-    ctx.fillStyle=h<0?'#103e53':h<1.2?'#d7bd89':h<3?'#51846b':h<9?'#386553':'#2c4e42';
-    ctx.fillRect(i,j,1,1);
+  const pixels=ctx.createImageData(c.width,c.height);
+  const north=new Float32Array(c.width);
+  for(let j=0;j<c.height;j++){
+    let west=0;
+    for(let i=0;i<c.width;i++){
+      const x=left+i*2+1,z=top+j*2+1,y=land.node(x,z);
+      const light=Math.max(.56,Math.min(1.48,1+(2*y-west-north[i])*.21));
+      north[i]=west=y;
+      const a=4*(j*c.width+i),rgb=pixels.data;
+      if(y<=0){
+        const t=Math.max(0,1+y/6);
+        rgb[a]=16+t*15;rgb[a+1]=62+t*80;rgb[a+2]=83+t*73;
+      }else{
+        const wooded=land.cover(x,z)>.45;
+        const sand=y<1.34&&!wooded;
+        rgb[a]=(sand?227:wooded?51:126)*light;
+        rgb[a+1]=(sand?203:wooded?115:153)*light;
+        rgb[a+2]=(sand?145:wooded?90:96)*light;
+      }
+      rgb[a+3]=255;
+    }
   }
+  ctx.putImageData(pixels,0,0);atlases.set(land,c);
   return c;
 }
 function Chart({p,land,full}){
@@ -93,7 +119,20 @@ function Chart({p,land,full}){
         line.forEach((n,i)=>i?ctx.lineTo(...xy(n)):ctx.moveTo(...xy(n)));
         ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
       }
-      for(const line of roads)stroke(line,'#d0dfc2',full?2:6);
+      for(const line of roads){
+        const trail=line.kind==='trail',main=line.kind==='main';
+        ctx.setLineDash(trail?[4,4]:[]);
+        if(main)stroke(line,'#283d35',full?6:11);
+        stroke(line,main?'#ffcf72':trail?'#dfba91':line.connected?'#ecf4df':'#a8a8a8',
+          main?(full?3.4:8):trail?(full?1.8:2.4):(full?2.2:4));
+      }
+      ctx.setLineDash([]);
+      if(full){
+        ctx.fillStyle='#d5edf0';ctx.font='600 21px system-ui';ctx.textAlign='left';
+        ctx.fillText('↑ BẮC',26,43);
+        ctx.fillRect(28,h-32,1000/metres*k,3);ctx.fillText('1 km',28,h-43);
+        ctx.textAlign='right';ctx.fillText('VỊNH BẮC BỘ',w-30,h-30);
+      }
       if(p.auto)stroke([p,...p.line],'#ffe359',full?4:7);
       const dot=(o,color,r)=>{
         const [x,z]=xy(o);
@@ -106,8 +145,19 @@ function Chart({p,land,full}){
         ctx.fillRect(x-4,y,8,5);
       }
       destinations.forEach((s,i)=>{
-        dot(s,s===p.target?'#fbd283':'#ecfff6',full?13:7);
-        if(full){ctx.fillStyle='#112e39';ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.fillText(i+1,xy(s)[0],xy(s)[1]+6);}
+        const color=s===p.target?'#ffcf72':'#ecfff6';
+        if(!full){
+          dot(s,color,7);
+          if(dist(s,s.stop)>9)dot(s.stop,'#ff883c',5);
+          return;
+        }
+        const [x,y]=xy(s);
+        const [dx,dy]=[[0,-54],[54,20],[-24,52],[-19,-50],[13,-52],[7,60],[23,43],[-43,28]][i];
+        ctx.strokeStyle='#f5f5e6';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();
+        dot(s,color,5);
+        ctx.beginPath();ctx.arc(x+dx,y+dy,19,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.stroke();
+        ctx.fillStyle='#112e39';ctx.textAlign='center';ctx.font='bold 24px system-ui';ctx.fillText(i+1,x+dx,y+dy+8);
       });
       if(!full){
         for(const o of [market,cafe,nightMarket,...fishingSpots]){
@@ -137,7 +187,7 @@ function Chart({p,land,full}){
       ctx.fillStyle='#58ffea';ctx.fill();ctx.stroke();ctx.restore();
       if(!full){ctx.fillStyle='#fff';ctx.font='bold 24px system-ui';ctx.fillText('B',w/2-8,27);}
     }
-    paint();const timer=setInterval(paint,130);return ()=>clearInterval(timer);
+    paint();if(full)return;const timer=setInterval(paint,130);return ()=>clearInterval(timer);
   },[p,atlas,full]);
   return <canvas ref={ref} width={full?1000:274} height={full?525:274} className={full?'chart':'radar'} aria-label="Vị trí trên đảo"/>;
 }
@@ -151,8 +201,9 @@ const aliases={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD
 function Panel({p,land,keys,exit}){
   const [,refresh]=useState(0);
   const [journal,setJournal]=useState(false);
-  const [map,setMap]=useState(false);
+  const [map,setMap]=useState(p.paused);
   const update=()=>refresh(i=>i+1);
+  const parked=()=>p.mode==='bike'&&!p.auto&&Math.abs(p.speed)<=2&&dist(p,p.target.stop)<3;
   const portBoat=()=>dist(p,port)<21 && dist(p.boats[0],port)<22;
   function board(){
     const b=boatNearby(p)||(portBoat()?p.boats[0]:null);
@@ -218,7 +269,7 @@ function Panel({p,land,keys,exit}){
       else p.suit=!p.suit;
     }
     if(code==='KeyG'&&p.mode!=='bike')return;
-    if(code==='KeyG'&&dist(p,p.target.stop)<3&&p.mode==='bike'){keys.clear();p.paused=true;setMap(true);return;}
+    if(code==='KeyG'&&parked()){keys.clear();p.paused=true;setMap(true);return;}
     if(code==='KeyG'){
       keys.clear();
       if(p.auto)p.auto=false;
@@ -260,6 +311,9 @@ function Panel({p,land,keys,exit}){
   };
   const boat=p.mode==='boat',byBoat=boatNearby(p),bike=p.mode==='bike',swim=p.mode==='swim',near=dist(p,p.bike)<3.3;
   const {hour,tide,rising}=p.clock,fmt=n=>String(Math.floor(n)).padStart(2,'0');
+  const guide=guidance(p);
+  const remaining=p.auto?remainingMetres(p,p.line):0;
+  const mapped=remaining>=1000?(remaining/1000).toFixed(2).replace('.',',')+' km':Math.round(remaining)+' m';
   const nearestBoat=closest(p,p.boats);
   const local=closest(p,destinations);
   const room=p.room;
@@ -285,9 +339,12 @@ function Panel({p,land,keys,exit}){
         {!(room?.inside||room?.porch)&&<button aria-label="Đổi góc nhìn" onClick={()=>action('KeyV')}><Camera size={18}/></button>}
         <button aria-label="Tua thời gian" aria-pressed={p.fast} onClick={()=>action('KeyT')}><Timer size={18}/>{p.fast?'×20':''}</button>
         <button aria-label={p.paused?'Tiếp tục':'Tạm dừng'} onClick={()=>action('Escape')}>{p.paused?<Play size={16}/>:<Pause size={16}/>}</button>
-        <button onClick={exit}>Về bến</button>
+        <button onClick={exit}>{dist(p,port)<9?'Vào cảng':'Về bến nhanh'}</button>
       </div>
     </div>
+    {guide&&!map&&!journal&&!p.paused&&!p.transfer&&<div className="panel route-guide">
+      <span>{guide.label}</span><strong>{guide.text}</strong><i style={{width:guide.progress*100+'%'}}/>
+    </div>}
     <button className="map-toggle" onClick={()=>action('KeyM')} aria-label="Bản đồ đảo">
       <Chart p={p} land={land}/><b><Map size={14}/> Bản đồ</b>
     </button>
@@ -296,15 +353,17 @@ function Panel({p,land,keys,exit}){
       p.cast?<FishingControls {...{p,action}}/>:
       journal?<Journal p={p} close={()=>action('KeyJ')}/>:
       map?<div className="isle-map panel">
-      <div className="strip"><strong>{boat?'Định hướng trên biển':'Chọn điểm đến'}</strong><button onClick={()=>action('KeyM')}>Đóng ×</button></div>
+      <div className="strip"><strong>{boat?'Định hướng trên biển':'Vĩnh Thực · 2026'}</strong><button onClick={()=>action('KeyM')}>Đóng ×</button></div>
       <Chart p={p} land={land} full/>
+      <div className="route-key"><span>Đường chính</span><span>Đường nhánh</span><span>Đường mòn</span><span>Chưa nối</span></div>
       <div className="targets">{destinations.map((s,i)=><button key={s.id} onClick={()=>{
         if(bike)navigate(p,s);
-        else {p.target=s;p.mark=null;}
+        else {p.target=s;p.mark=null;if(!boat)p.yaw=bearing(p,s);}
         p.paused=false;setMap(false);
-      }}>{i+1} · {s.name}</button>)}</div>
+      }}>{i+1} · {s.name}{bike&&dist(s,s.stop)>5&&<small>Đi bộ ~{Math.round(dist(s,s.stop)*metres/10)*10} m</small>}</button>)}</div>
       {boat&&<button className="main" onClick={()=>{startCircuit(p);p.paused=false;setMap(false);}}>Theo 34 phao quanh đảo</button>}
-      <p>{boat?'Tự lái theo các phao vàng. Chọn địa danh để xem hướng thẳng tới bờ và rời tuyến phao.':bike?'Xe sẽ tự đi theo đường. Nhấn phím lái để tự điều khiển.':'Trên bản đồ nhỏ, nhà vàng mở cửa đón khách. Chấm cam là xe máy, chấm xanh dương là ca nô.'}</p>
+      <p>{boat?'Tự lái theo các phao vàng. Chọn địa danh để xem hướng thẳng tới bờ và rời tuyến phao.':bike?'Xe đi tới nút đường gần điểm đến. Quãng đi bộ ước tính theo đường chim bay ngoài thực địa. Nhấn phím lái để tự điều khiển.':'Trên bản đồ nhỏ, nhà vàng mở cửa đón khách. Chấm cam là xe máy, chấm xanh dương là ca nô.'}</p>
+      <div className="map-credit">Mép nước 21/09/2026 · Copernicus Sentinel-2, DEM GLO-30<br/>© OpenStreetMap contributors 19/11/2026 · Đường Bến Hèn có phần nội suy</div>
     </div>:p.paused?<button className="resume panel" onClick={()=>action('Escape')}>▶ Tiếp tục</button>:<>
       {!p.transfer&&<div className="intent">
         {!nightOpen(p)&&dist(p,nightMarket)<6&&<div className="panel">Chợ đêm · 18–23 giờ · T để tua</div>}
@@ -323,8 +382,10 @@ function Panel({p,land,keys,exit}){
         {!who&&!fishing&&!room&&!boat&&!bike&&!byBoat&&!portBoat()&&dist(p,nearestBoat)<100&&<button className="panel" onClick={()=>{
           p.dive=false;p.yaw=Math.atan2(nearestBoat.x-p.x,nearestBoat.z-p.z);
         }}>Nhìn về ca nô · {Math.round(dist(p,nearestBoat))} m</button>}
+        {!room&&!who&&p.mode==='foot'&&dist(p,p.target)>4&&dist(p,p.target)<120&&<button className="panel" onClick={()=>{p.yaw=bearing(p,p.target);}}>Nhìn về {p.target.name} · ~{Math.round(dist(p,p.target)*metres)} m theo bản đồ</button>}
+        {parked()&&p.target!==port&&<button className="panel" onClick={()=>{keys.clear();navigate(p,port);}}>Lái về Cảng Vạn Gia</button>}
         {bike&&<button className="panel" onClick={()=>action('KeyG')}>
-          {dist(p,p.target.stop)<3?'Chọn điểm tiếp theo':(p.auto?'Dừng dẫn đường':'Dẫn đường')+' · '+p.target.name+' · '+Math.round(dist(p,p.target.stop))+' m'}</button>}
+          {parked()?'Chọn điểm tiếp theo':(p.auto?'Dừng dẫn đường':'Dẫn đường')+' · '+p.target.name+(p.auto?' · '+mapped+' theo bản đồ':'')}</button>}
         {swim&&<button className="main" onClick={()=>action('KeyC')}>{p.dive?'Nổi lên':'Lặn xuống'}</button>}
         {!room?.inside&&!room?.porch&&(boat||byBoat?
           <button className="main" onClick={()=>action('KeyF')}>{boat?'Xuống nước':'Lên ca nô'}</button>:
@@ -346,17 +407,41 @@ export default function OpenIsland({start}){
   const quality=useStore(s=>s.quality),[ready,setReady]=useState(false);
   const [land,setLand]=useState(),[failed,setFailed]=useState(false);
   const keys=useMemo(()=>new Set(),[]);
-  const [p]=useState(()=>createJourney(start,start==='cho-dem'?19.25:({night:21,sunset:17.6})[useStore.getState().timeOfDay]??8));
+  const [p]=useState(()=>{
+    const {timeOfDay,islandClock,vanGiaYaw}=useStore.getState();
+    const hour=islandClock?.period===timeOfDay?islandClock.hour:({night:21,sunset:17.6})[timeOfDay]??8;
+    const player=createJourney(start,start==='cho-dem'?19.25:hour);
+    routeStart(player,start);
+    if(start==='van-gia-ben-hen'||start==='cang-van-gia'&&islandClock){
+      // Sang cảnh thu nhỏ ở vị trí lên xe, giữ hướng nhìn lúc rời bãi xe 1:1.
+      const yaw=vanGiaYaw??player.yaw;
+      Object.assign(player,offset(player,player.bike.yaw+Math.PI/2,1.06),{mode:'foot',yaw,facing:yaw});
+      changeVehicle(player,()=>Object.assign(player,{mode:'bike',x:player.bike.x,z:player.bike.z,
+        yaw:player.bike.yaw,facing:player.bike.yaw}));
+    }
+    return player;
+  });
   useEffect(()=>{
     let live=true;
     loadLand().then(v=>{if(live){
       if(start==='xom-bien'||start==='nha-dan')visitVillage(p,v,start==='nha-dan');
       startLife(p,start);
+      coastView(p,start,v);
       setLand(v);
-    }}).catch(()=>{if(live)setFailed(true);});
+    }}).catch(()=>{if(live){releaseScene();setFailed(true);}});
     return ()=>{live=false;};
   },[]);
-  const exit=()=>{useStore.getState().travel('return');clearRide();};
+  const exit=()=>{
+    if(ready)holdScene();
+    keys.clear();
+    const hour=p.clock.hour,period=hour<5.5||hour>=18.6?'night':hour>=17||hour<6.4?'sunset':'day';
+    useStore.getState().travel('return');
+    useStore.setState(state=>({
+      timeOfDay:period,islandClock:{hour,period},vanGiaYaw:p.yaw,
+      playerTeleport:state.playerTeleport&&{...state.playerTeleport,yaw:p.yaw},
+    }));
+    clearRide();
+  };
   const drag=useRef();
   return <>
     <div className="absolute inset-0 touch-none" onPointerDown={e=>{

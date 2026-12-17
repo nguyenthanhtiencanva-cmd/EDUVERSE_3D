@@ -1,0 +1,318 @@
+{
+  "asOf": "2026-12-17",
+  "crs": "EPSG:4326",
+  "order": [
+    "longitude",
+    "latitude"
+  ],
+  "snapshot": "2026-11-19",
+  "roads": 75,
+  "connected": 74,
+  "isolated": [
+    {
+      "id": "lane-61",
+      "nearestNode_m": 897
+    }
+  ],
+  "junctions": 62,
+  "ends": 65,
+  "reviewWater": [
+    "main-3",
+    "main-4",
+    "main-9",
+    "lane-0",
+    "lane-3",
+    "trail-4"
+  ],
+  "metresByType": {
+    "main": 27135,
+    "lane": 10893,
+    "trail": 8571
+  },
+  "independentControls": 0,
+  "rmse_m": null,
+  "checks": [
+    {
+      "poiId": "island-campus-vinh-trung",
+      "name": "Phân hiệu Vĩnh Trung",
+      "observedAt": null,
+      "referenceDate": "2026-11-14",
+      "dateRole": "project_confirmation",
+      "source": "Hồ sơ dự án, thầy đã xác nhận trên bản thử 14/11/2026",
+      "rights": "Hồ sơ dự án, cần kiểm tra quyền trước khi tái sử dụng",
+      "verifiedBy": "giáo viên, ghim dự án",
+      "confidence": "confirmed",
+      "accuracy_m": null,
+      "gateVerified": false,
+      "shift_m": 0,
+      "status": "reference",
+      "namePending": false,
+      "anchor": [
+        107.9043412,
+        21.3712629
+      ],
+      "displayPin": [
+        107.9043412,
+        21.3712629
+      ],
+      "gate": null,
+      "parkingGame": [
+        107.90427,
+        21.37073
+      ],
+      "walkStartGame": [
+        107.90427,
+        21.37073
+      ],
+      "walkTargetGame": [
+        107.9043412,
+        21.3712629
+      ],
+      "airGap_m": 59,
+      "autoFromPort_m": 6697,
+      "removedShortcut_m": 59
+    },
+    {
+      "poiId": "island-hai-dang",
+      "name": "Hải đăng Vĩnh Thực",
+      "observedAt": null,
+      "referenceDate": "2026-11-19",
+      "dateRole": "snapshot",
+      "source": "OpenStreetMap: công trình man_made=lighthouse tên Hải đăng Vĩnh Thực",
+      "rights": "© OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright",
+      "verifiedBy": null,
+      "confidence": "osm",
+      "accuracy_m": null,
+      "gateVerified": false,
+      "shift_m": 0,
+      "status": "reference",
+      "namePending": false,
+      "anchor": [
+        108.00246,
+        21.39623
+      ],
+      "displayPin": [
+        108.00246,
+        21.39623
+      ],
+      "gate": null,
+      "parkingGame": [
+        108.00229,
+        21.39626
+      ],
+      "walkStartGame": [
+        108.00229,
+        21.39626
+      ],
+      "walkTargetGame": [
+        108.00246,
+        21.39623
+      ],
+      "airGap_m": 18,
+      "autoFromPort_m": 10486,
+      "removedShortcut_m": 49
+    },
+    {
+      "poiId": "island-cang-van-gia",
+      "name": "Cảng Vạn Gia",
+      "observedAt": null,
+      "referenceDate": "2026-11-19",
+      "dateRole": "snapshot",
+      "source": "OpenStreetMap: bến phà amenity=ferry_terminal tên Vạn Gia",
+      "rights": "© OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright",
+      "verifiedBy": null,
+      "confidence": "osm",
+      "accuracy_m": null,
+      "gateVerified": false,
+      "shift_m": 0,
+      "status": "reference",
+      "namePending": false,
+      "anchor": [
+        107.94538,
+        21.39299
+      ],
+      "displayPin": [
+        107.94538,
+        21.39299
+      ],
+      "gate": null,
+      "parkingGame": [
+        107.9454,
+        21.39292
+      ],
+      "walkStartGame": [
+        107.9454,
+        21.39292
+      ],
+      "walkTargetGame": [
+        107.94538,
+        21.39299
+      ],
+      "airGap_m": 8,
+      "autoFromPort_m": 0,
+      "removedShortcut_m": 80
+    },
+    {
+      "poiId": "island-bai-dau-dong",
+      "name": "Bãi Đầu Đông",
+      "observedAt": null,
+      "referenceDate": "2026-11-19",
+      "dateRole": "snapshot",
+      "source": "OpenStreetMap: bãi biển chưa đặt tên ở bờ đông nam, khớp vị trí trên sa bàn cũ; dời khoảng 220 m vào bờ vì tâm bãi nằm ngoài mép nước của lưới cao độ",
+      "rights": "© OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright",
+      "verifiedBy": null,
+      "confidence": "osm-unnamed",
+      "accuracy_m": null,
+      "gateVerified": false,
+      "shift_m": 220,
+      "status": "display_only",
+      "namePending": true,
+      "anchor": null,
+      "displayPin": [
+        107.96012,
+        21.37266
+      ],
+      "gate": null,
+      "parkingGame": [
+        107.95683,
+        21.37271
+      ],
+      "walkStartGame": [
+        107.95683,
+        21.37271
+      ],
+      "walkTargetGame": [
+        107.96012,
+        21.37266
+      ],
+      "airGap_m": 341,
+      "autoFromPort_m": 4459,
+      "removedShortcut_m": 438
+    },
+    {
+      "poiId": "island-truong-vinh-thuc",
+      "name": "Trường TH&THCS Vĩnh Thực",
+      "observedAt": null,
+      "referenceDate": "2026-11-15",
+      "dateRole": "project_confirmation",
+      "source": "Thầy xác nhận đúng vị trí thực địa ngày 15/11/2026: Plus Code 9W9X+R2V, Vĩnh Thực, Quảng Ninh (đầy đủ 7PH99W9X+R2V); tọa độ tâm ô Plus Code",
+      "rights": "Hồ sơ dự án, cần kiểm tra quyền trước khi tái sử dụng",
+      "verifiedBy": "giáo viên, ghim dự án",
+      "confidence": "confirmed",
+      "accuracy_m": null,
+      "gateVerified": false,
+      "shift_m": 0,
+      "status": "reference",
+      "namePending": false,
+      "anchor": [
+        107.947546875,
+        21.3696125
+      ],
+      "displayPin": [
+        107.947546875,
+        21.3696125
+      ],
+      "gate": null,
+      "parkingGame": [
+        107.94752,
+        21.3698
+      ],
+      "walkStartGame": [
+        107.94752,
+        21.3698
+      ],
+      "walkTargetGame": [
+        107.947546875,
+        21.3696125
+      ],
+      "airGap_m": 21,
+      "autoFromPort_m": 3115,
+      "removedShortcut_m": 0
+    },
+    {
+      "poiId": "island-bai-ben-hen",
+      "name": "Bãi Bến Hèn",
+      "observedAt": null,
+      "referenceDate": "2026-11-18",
+      "dateRole": "project_confirmation",
+      "source": "Thầy khoanh vị trí trên bản đồ ngày 18/11/2026 (lần 2: bờ cát phía nam, ngay dưới ghim cũ); tọa độ chiếu từ điểm khoanh xuống lưới địa hình, dời 25 m vào bờ cho ghim đứng trên cát",
+      "rights": "Hồ sơ dự án, cần kiểm tra quyền trước khi tái sử dụng",
+      "verifiedBy": "giáo viên, ghim dự án",
+      "confidence": "confirmed",
+      "accuracy_m": null,
+      "gateVerified": false,
+      "shift_m": 25,
+      "status": "display_only",
+      "namePending": false,
+      "anchor": null,
+      "displayPin": [
+        107.92293,
+        21.3627
+      ],
+      "gate": null,
+      "parkingGame": [
+        107.92302,
+        21.36361
+      ],
+      "walkStartGame": [
+        107.92302,
+        21.36361
+      ],
+      "walkTargetGame": [
+        107.92293,
+        21.3627
+      ],
+      "airGap_m": 101,
+      "autoFromPort_m": 5477,
+      "removedShortcut_m": 805
+    },
+    {
+      "poiId": "island-den-le-ba-duc",
+      "name": "Đền thờ Tướng quân Lê Bá Đức",
+      "observedAt": null,
+      "referenceDate": "2026-11-18",
+      "dateRole": "project_confirmation",
+      "source": "Thầy khoanh vị trí trên bản đồ ngày 18/11/2026 (phía đông Bãi Bến Hèn); tọa độ chiếu từ điểm khoanh xuống lưới địa hình",
+      "rights": "Hồ sơ dự án, cần kiểm tra quyền trước khi tái sử dụng",
+      "verifiedBy": "giáo viên, ghim dự án",
+      "confidence": "confirmed",
+      "accuracy_m": null,
+      "gateVerified": false,
+      "shift_m": 0,
+      "status": "reference",
+      "namePending": true,
+      "anchor": [
+        107.92794,
+        21.3655
+      ],
+      "displayPin": [
+        107.92794,
+        21.3655
+      ],
+      "gate": null,
+      "parkingGame": [
+        107.9231,
+        21.36565
+      ],
+      "walkStartGame": [
+        107.9231,
+        21.36565
+      ],
+      "walkTargetGame": [
+        107.92794,
+        21.3655
+      ],
+      "airGap_m": 502,
+      "autoFromPort_m": 5251,
+      "removedShortcut_m": 514
+    }
+  ],
+  "sha256": {
+    "src/education/island-roads.json": "09362fa8f0e072398cbe3669baad1e79668919bc8af7b7d4e26d38bf259c2bac",
+    "src/education/island-frame.json": "43dcc215d63a68b8a103f749bfabec3d854eab9391acc00132fbc334c201bdb5",
+    "src/education/island-places.json": "461d46696ee39db11ff9a99a9044b41153ec40beee45c46d877d2b629974bdd1",
+    "src/education/island-shore-2026.json": "27d07f7b67a7a1893bedcba2748bd4dea7d995710908c38c5b481124030a961e",
+    "src/education/island-road-lines.json": "1f2698a4106164a0b2d75cedd2d20f200393bbd25d8a51ba460338350ba606f6",
+    "public/terrain/vinh-thuc.f32": "31c7788dadb26e901f4d06f3957868f7083ddb3dd4538ccd53f5c9150547966c"
+  }
+}

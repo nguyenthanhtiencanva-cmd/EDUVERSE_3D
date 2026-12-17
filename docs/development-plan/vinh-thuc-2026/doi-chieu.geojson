@@ -1,0 +1,309 @@
+{
+  "type": "FeatureCollection",
+  "name": "Vinh Thuc 2026 - doi chieu ghim va loi tu sinh",
+  "attribution": "© OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright · EDUVERSE_3D cb2542e",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT01",
+        "poi_id": "island-cang-van-gia",
+        "label": "Cảng Vạn Gia",
+        "status": "osm",
+        "source": "OpenStreetMap: bến phà amenity=ferry_terminal tên Vạn Gia",
+        "snapshot": "cb2542e",
+        "kind": "game_pin",
+        "surveyed": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          107.94538,
+          21.39299
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT01",
+        "poi_id": "island-cang-van-gia",
+        "label": "Cảng Vạn Gia",
+        "status": "needs_review",
+        "source": "client/src/world/roam/island.js",
+        "snapshot": "cb2542e",
+        "kind": "game_link",
+        "surveyed": false,
+        "approx_m": 80
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            107.94481,
+            21.3925
+          ],
+          [
+            107.94538,
+            21.39299
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT02",
+        "poi_id": "island-bai-ben-hen",
+        "label": "Bãi Bến Hèn",
+        "status": "confirmed",
+        "source": "Thầy khoanh vị trí trên bản đồ ngày 18/11/2026 (lần 2: bờ cát phía nam, ngay dưới ghim cũ); tọa độ chiếu từ điểm khoanh xuống lưới địa hình, dời 25 m vào bờ cho ghim đứng trên cát",
+        "snapshot": "cb2542e",
+        "kind": "game_pin",
+        "surveyed": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          107.92293,
+          21.3627
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT02",
+        "poi_id": "island-bai-ben-hen",
+        "label": "Bãi Bến Hèn",
+        "status": "needs_review",
+        "source": "client/src/world/roam/island.js",
+        "snapshot": "cb2542e",
+        "kind": "game_link",
+        "surveyed": false,
+        "approx_m": 805
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            107.92318,
+            21.3709
+          ],
+          [
+            107.92271828,
+            21.36363375
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT03",
+        "poi_id": "island-bai-dau-dong",
+        "label": "Bãi Đầu Đông",
+        "status": "osm-unnamed",
+        "source": "OpenStreetMap: bãi biển chưa đặt tên ở bờ đông nam, khớp vị trí trên sa bàn cũ; dời khoảng 220 m vào bờ vì tâm bãi nằm ngoài mép nước của lưới cao độ",
+        "snapshot": "cb2542e",
+        "kind": "game_pin",
+        "surveyed": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          107.96012,
+          21.37266
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT03",
+        "poi_id": "island-bai-dau-dong",
+        "label": "Bãi Đầu Đông",
+        "status": "needs_review",
+        "source": "client/src/world/roam/island.js",
+        "snapshot": "cb2542e",
+        "kind": "game_link",
+        "surveyed": false,
+        "approx_m": 438
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            107.95976,
+            21.37708
+          ],
+          [
+            107.95924712,
+            21.37315166
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT04",
+        "poi_id": "island-hai-dang",
+        "label": "Hải đăng Vĩnh Thực",
+        "status": "osm",
+        "source": "OpenStreetMap: công trình man_made=lighthouse tên Hải đăng Vĩnh Thực",
+        "snapshot": "cb2542e",
+        "kind": "game_pin",
+        "surveyed": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          108.00246,
+          21.39623
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT04",
+        "poi_id": "island-hai-dang",
+        "label": "Hải đăng Vĩnh Thực",
+        "status": "needs_review",
+        "source": "client/src/world/roam/island.js",
+        "snapshot": "cb2542e",
+        "kind": "game_link",
+        "surveyed": false,
+        "approx_m": 49
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            108.00201,
+            21.39636
+          ],
+          [
+            108.00246,
+            21.39623
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT05",
+        "poi_id": "island-truong-vinh-thuc",
+        "label": "Trường TH&THCS Vĩnh Thực",
+        "status": "confirmed",
+        "source": "Thầy xác nhận đúng vị trí thực địa ngày 15/11/2026: Plus Code 9W9X+R2V, Vĩnh Thực, Quảng Ninh (đầy đủ 7PH99W9X+R2V); tọa độ tâm ô Plus Code",
+        "snapshot": "cb2542e",
+        "kind": "game_pin",
+        "surveyed": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          107.947546875,
+          21.3696125
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT06",
+        "poi_id": "island-campus-vinh-trung",
+        "label": "Phân hiệu Vĩnh Trung",
+        "status": "confirmed",
+        "source": "Hồ sơ dự án, thầy đã xác nhận trên bản thử 14/11/2026",
+        "snapshot": "cb2542e",
+        "kind": "game_pin",
+        "surveyed": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          107.9043412,
+          21.3712629
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT06",
+        "poi_id": "island-campus-vinh-trung",
+        "label": "Phân hiệu Vĩnh Trung",
+        "status": "needs_review",
+        "source": "client/src/world/roam/island.js",
+        "snapshot": "cb2542e",
+        "kind": "game_link",
+        "surveyed": false,
+        "approx_m": 59
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            107.90427,
+            21.37073
+          ],
+          [
+            107.9043412,
+            21.3712629
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT07",
+        "poi_id": "island-den-le-ba-duc",
+        "label": "Đền thờ Tướng quân Lê Bá Đức",
+        "status": "confirmed",
+        "source": "Thầy khoanh vị trí trên bản đồ ngày 18/11/2026 (phía đông Bãi Bến Hèn); tọa độ chiếu từ điểm khoanh xuống lưới địa hình",
+        "snapshot": "cb2542e",
+        "kind": "game_pin",
+        "surveyed": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          107.92794,
+          21.3655
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "VT07",
+        "poi_id": "island-den-le-ba-duc",
+        "label": "Đền thờ Tướng quân Lê Bá Đức",
+        "status": "needs_review",
+        "source": "client/src/world/roam/island.js",
+        "snapshot": "cb2542e",
+        "kind": "game_link",
+        "surveyed": false,
+        "approx_m": 514
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            107.92848,
+            21.37012
+          ],
+          [
+            107.92794,
+            21.3655
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,4 +1,6 @@
-import {beaches,dist,scale,sites,roads} from './island.js';
+import {coastalLots,coastalTrees,lighthouse} from './coastLife.js';
+import {placeRoadside} from './benHen.js';
+import {beaches,dist,scale,sites,roads,port,terrace} from './island.js';
 import {market,cafe,nightMarket,stalls} from './islandLife.js';
 import {fitHome} from './household.js';
 import houses from '../../education/island-houses.json' with {type:'json'};
@@ -12,6 +14,8 @@ function next(p,yaw,d){
 }
 export function populate(land){
   const chunks=new Map(),quays=stalls();
+  land.quay={type:'quay',x:port.x+7.55,z:port.z+3.22,yaw:0,width:8.7,length:4.95,radius:4.9};
+  quays.push(land.quay);
   land.nearby=p=>{
     const id=code(p.x,p.z),result=[];
     for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
@@ -25,13 +29,18 @@ export function populate(land){
     const h=land.height(x,z);
     if((type==='tree'||type==='palm')&&dist({x,z},nightMarket)<8.7)return;
     if(type==='tree'&&(dist({x,z},market)<4.5||dist({x,z},cafe)<4.5))return;
-    if(h<.82||land.road(x,z)<radius+3.85)return;
+    if(h<(type==='granite'?.12:.82)||land.road(x,z)<radius+3.85)return;
     const house=type.startsWith('house');
     // Chừa lối từ bãi đỗ qua cát tới mép nước, kể cả nhánh đi về ca nô.
-    for(const b of beaches){
+    for(const b of sites){
+      if(b.kind!=='beach'&&b.kind!=='temple')continue;
       const u=(x-b.x)*Math.cos(b.yaw)-(z-b.z)*Math.sin(b.yaw);
       const v=(x-b.x)*Math.sin(b.yaw)+(z-b.z)*Math.cos(b.yaw);
-      if(v>-25-radius&&v<20+radius&&Math.abs(u)<4+radius)return;
+      // Chừa chỗ đi bộ đến điểm dừng, không đắp mặt đường.
+      const dx=b.stop.x-b.x,dz=b.stop.z-b.z;
+      const k=Math.max(0,Math.min(1,((x-b.x)*dx+(z-b.z)*dz)/(dx*dx+dz*dz)));
+      if(Math.hypot(x-b.x-k*dx,z-b.z-k*dz)<radius+1.6)return;
+      if(b.kind==='beach'&&v>-25-radius&&v<20+radius&&Math.abs(u)<4+radius)return;
     }
     const obj={type,x,z,h,size,yaw,radius};
     if(house){
@@ -50,13 +59,16 @@ export function populate(land){
     chunks.get(k).push(obj);
     return obj;
   }
+  land.tower=add('tower',terrace.x,terrace.z,.84,0,3.91);
+  if(!land.tower)throw Error('Kiểm tra lại mặt bằng chân tháp');
+  coastalLots(land,add);
   for(const s of sites){
-    if(s.kind==='beach')continue;
-    const tower=s.kind==='lighthouse';
+    if(s.kind==='beach'||s===lighthouse)continue;
+
     for(let i=0;i<36;i++){
       const a=(i%12)*Math.PI/6;
       const q=next(s,a,13+Math.floor(i/12)*4);
-      if(add(tower?'tower':'house0',q.x,q.z,tower?1:1.18,a+Math.PI,tower?3.34:6.1))break;
+      if(add('house0',q.x,q.z,1.18,a+Math.PI,6.1))break;
     }
   }
   function garden(h){
@@ -76,12 +88,14 @@ export function populate(land){
       const d=land.road(q.x,q.z);
       if(d<best){best=d;yaw=angle;}
     }
-    for(const extra of [0,3,6,9]){
+    for(const extra of [0,3,6,9,12,15]){
       const lot=next(p,yaw,-extra);
       const home=add('house'+t%3,lot.x,lot.z,size,yaw,5.08*size);
       if(home){garden(home);break;}
     }
   }
+  placeRoadside(land,add);
+  coastalTrees(land,add);
   for(const s of beaches){
     for(let i=-6;i<=6;i++){
       if(!i)continue;
@@ -93,7 +107,7 @@ export function populate(land){
       }
     }
   }
-  for(const path of roads)for(let i=4;i<path.length;i+=6){
+  for(const path of roads)if(path.kind==='main')for(let i=4;i<path.length;i+=6){
     const p=path[i];
     if(p.h>4.3)continue;
     const a=Math.atan2(p.x-path[i-1].x,p.z-path[i-1].z)+(i%4?1:-1)*Math.PI/2;

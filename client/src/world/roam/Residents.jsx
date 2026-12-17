@@ -14,6 +14,8 @@ import {dist} from './island';
 import {yard,routine,floorAt} from './household';
 import {identityFor,portraits,templeLocks} from './portrait';
 import {flotation} from './marine';
+import {weather} from '../vangia/weather';
+import {shoreWorker} from './coastLife';
 import {turn} from './journey';
 
 const skipper=identityFor(500),seller=identityFor(501);
@@ -54,7 +56,7 @@ function neighbor(source,index){
     mixer.update(dt);
     const voice=chat?lipMotion(chat.id):null;
     const age=chat?time-chat.at:0;
-    const identity=s.skipper?skipper:index===2?seller:s.home?portraits[s.home.family+2]:portraits[index];
+    const identity=s.skipper?skipper:index===2?seller:s.home?(portraits[s.home.family+2]??identityFor(s.home.family)):portraits[index];
     locks?.update(near,identity.tone);
     const mood=chat?.request?'thinking':s.resting?'rest':!chat?'neutral':['poor','unknown','empty'].includes(chat.line)?'thinking':'pleased';
     const detail=voice||{open:chat&&!chat.request&&age<3.9?.56*Math.max(0,Math.sin(age*24)+.45*Math.sin(age*37)):0};
@@ -90,6 +92,14 @@ export function Residents({land,p,quality}){
         actor.position.set(deck.x,wave.y+.79-1.08*wave.pitch,deck.z);
         actor.rotation.set(wave.pitch*.47,b.yaw+.38,wave.roll*.44,'YXZ');
         pose({clip:'Idle',skipper:true},dt,false,false,null,elapsed.current);
+        return;
+      }
+      const worker=i>=pool.length-2&&weather.rain<.62?shoreWorker(land,p,pool.length-i-1):null;
+      if(worker){
+        actor.visible=true;
+        actor.position.set(worker.x,land.height(worker.x,worker.z)+.01,worker.z);
+        actor.rotation.set(0,actor.rotation.y+turn(actor.rotation.y,worker.yaw)*(1-Math.exp(-dt*6)),0);
+        pose(worker,dt,false,dist(p,worker)<5,null,elapsed.current);
         return;
       }
       if(i>=pool.length-4&&nightOpen(p)&&dist(p,nightMarket)<52&&!p.room){

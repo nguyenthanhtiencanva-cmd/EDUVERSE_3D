@@ -50,3 +50,5 @@ assets/thirdparty/
 
 # Trọng số hội thoại MLX cục bộ (hơn 2 GB)
 /.island-ai/
+
+/.geo-cache/

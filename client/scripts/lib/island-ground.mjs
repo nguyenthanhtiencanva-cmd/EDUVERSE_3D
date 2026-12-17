@@ -1,15 +1,16 @@
 /**
  * Mặt đất dùng chung cho các script dựng bản đồ đảo (terrain:build, roadmesh:build, trees:build).
  *
- * Lưới địa hình lấy 1 trong 2 điểm của lưới cao độ Copernicus 30 m (khoảng 60 m mỗi ô), rồi
+ * Lưới địa hình dùng đầy đủ mẫu Copernicus 30 m, hiệu chỉnh ven bờ theo Sentinel-2, rồi
  * "làm êm nền đường": tính một mặt cắt dọc êm cho mạng đường chính và đường phụ (giới hạn độ dốc),
  * sau đó kéo các đỉnh lưới gần đường về cao độ của mặt cắt đó. Nhờ dùng chung module này,
  * địa hình, mặt đường và cây cùng đứng trên một mặt đất.
  */
 import fs from 'node:fs';
-import { GEO_EXTENT, GEO_ORIGIN } from '../../src/world/geo.js';
+import { GEO_EXTENT, METERS_PER_UNIT, lonLatToWorld, worldToLonLat } from '../../src/world/geo.js';
+import {shoreDistance,coastalHeight} from '../../src/world/coast2026.js';
 
-export const STEP = 2;
+export const STEP = 1;
 const MAX_GRADE = 0.1; // Độ dốc dọc tối đa của đường: 10%
 const ROAD_FLOOR = 1.8; // Mặt đường không thấp hơn 1,8 m so với mực nước (đắp đê qua đầm, bãi)
 const CARVE_FULL = 15; // Trong 15 m quanh tim đường: nền theo hẳn cao độ đường
@@ -34,10 +35,17 @@ for (let r = 0; r < rows; r++) {
 }
 
 // Đổi kinh độ, vĩ độ sang mét quanh gốc tọa độ của cảnh (x Đông, z Nam), khớp lonLatToWorld.
-const M_PER_DEG_LAT = 110574;
-const M_PER_DEG_LON = 111320 * Math.cos((GEO_ORIGIN.latitude * Math.PI) / 180);
-export const toMeters = (lon, lat) => [(lon - GEO_ORIGIN.longitude) * M_PER_DEG_LON, -(lat - GEO_ORIGIN.latitude) * M_PER_DEG_LAT];
-export const toLonLat = (x, z) => [GEO_ORIGIN.longitude + x / M_PER_DEG_LON, GEO_ORIGIN.latitude - z / M_PER_DEG_LAT];
+export const toMeters = (lon,lat)=>lonLatToWorld(lon,lat).map(v=>v*METERS_PER_UNIT);
+export const toLonLat = (x,z)=>worldToLonLat(x/METERS_PER_UNIT,z/METERS_PER_UNIT);
+const [x0,z0]=toMeters(grid.west,grid.north);
+const [x1,z1]=toMeters(grid.east,grid.south);
+const M_PER_DEG_LON=(x1-x0)/(grid.east-grid.west);
+const M_PER_DEG_LAT=(z1-z0)/(grid.north-grid.south);
+for(let r=0;r<rows;r++)for(let c=0;c<columns;c++){
+  const d=shoreDistance(x0+(x1-x0)*c/(columns-1),z0+(z1-z0)*r/(rows-1));
+  const k=r*columns+c;
+  rawHeights[k]=coastalHeight(rawHeights[k],d);
+}
 
 const gridU = (lon) => ((lon - grid.west) / (grid.east - grid.west)) * ((grid.width - 1) / STEP);
 const gridV = (lat) => ((grid.north - lat) / (grid.north - grid.south)) * ((grid.height - 1) / STEP);

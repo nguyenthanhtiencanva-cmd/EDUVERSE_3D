@@ -25,7 +25,7 @@ export function createJourney(start,hour=8){
   const bike={x:site.stop.x,z:site.stop.z,yaw,roll:0,lean:0,steer:0};
   const p={bike,boats:flotilla(),craft:null,traffic:[],wakes:[],suit:walk,mode:walk?'foot':'bike',...(walk?offset(site,yaw,-4):{x:bike.x,z:bike.z}),
     yaw,facing:yaw,pitch:.12,speed:0,immersion:0,dive:false,hour,seconds:0,clock:cycle(hour),
-    target,line,auto:false,view:false,paused:false,fast:false,notice:'',noticeUntil:0};
+    target,line,auto:false,view:false,paused:start==='ban-do',fast:false,notice:'',noticeUntil:0};
   if(start==='ca-no')embark(p,p.boats[0]);
   return p;
 }
@@ -35,6 +35,9 @@ export function notify(p,text){
 export function navigate(p,target){
   p.target=target;
   p.line=route(p.bike,target);
+  if(p.mode==='bike'&&p.line.length&&dist(p,p.line[0])>6){
+    p.auto=false;notify(p,'Hãy quay về đường chính hoặc đường nhánh để dẫn đường');return;
+  }
   p.auto=p.mode==='bike'&&p.line.length>0;
   if(!p.auto)notify(p,'Quay lại xe để dùng dẫn đường');
 }
@@ -47,8 +50,9 @@ export function toggleBike(p,land){
     if(!exit){notify(p,'Dịch xe ra chỗ trống để xuống');return;}
     p.mode='foot';p.speed=0;p.auto=false;
     const site=closest(p,beaches);
-    if(dist(p,site)<26)p.yaw=bearing(p,site);
     Object.assign(p,exit);
+    if(dist(p,p.target.stop)<3&&dist(p,p.target)>2)p.yaw=bearing(p,p.target);
+    else if(dist(p,site)<26)p.yaw=bearing(p,site);
   }else{
     if(dist(p,p.bike)>3.3){notify(p,'Đi về biểu tượng xe trên bản đồ');return;}
     if(land.height(p.bike.x,p.bike.z)<p.clock.tide-.25){notify(p,'Chờ thủy triều rút');return;}
@@ -58,7 +62,10 @@ export function toggleBike(p,land){
   p.facing=p.yaw;p.view=false;p.noticeUntil=0;
 }
 function advanceRoute(p,dt,wet){
-  let travel=(p.speed=damp(p.speed,15-4*wet,2.1,dt))*dt;
+  const [next,after]=p.line;
+  const bend=next&&after&&dist(p,next)<7?Math.abs(turn(bearing(p,next),bearing(next,after))):0;
+  const limit=next?.kind==='lane'?8:15;
+  let travel=(p.speed=damp(p.speed,limit*(1-.26*wet)/(1+.48*bend),2.1,dt))*dt;
   while(travel>0 && p.line.length){
     const n=p.line[0],d=dist(p,n);
     if(d>.001){
@@ -72,7 +79,7 @@ function advanceRoute(p,dt,wet){
   }
   if(!p.line.length){
     p.auto=false;p.speed=0;
-    notify(p,'Đã đến '+p.target.name+' · F xuống xe');
+    notify(p,dist(p,p.target)>5?'Điểm dừng · F xuống xe, đi bộ tới '+p.target.name:'Đã đến '+p.target.name+' · F xuống xe');
   }
 }
 export function advance(p,land,keys,dt,wet=0){

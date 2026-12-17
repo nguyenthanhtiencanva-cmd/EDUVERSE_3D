@@ -58,7 +58,9 @@ test('Bơi, lặn và bơi về đúng xe tại hai bãi ở cả triều thấp
     step(p,2,'Space');
     assert.ok(p.immersion<.1);
     p.yaw=bearing(p,p.bike);
-    for(let i=0;i<160&&dist(p,p.bike)>2;i++)step(p,.1,'KeyW','ShiftLeft');
+    // Xe dừng ở nút đường, quãng bơi và đi bộ về xe tùy theo từng bãi.
+    const limit=Math.ceil(10*dist(p,p.bike)/3.3)+20;
+    for(let i=0;i<limit&&dist(p,p.bike)>2;i++)step(p,.1,'KeyW','ShiftLeft');
     assert.equal(p.mode,'foot');
     toggleBike(p,land);
     assert.equal(p.mode,'bike');

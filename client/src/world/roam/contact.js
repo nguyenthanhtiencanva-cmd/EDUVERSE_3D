@@ -1,4 +1,5 @@
 // Dựng hình tròn hoặc hộp xoay trong mặt phẳng XZ. Pháp tuyến luôn hướng ra ngoài.
+import {fleet} from './coastLife.js';
 import {mooring} from './fishery.js';
 import {doorPanels} from './islandLife.js';
 import {MathUtils} from 'three';
@@ -66,6 +67,7 @@ export function localContacts(p,land){
   for(const v of p.traffic)nearby.push(v);
   if(p.mode!=='bike')nearby.push({...p.bike,width:.72,length:1.96});
   if(p.haul&&p.immersion<1.1)nearby.push(mooring);
+  if(p.immersion<.85)nearby.push(...fleet);
   if(p.immersion<.85)for(const boat of p.boats)nearby.push(boat);
   solveContacts(p,nearby);
 }

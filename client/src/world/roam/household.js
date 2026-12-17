@@ -44,7 +44,16 @@ export function floorAt(h,q,land){
   return MathUtils.lerp(level,ground,MathUtils.smoothstep(v,3.44,4.47));
 }
 export function visitVillage(p,land,inside){
-  const h=closest(beaches[1].stop,land.homes);
+  // Chọn sân có chỗ lùi máy quay và đủ lối bước vào nhà sau mỗi lần dựng xóm.
+  const open=land.homes.filter(h=>{
+    const start=yard(h,0,7.27);
+    return land.nearby(start).every(o=>{
+      if(o===h)return true;
+      const {u,v}=local(h,o),radius=(o.radius+.4)/h.size;
+      return Math.abs(u)>radius||v<3-radius||v>7.27+3.7/h.size+radius;
+    });
+  });
+  const h=closest(beaches[1].stop,open.length?open:land.homes);
   if(!h)return;
   const yaw=h.yaw+Math.PI;
   Object.assign(p.bike,yard(h,-2.96,5.38),{yaw:h.yaw+Math.PI/2});

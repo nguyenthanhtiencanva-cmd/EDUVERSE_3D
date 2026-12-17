@@ -7,6 +7,7 @@
  * Cây được đặt ở nơi ảnh có màu xanh thực vật, trên đất liền, cách xa đường và địa danh.
  * Đây là cây minh họa theo vùng rừng, không phải vị trí từng cây thật.
  */
+import { coverAt } from '../src/world/coast2026.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -140,7 +141,8 @@ for (let latitude = ISLAND.south; latitude < ISLAND.north; latitude += stepLat) 
     const lat = latitude + (random() - 0.5) * stepLat;
     const ground = terrainHeight(lon, lat);
     if (ground < 3) continue; // Bờ biển, bãi cát, ruộng thấp
-    const green = vegetation(colorAt(lon, lat));
+    const canopy = coverAt(...toSceneMeters(lon,lat));
+    const green = Number.isFinite(canopy) ? Math.min(1,Math.max(0,(canopy-.24)*2)) : vegetation(colorAt(lon, lat));
     if (random() > green * 0.9) continue;
     if (nearRoad(lon, lat) || nearPlace(lon, lat) || nearHouse(lon, lat)) continue;
     const [x, z] = lonLatToWorld(lon, lat);
