@@ -1,6 +1,6 @@
 import React,{memo,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
-import {DoubleSide,Float32BufferAttribute,Object3D,PlaneGeometry,IcosahedronGeometry,Vector3} from 'three';
+import {DoubleSide,Float32BufferAttribute,Object3D,PlaneGeometry} from 'three';
 import {Palms} from '../vangia/PortDetails';
 import {detailBuilder} from '../vangia/detailGeometry';
 import {sandGLSL,sandTrail} from './sand';
@@ -27,9 +27,11 @@ function groundMaterial(shader,u){
   shader.fragmentShader=`${breakGLSL}
     ${sandGLSL}
     varying vec3 loc; varying vec4 surfaceData;
-    uniform sampler2D grain;
+    uniform sampler2D grain,sandColor,sandSlope,sandArm,coarseSand;
+    uniform float sandReady,gravelReady;
     uniform vec4 sandWalk,eastWalk;
-    uniform float tide, seconds, wetness;
+    uniform float tide, seconds, wetness, dusk, night;
+    uniform vec3 horizon, sunDir, glow;
   `+shader.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     float edge=surfaceData.x;
@@ -50,8 +52,22 @@ function groundMaterial(shader,u){
     float fine=texture2D(grain,loc.xz*1.64).g;
     float ribs=sin(loc.y*55.+moss*5.+n*.43);
     vec3 beach=mix(vec3(.78,.587,.34),vec3(.93,.803,.569),moss)*(.62+.42*n+.29*fine+.046*ribs);
-    vec3 soil=mix(grass,beach,sand);
     float submerged=tide-loc.y;
+    // Project the wind ripples along each beach, with coarser grains at the high-water mark.
+    vec2 axis=walk.x==sandWalk.x?vec2(.978,-.208):vec2(.515,-.857);
+    vec2 crossAxis=vec2(-axis.y,axis.x);
+    vec2 beachUV=vec2(dot(loc.xz,axis),dot(loc.xz,crossAxis))/8.6;
+    beachUV+=.09*vec2(moss,n);
+    float photo=coast*sand*sandReady;
+    vec3 dry=texture2D(sandColor,beachUV).rgb;
+    vec2 slope=texture2D(sandSlope,beachUV).rg*2.-1.;
+    vec2 packedSand=texture2D(sandArm,beachUV).rg;
+    vec3 grains=texture2D(coarseSand,loc.xz*.18+vec2(.3,.18)*moss).rgb;
+    float gravel=gravelReady*(.21+.62*smoothstep(.36,.63,n-.086*abs(submerged+.68)));
+    float dune=.86+.27*moss+.09*sin(6.*loc.x+.28*sin(loc.z*7.))*(1.-smoothstep(0.,.4,abs(submerged)));
+    vec3 silica=mix(dry*vec3(2.05,1.92,1.67),grains*vec3(2.32,2.34,2.39),gravel);
+    beach=mix(beach,silica*dune*(.32+.97*packedSand.r),photo);
+    vec3 soil=mix(grass,beach,sand);
     float wash=runUp(loc.xz,seconds)+.092*(n-.5);
     float residue=runUp(loc.xz,seconds-1.32);
     float film=sand*smoothstep(-.92,-.06,submerged+max(wash,residue*.88)+.16*(moss-.5));
@@ -83,18 +99,31 @@ function groundMaterial(shader,u){
     float pathEdge=length(q-toBeach*walkT);
     float footway=(1.-smoothstep(.73,1.94,pathEdge+.51*(moss-.5)))*smoothstep(.02,.36,walkT);
     soil=mix(soil,beach*(.79+.15*n),footway);
-    soil*=mix(vec3(1.),vec3(.39,.32,.27),film);
+    soil*=mix(vec3(1.),vec3(.44,.39,.36),film);
+    float bare=photo*smoothstep(roadWidth+.05,roadWidth+.55,edge);
+    vec2 tiltSand=(axis*slope.x+crossAxis*slope.y)*(.36-.28*film);
+    stone.rg=mix(stone.rg,vec2(.5)+tiltSand+.11*(stone.rg-.5),bare);
+    stone.b=mix(stone.b,packedSand.g,bare);
     soil*=.78+.45*texture2D(grain,loc.xz*.69).a;
     vec2 uv=loc.xz*.092;
     float ripple=texture2D(grain,uv+seconds*.019).b-texture2D(grain,uv.yx-seconds*.026).b;
     soil=mix(soil,soil*vec3(.18,.78,.8)+vec3(.075,.24,.2)*exp(-23.*abs(ripple)),smoothstep(.0,.8,submerged));
     float glass=film*(1.-smoothstep(.02,.16,submerged));
-    soil+=vec3(.086,.102,.118)*glass*(.68+.54*fine)*pow(1.-abs(normalize(cameraPosition-loc).y),2.);
+    soil+=vec3(.105,.156,.21)*glass*(.68+.54*fine)*pow(1.-abs(normalize(cameraPosition-loc).y),2.);
     wet=max(wet,film);
     float trail=1.-smoothstep(.012,.083,abs(submerged+residue+.085*(n-.5)));
     soil+=vec3(.59,.67,.62)*trail*sand*smoothstep(.28,.68,n)*smoothstep(.33,.76,fine);
     if(sand>.2&&distance(cameraPosition,loc)<18.)soil*=1.-sand*.34*footMark(loc.xz);
     diffuseColor.rgb=soil*(.73+.53*stone.a)*(1.-.29*wetness);
+  `);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 looking=normalize(cameraPosition-loc);
+    vec3 skyRay=reflect(-looking,normalize(vec3((stone.r-.5)*.3,1.,(stone.g-.5)*.3)));
+    float sheen=pow(1.-clamp(looking.y,0.,1.),3.)*glass;
+    float sun=pow(max(0.,dot(skyRay,sunDir)),115.);
+    outgoingLight=mix(outgoingLight,horizon*(.57+.19*dusk),sheen*.59);
+    outgoingLight+=glow*glass*sun*(.29+.8*sheen)*(1.-night)*(1.-wetness);
+    #include <opaque_fragment>
   `);
   relief(shader,u,'mix(.94,.21,wet)','mix(stone.b+.12,.13+.17*stone.b,wet)');
 }
@@ -129,27 +158,7 @@ function building(type){
   if(type==='netRack')netRack({box,rod,quad});
   else if(type==='granite')granite({tri});
   else if(type==='gear')gear({box,rod});
-  else if(type==='tree'){
-    // Chùm tán lệch nhau, nhiều sắc lá theo hướng và độ cao. Dùng chung lưới giữa các cây.
-    const crown=new IcosahedronGeometry(1,1),v=crown.attributes.position;
-    rod([0,-1,0],[0,4,0],.32,'#674931',.13);
-    for(let i=0;i<6;i++){
-      const a=i*2.4,r=i===5?0:1.38,h=i===5?5.31:3.32+.58*Math.sin(i*4);
-      const x=r*Math.sin(a),z=r*Math.cos(a);
-      rod([0,1.36,0],[x,h,z],.14,'#705334',.05,4);
-      const at=j=>{
-        const q=new Vector3().fromBufferAttribute(v,j);
-        q.multiplyScalar(1.63+.38*Math.sin(20*q.x+32*q.y-14*q.z+i*5));
-        return [q.x+x,h+q.y*.91,q.z+z];
-      };
-      for(let j=0;j<v.count;j+=3){
-        const g=at(j),f=at(j+1),e=at(j+2);
-        const y=(g[1]+f[1]+e[1])/3-h+.48*Math.sin(j*3+i);
-        tri(g,f,e,y<-.3?'#234b35':y<.33?'#365d32':y<.86?'#557833':'#769345');
-      }
-    }
-    crown.dispose();
-  }else if(type.startsWith('distant')){
+  else if(type.startsWith('distant')){
     const k=Number(type.at(-1));
     box(0,1.21,0,7.02,4.42,5.21,['#f3dcac','#c1dbd1','#edd1b5'][k]);
     if(k===2)box(0,3.58,0,7.6,.39,7.23,trim);
@@ -266,7 +275,7 @@ export function Landscape({land,p,u,quality}){
     {Object.entries(items).map(([type,list])=>!list.length?null:
       type==='casuarina'?<BeachGrove key={type} items={list} u={u} quality={quality}/>:
       ['shrubs','grass'].includes(type)?<Understory key={type} items={list} type={type} u={u}/>:
-      ['canopy','banana','bamboo'].includes(type)?<Foliage key={type} items={list} type={type} u={u}/>:
+      ['canopy','tree','banana','bamboo'].includes(type)?<Foliage key={type} items={list} type={type} u={u}/>:
       <Instances key={type} items={list} type={type} u={u}/>)}
     {nearPalms.length>0&&<Palms low={false} spots={nearPalms}/>}
     {palms.length>0&&<Palms low spots={palms}/>}

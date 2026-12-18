@@ -31,10 +31,10 @@ function leafSprig(){
   for(let i=0;i<8;i++)twig(256,259,i*.785,68,3);
   const map=new CanvasTexture(c);map.colorSpace=SRGBColorSpace;return map;
 }
-function canopy(){
+function canopy(far){
   const leaves=[],normals=[],uv=[];
   const {rod,finish}=detailBuilder();
-  for(let j=0;j<6;j++){
+  for(let j=0;j<(far?0:6);j++){
     const a=2.4*j;
     rod([.033,.71,0],[.58*Math.cos(a),-.054,.58*Math.sin(a)],.121,'#614631',.055,5);
   }
@@ -43,11 +43,14 @@ function canopy(){
     const a=i*2.4,r=i===7?0:1.77+.46*Math.cos(i*5);
     const x=r*Math.sin(a),z=r*Math.cos(a),y=i===7?5.89:3.46+1.56*(i%3)/2;
     const fork=[x*.57,2.84+.16*(i%4),z*.57];
-    rod([.048,1.46+.16*(i%4),.05],fork,.145,'#6d5238',.094);
-    rod(fork,[x,y,z],.094,'#705438',.026,5);
-    for(let k=0;k<5;k++){
+    if(far)rod([.048,1.76,.05],[x,y,z],.127,'#624f39',.04,3);
+    else{
+      rod([.048,1.46+.16*(i%4),.05],fork,.145,'#6d5238',.094);
+      rod(fork,[x,y,z],.094,'#705438',.026,5);
+    }
+    for(let k=0;k<(far?2:5);k++){
       const b=a+k*2.4,s=Math.sin(b),c=Math.cos(b),tilt=k===4?1.21:.21+.37*Math.cos(i*2+k);
-      const w=1.67+.23*Math.sin(i*65+k);
+      const w=(far?2.04:1.69)+.34*Math.sin(i*65+k);
       for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
         leaves.push(x+.51*s+w*(u*c+v*s*Math.sin(tilt)),y+.53*Math.sin(k*12+i)+v*w*Math.cos(tilt),z+.51*c+w*(-u*s+v*c*Math.sin(tilt)));
         normals.push(.38*s,.88+.08*v,.38*c);uv.push((u+1)/2,(v+1)/2);
@@ -62,7 +65,7 @@ function wind(s,u){
   s.uniforms.sunDir=u.sunDir;s.uniforms.night=u.night;
   s.fragmentShader='uniform vec3 sunDir;uniform float night;varying float depthTint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
-    diffuseColor.rgb*=vec3(.66,.81,.62)*depthTint;
+    diffuseColor.rgb*=vec3(.56,.74,.58)*depthTint;
   `).replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
     vec3 toward=normalize(mat3(viewMatrix)*sunDir);
@@ -72,13 +75,17 @@ function wind(s,u){
   s.uniforms.seconds=u.seconds;s.uniforms.rainfall=u.rainfall;
   s.vertexShader='varying float depthTint;uniform float seconds,rainfall;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    depthTint=(.67+.5*smoothstep(2.1,6.6,position.y))*(.96+.16*sin(instanceMatrix[3].z*7.3));
+    float variation=sin(instanceMatrix[3].z*7.3);
+    float tips=smoothstep(2.1,6.6,position.y);
+    depthTint=(.53+.54*tips)*(.91+.23*variation);
+    transformed.xz*=1.+.11*variation;
+    transformed.y+=tips*(.55*variation+.29*sin(dot(position.xz,vec2(1.25,1.61))));
     float a=seconds*1.62+instanceMatrix[3].x*.25+position.z*.42;
     transformed.z+=.055*cos(a*1.48+position.y)*smoothstep(2.,6.,position.y);
     transformed.x+=smoothstep(1.3,6.,position.y)*(.092+.12*rainfall)*(sin(a)+.42*cos(2.4*a));
   `);
 }
-function Place({items,geo,mat,matrix,children}){
+function Place({items,geo,mat,matrix,children,shadow=true}){
   const ref=useRef();
   useLayoutEffect(()=>{
     const o=new Object3D();
@@ -90,7 +97,7 @@ function Place({items,geo,mat,matrix,children}){
     ref.current.instanceMatrix.needsUpdate=true;
     ref.current.computeBoundingSphere();
   },[items,matrix]);
-  return <instancedMesh ref={ref} args={[geo,mat,items.length]} castShadow receiveShadow>{children}</instancedMesh>;
+  return <instancedMesh ref={ref} args={[geo,mat,items.length]} castShadow={shadow} receiveShadow>{children}</instancedMesh>;
 }
 function Garden({type,items}){
   const {scene}=useGLTF(type==='banana'?MODEL_URLS.cayChuoi:MODEL_URLS.cayTre);
@@ -101,12 +108,13 @@ function Garden({type,items}){
   return <Place items={items} geo={mesh.geometry} mat={mesh.material} matrix={mesh.matrixWorld}/>;
 }
 export function Foliage({items,type,u}){
-  const tree=useMemo(()=>type==='canopy'?canopy():null,[type]);
+  const far=type==='tree';
+  const tree=useMemo(()=>type==='canopy'||far?canopy(far):null,[type,far]);
   useLayoutEffect(()=>()=>{if(tree)Object.values(tree).forEach(o=>o.dispose());},[tree]);
   if(!tree)return <Garden type={type} items={items}/>;
   return <>
-    <Place items={items} geo={tree.trunk}><meshStandardMaterial vertexColors roughness={.96}/></Place>
-    <Place items={items} geo={tree.geo}><meshStandardMaterial map={tree.map} roughness={.8} alphaTest={.49}
+    <Place items={items} geo={tree.trunk} shadow={!far}><meshStandardMaterial vertexColors roughness={.96}/></Place>
+    <Place items={items} geo={tree.geo} shadow={!far}><meshStandardMaterial map={tree.map} color={far?'#a9cabc':'#ffffff'} roughness={.95} alphaTest={far?.39:.44}
       side={DoubleSide} onBeforeCompile={s=>wind(s,u)}/></Place>
   </>;
 }

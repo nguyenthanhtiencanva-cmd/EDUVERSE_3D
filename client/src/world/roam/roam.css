@@ -117,3 +117,5 @@
 .isle .route-guide i{position:absolute;bottom:0;left:0;height:4px;background:#ffc964}
 @media(max-width:900px){.isle .route-guide{top:93px;left:auto;right:7px;transform:none;min-width:0;padding:6px 9px 9px}}
 @media(max-height:520px){.isle .route-guide{display:none}}
+.isle .scenic-return{position:absolute;top:14px;right:14px;font-size:12px;padding:6px 12px;background:#0d242a9e;backdrop-filter:blur(6px)}
+.isle .scenic-return:focus-visible{outline:2px solid white}

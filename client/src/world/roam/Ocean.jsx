@@ -1,7 +1,8 @@
 import React,{useLayoutEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {BackSide,Color,DoubleSide,Object3D,Vector4} from 'three';
-import {atmosphereGLSL,PORT_LIGHT,skyFragment,skyVertex} from '../vangia/atmosphere';
+import {atmosphereGLSL,PORT_LIGHT,skyVertex} from '../vangia/atmosphere';
+import {islandSky,coastSky} from './coastalLight';
 import {tidalMirror} from './reflection';
 import {weather} from '../vangia/weather';
 import {Weather} from '../vangia/Weather.jsx';
@@ -51,6 +52,7 @@ uniform int guestCount;
 uniform sampler2D mirrorMap;
 uniform mat4 mirrorMatrix;
 ${atmosphereGLSL}
+${coastSky}
 ${surfGLSL}
 ${wake}
 void main(){
@@ -82,24 +84,34 @@ void main(){
   float steep=crest(phase+.17)-crest(phase-.17);
   n+=surf*clamp(slope*4.2,vec2(-1.),vec2(1.))*steep*2.8;
   n+=.26*surf*(texture2D(grain,uv*.29+shoreDir*.11*sin(1.2*seconds)).rg-.5);
-  vec3 norm=normalize(vec3(.49*n.x,1.,.49*n.y));
+  // Cross-wind ripples stay visible past the mirror's usable range.
+  vec2 capillary=texture2D(grain,uv*vec2(.155,.52)+vec2(.042,-.16)*seconds).rg-.5;
+  vec2 chop=texture2D(grain,uv*vec2(.019,.058)-vec2(.006,.022)*seconds).rg-.5;
+  n+=.6*capillary+.86*chop;
+  n+=.068*vec2(sin(1.36*uv.y+.65*uv.x+seconds*1.74),cos(.85*uv.x-1.4*uv.y+seconds*1.97));
+  vec3 norm=normalize(vec3(.6*n.x,1.,.6*n.y));
   vec3 r=reflect(-view,norm);
   float f=pow(1.-clamp(dot(view,norm),0.,1.),4.);
   float glint=pow(max(0.,dot(r,sunDir)),265.);
-  vec3 c=mix(deep*vec3(.52,1.56,1.67),skyLight(r),.065+.53*f);
-  vec3 shallow=mix(vec3(.12,.53,.46),vec3(.018,.298,.33),smoothstep(.15,3.6,depth));
-  c=mix(c,shallow*(1.-.87*night)*(1.-.49*cloudCover),.73*(1.-smoothstep(2.,5.6,depth))*(1.-f));
+  float light=(1.-.87*night)*(1.-.57*cloudCover);
+  vec3 sea=deep*vec3(.34,.92,1.46)*(.82+.31*chop.x);
+  vec3 shallow=mix(vec3(.092,.514,.409),vec3(.004,.228,.235),smoothstep(.1,3.9,depth));
+  sea=mix(sea,shallow*light,1.-smoothstep(1.85,5.7,depth));
+  vec3 sky=coastalSky(vec3(r.x,abs(r.y),r.z));
+  vec3 c=mix(sea,sky,.038+.32*f);
   if(mirrorWeight>.01&&below<.5){
     vec4 ref=mirrorMatrix*vec4(pos.x,tide,pos.z,1.);
     vec2 coord=ref.xy/max(.001,ref.w)+n*vec2(.069,.14)*(1.+rainfall*.37);
     vec2 edge=min(coord,1.-coord);
     float border=smoothstep(.0,.055,min(edge.x,edge.y));
     vec3 reflected=texture2D(mirrorMap,clamp(coord,.001,.999)).rgb;
-    float film=.21+.46*f;
+    float film=.14+.41*f;
     c=mix(c,reflected,mirrorWeight*border*film*(1.-smoothstep(84.,196.,d)));
   }
-  c+=glow*glint*(1.-cloudCover)*(3.1-night*2.);
-  c=mix(c,horizon,smoothstep(65.,319.,d));
+  c+=glow*(glint*4.6+.62*pow(max(0.,dot(r,sunDir)),63.))*(1.-cloudCover)*(1.-.92*night);
+  vec3 distant=mix(deep*vec3(.72,.96,1.53),horizon,.13+.45*cloudCover+.19*dusk);
+  c=mix(c,distant,.81*smoothstep(29.,242.,d));
+  c=mix(c,horizon,(.24+.54*cloudCover)*smoothstep(230.,490.,d));
   vec2 flow=uv+shoreDir*(.25*sin(phase)-.15*cos(phase));
   float lace=texture2D(grain,flow*.37+seconds*.036).b;
   float speckle=texture2D(grain,uv*.14-seconds*.077).a;
@@ -111,11 +123,17 @@ void main(){
   float fringe=1.-smoothstep(.03,.27,abs(actual+.23*(lace-.5)));
   float filaments=1.-smoothstep(.018,.129,abs(bubbles-.49));
   float streaks=smoothstep(.39,.72,.65*lace+.22*filaments+.29*speckle);
-  foam=max(foam,max(fringe,broken)*(.24+.73*streaks)+churn*.37*filaments);
+  float froth=texture2D(grain,flow*.67+vec2(.073,-.14)*seconds).b;
+  float holes=smoothstep(.34,.63,.57*froth+.43*bubbles);
+  foam=max(foam,max(fringe,broken)*(.14+.86*streaks)*(.38+.62*holes)+churn*.47*filaments);
+  foam+=.37*fringe*smoothstep(.33,.57,lace);
   c+=vec3(.016,.146,.106)*broken*(1.-night)*(1.-cloudCover);
-  c=mix(c,vec3(.83,1.,.98)*(1.-.68*night),foam);
+  c=mix(c,vec3(.86,.96,.94)*(1.-.86*night-.12*cloudCover),min(foam,1.));
   if(below>.5)c=mix(vec3(.31,.83,.71)*(1.+n.x),vec3(.00972,.09531,.12214),smoothstep(0.,16.,d))*(1.-.68*night);
-  gl_FragColor=vec4(c,below>.5?1.:mix(.22+.45*f,.99,max(foam,smoothstep(.1,3.7,actual))));
+  // Fade the thin swash over wet sand before the water mesh intersects the beach.
+  float edge=smoothstep(.005,.087,actual+.044*(lace-.57)+.028*(bubbles-.48));
+  float coverage=mix(.31+.48*f,.994,clamp(max(foam,smoothstep(.08,3.2,actual)),0.,1.));
+  gl_FragColor=vec4(c,below>.5?1.:coverage*edge);
   if(below<.5){
     #include <tonemapping_fragment>
   }
@@ -134,6 +152,7 @@ export function Ocean({p,u,quality,land}){
   const sun=useRef(),sky=useRef(),water=useRef(),fill=useRef(),rain=useRef();
   const target=useMemo(()=>new Object3D(),[]);
   const haze=useMemo(()=>new Color('#195767'),[]);
+  const mist=useMemo(()=>new Color(.374,.426,.48),[]);
   useFrame(({camera,scene})=>{
     shore.update(p);
     const {day,dusk,tide,phase}=p.clock;
@@ -143,13 +162,15 @@ export function Ocean({p,u,quality,land}){
     p.wakes.forEach((w,i)=>fields.wakes.value[i].set(w.x,w.z,w.time,w.strength));
     u.seconds.value=p.seconds;u.night.value=1-day;u.dusk.value=dusk;
     u.below.value=Number(below);u.tide.value=tide;
-    u.sunDir.value.set(Math.cos(phase)*(day*2-1),.058+Math.abs(Math.sin(phase)),-.34).normalize();
+    u.sunDir.value.set(Math.cos(phase)*(day*2-1),.058+Math.abs(Math.sin(phase)),-.34+.54*dusk).normalize();
     const colors=[u.horizon.value,u.zenith.value,u.deep.value,u.glow.value,fill.current.color,fill.current.groundColor,sun.current.color];
     colors.forEach((v,i)=>v.copy(palettes[i][0]).lerp(palettes[i][1],day).lerp(palettes[i][2],dusk));
     const islandSun=day*(1-weather.cloud);
     fill.current.intensity=.68+.72*day+.28*day*weather.cloud;
     fill.current.groundColor.lerp(u.glow.value,.19*islandSun);
-    u.horizon.value.multiplyScalar(1-.18*islandSun);
+    u.horizon.value.multiplyScalar(1-.18*islandSun).lerp(mist,day*weather.cloud);
+    fill.current.color.lerp(u.glow.value,.32*dusk*day);
+    fill.current.intensity+=.19*dusk;
     u.zenith.value.multiplyScalar(1-.12*islandSun);
     target.position.set(Math.round(p.x),Math.round(camera.position.y),Math.round(p.z));
     sun.current.position.copy(target.position).addScaledVector(u.sunDir.value,94);
@@ -161,7 +182,7 @@ export function Ocean({p,u,quality,land}){
     if(below)scene.background.multiplyScalar(.32+.68*day);
     scene.fog.color.copy(scene.background);
     scene.fog.near=below?.9:41;
-    scene.fog.far=below?18:314-weather.cloud*173;
+    scene.fog.far=below?18:310-weather.cloud*118;
   });
   return <>
     <color attach="background" args={['#accce1']}/><fog attach="fog" args={['#accce1',45,300]}/>
@@ -173,7 +194,7 @@ export function Ocean({p,u,quality,land}){
       shadow-camera-far={170} shadow-normalBias={.018} shadow-bias={-.00014}/>
     <mesh ref={sky} frustumCulled={false} renderOrder={3}>
       <sphereGeometry args={[1,24,16]}/>
-      <shaderMaterial uniforms={u} vertexShader={skyVertex} fragmentShader={skyFragment} side={BackSide} depthWrite={false}/>
+      <shaderMaterial uniforms={u} vertexShader={skyVertex} fragmentShader={islandSky} side={BackSide} depthWrite={false}/>
     </mesh>
     <mesh ref={water} onBeforeRender={(gl,scene,camera)=>mirror.draw(gl,scene,camera,water.current,p)} rotation-x={-Math.PI/2} name="TidalSurface">
       <planeGeometry args={quality==='low'?[970,970,212,212]:[970,970,324,324]}/>

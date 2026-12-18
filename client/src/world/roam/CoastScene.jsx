@@ -7,6 +7,7 @@ import shortsM from '../../assets/models/swim_male.glb?url';
 import shortsF from '../../assets/models/swim_female.glb?url';
 import rider from '../../assets/models/island_rider.glb?url';
 import {MODEL_URLS} from '../models';
+import {strandGeometry} from './strand';
 import {Splashes} from './Splashes';
 import {createAvatarMotion} from '../../player/avatarMotion';
 import {animateWater,shoreGaze} from './beachMotion';
@@ -114,6 +115,25 @@ function fishingSkiff(style){
       rod([1.03*side,2.49,z],[.79*side,3.79,0],.012,keel,.012,4);
     }
   }
+  // Stanchions, bow rails and separate pilothouse windows.
+  for(const side of [-1,1]){
+    for(let j=0;j<3;j++){
+      const z=-2.45+j*.59;
+      box(.837*side,1.82,z,.042,.7,.052,white);
+      box(.852*side,1.41,z,.05,.045,.49,teak);
+    }
+    const points=[[1.21,.36],[1.13,1.64],[.8,2.56],[.51,3.31],[.02,4.02]];
+    let previous;
+    points.forEach(([x,z],i)=>{
+      const y=.79+Math.max(0,z-1)*.22;
+      const top=[x*side,y+.41,z];
+      rod([x*side,y-.11,z],top,.022,white,.018,5);
+      if(i)rod(previous,top,.021,'#a19478',.019,5);
+      previous=top;
+    });
+    rod([.81*side,2.52,-2.93],[.74*side,3.47,-2.91],.02,teak);
+    rod([.74*side,3.47,-2.91],[0,4.22,.16],.012,'#554439',.01,4);
+  }
   box(0,.36,-3.68,1.84,.94,.12,teak);
   box(0,1.01,-1.84,1.62,1.35,1.76,cabin);
   box(0,1.83,-1.84,1.66,.62,1.73,'#233e47');
@@ -138,7 +158,25 @@ function fishingSkiff(style){
   box(-.46,.65,1.15,.84,.69,1.13,'#1b7870');
   return finish();
 }
-function Anchorage({p,land}){
+function hullPaint(shader,u){
+  shader.uniforms.grain=u.grain;
+  shader.vertexShader='varying vec3 plank;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    plank=position;
+  `);
+  shader.fragmentShader='varying vec3 plank; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec2 coord=vec2(plank.z+plank.x*.55,plank.y);
+    float wear=texture2D(grain,coord*vec2(.21,2.3)).b;
+    float salt=texture2D(grain,coord*vec2(2.45,.65)).b;
+    float seams=abs(fract(7.*plank.y+.09*wear)-.5);
+    float board=(1.-smoothstep(.015,.064,seams))*(1.-smoothstep(.66,.86,plank.y));
+    diffuseColor.rgb*=.77+.34*wear-.22*board;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.116,.049),smoothstep(.62,.8,.56*wear+.44*salt)*.69);
+    diffuseColor.rgb*=mix(vec3(.35,.52,.43),vec3(1.),smoothstep(-.08,.19,plank.y+.17*(salt-.5)));
+  `);
+}
+function Anchorage({p,land,u}){
   const refs=useRef([]);
   const hulls=useMemo(()=>[0,1,2].map(fishingSkiff),[]);
   useLayoutEffect(()=>()=>hulls.forEach(h=>h.dispose()),[hulls]);
@@ -156,7 +194,7 @@ function Anchorage({p,land}){
     });
   });
   return <group name="CoastalAnchorage">{fleet.map((o,i)=><mesh key={i} ref={el=>refs.current[i]=el} geometry={hulls[i%3]} castShadow>
-    <meshStandardMaterial vertexColors side={DoubleSide} color={['#ffefdb','#aadddd','#ffe1c0'][i%3]} roughness={.59}/>
+    <meshStandardMaterial vertexColors side={DoubleSide} color={['#ffefdb','#aadddd','#ffe1c0'][i%3]} roughness={.59} onBeforeCompile={s=>hullPaint(s,u)}/>
   </mesh>)}</group>;
 }
 
@@ -211,14 +249,22 @@ function Guests({p,land,quality}){
   </group>)}</group>;
 }
 
-export function CoastScene({p,land,quality}){
+function Strand({land,site,quality}){
+  const mesh=useMemo(()=>strandGeometry(land,site,quality==='low'),[land,site,quality]);
+  useLayoutEffect(()=>()=>mesh.dispose(),[mesh]);
+  return <mesh geometry={mesh} receiveShadow>
+    <meshStandardMaterial vertexColors side={DoubleSide} roughness={.69}/>
+  </mesh>;
+}
+export function CoastScene({p,land,quality,u}){
   const [zone,setZone]=useState(0);
   useFrame(()=>{
     const next=dist(p,land.tower)<270?2:dist(p,closest(p,shores))<110?1:0;
     if(next!==zone)setZone(next);
   });
   return <>
-    <Anchorage p={p} land={land}/>
+    <Anchorage p={p} land={land} u={u}/>
+    {zone===1&&<Strand land={land} site={closest(p,shores)} quality={quality}/>}
     <Splashes p={p} land={land} quality={quality}/>
     <Suspense fallback={null}>
       {zone===2&&<><Approach/><Lighthouse tower={land.tower} p={p}/></>}

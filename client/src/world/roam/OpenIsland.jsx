@@ -1,6 +1,6 @@
 import React,{Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {Canvas} from '@react-three/fiber';
-import {Camera,Map,Pause,Play,Timer,ChevronLeft,ChevronRight,ArrowUp,ArrowDown,CirclePause} from 'lucide-react';
+import {Scan,Camera,Map,Pause,Play,Timer,ChevronLeft,ChevronRight,ArrowUp,ArrowDown,CirclePause} from 'lucide-react';
 import {useStore} from '../../store/useStore';
 import {atmosphereUniforms,harborTexture} from '../vangia/atmosphere';
 import {WeatherButton} from '../vangia/Weather.jsx';
@@ -28,9 +28,10 @@ import {port} from './island';
 import {Reef} from './Reef';
 import {RoadLife} from './RoadLife';
 import {CoastScene} from './CoastScene';
-import {coastView} from './coastLife';
+import {coastView,scenicView} from './coastLife';
 import {Ocean} from './Ocean';
 import {Landscape} from './Landscape';
+import {coastUniforms,loadCoast} from './coastalLight';
 import {mineralMap} from './surfaces';
 import {yard,visitVillage,routine} from './household';
 import {populate} from './settlement';
@@ -48,8 +49,9 @@ export function loadLand(){
   }).catch(err=>{pending=null;throw err;});
 }
 function Scene({land,p,keys,quality,ready}){
-  const u=useMemo(()=>({...atmosphereUniforms(harborTexture(512),'day'),tide:{value:0},below:{value:0},
+  const u=useMemo(()=>({...atmosphereUniforms(harborTexture(512),'day'),...coastUniforms(),tide:{value:0},below:{value:0},
     mineral:{value:mineralMap(quality==='low'?512:1024)}}),[quality]);
+  useEffect(()=>loadCoast(u,quality),[u,quality]);
   useEffect(()=>{ready(true);return ()=>{u.grain.value.dispose();u.mineral.value.dispose();};},[u,ready]);
   return <>
     <Crossing/>
@@ -58,7 +60,7 @@ function Scene({land,p,keys,quality,ready}){
     <Landscape {...{land,p,u,quality}}/>
     <Launches p={p}/>
     <FishingBoat p={p}/>
-    <CoastScene {...{p,land,quality}}/>
+    <CoastScene {...{p,land,quality,u}}/>
     <Boardwalk {...{land,p}}/>
     <NightMarket {...{land,p}}/>
     <Angling {...{land,p}}/>
@@ -211,6 +213,16 @@ function Panel({p,land,keys,exit}){
     else notify(p,'Dừng lại gần ca nô để lên tàu');
   }
   function action(code){
+    if(p.scenic){
+      if(code==='KeyT'){p.fast=!p.fast;return;}
+      if(code==='KeyP'||code==='Escape'||code==='KeyV'){
+        keys.clear();scenicView(p,false);update();
+      }
+      return;
+    }
+    if(code==='KeyP'&&!map&&!journal){
+      keys.clear();scenicView(p,true);update();return;
+    }
     if(p.meal||p.trip){
       keys.clear();
       if(p.meal){if(code==='Escape')p.meal=null;}
@@ -287,6 +299,7 @@ function Panel({p,land,keys,exit}){
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
       if(p.chat&&e.code!=='Escape')return;
       const code=aliases[e.code]||e.code;
+      if(p.scenic&&['Space','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(code))return;
       if(['Space','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight'].includes(code)){
         if(e.code==='Space'&&e.target.tagName==='BUTTON'&&p.paused)return;
         e.preventDefault();if(!p.paused&&!p.cast&&!p.chat&&(!p.trip||p.trip.manual)&&!p.meal)keys.add(code);
@@ -322,6 +335,12 @@ function Panel({p,land,keys,exit}){
   const household=room?routine(room.h,hour):null;
   const title=who&&who.role!=='home'?who.title:room?.inside?'Nhà ven biển':dist(p,local)<95?local.name:'Đảo Vĩnh Thực';
   const status=p.transfer?(boat?'Đang lên ca nô':bike?'Đang lên xe':p.transfer.boat?'Đang xuống nước':'Đang xuống xe'):boat?'Ca nô · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':swim?(p.dive?'Lặn · '+p.immersion.toFixed(1)+' m':'Đang bơi'):bike?'Xe máy · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':'Đi bộ';
+  if(p.scenic)return <div className="isle">
+    <button className="panel scenic-return" onClick={()=>action('KeyP')} title="Trở lại trò chơi (P)">
+      <Scan size={16}/> Hiện điều khiển
+    </button>
+    <small>Đảo thu nhỏ · Copernicus DEM · © OpenStreetMap</small>
+  </div>;
   if(p.meal||p.trip)return <div className="isle shift">
     <div className="strip"><div className="panel"><strong>{p.meal?'Bếp Sóng':'Tàu Bình Minh'}</strong>
     <div className="tide">{p.meal?'Bến Hèn':'Nghề ngư dân · '+Math.round(p.trip.at*122)+' m'}</div></div><div className="panel"><SoundButton/></div></div>
@@ -337,6 +356,7 @@ function Panel({p,land,keys,exit}){
       <div className="tools panel">
         <SoundButton/><WeatherButton/>
         {!(room?.inside||room?.porch)&&<button aria-label="Đổi góc nhìn" onClick={()=>action('KeyV')}><Camera size={18}/></button>}
+        {p.mode==='foot'&&!room&&!p.paused&&!p.transfer&&<button aria-label="Ngắm cảnh" title="Ngắm cảnh (P)" onClick={()=>action('KeyP')}><Scan size={18}/></button>}
         <button aria-label="Tua thời gian" aria-pressed={p.fast} onClick={()=>action('KeyT')}><Timer size={18}/>{p.fast?'×20':''}</button>
         <button aria-label={p.paused?'Tiếp tục':'Tạm dừng'} onClick={()=>action('Escape')}>{p.paused?<Play size={16}/>:<Pause size={16}/>}</button>
         <button onClick={exit}>{dist(p,port)<9?'Vào cảng':'Về bến nhanh'}</button>

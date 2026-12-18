@@ -104,7 +104,29 @@ export function shoreWorker(land,p,i){
   return {...q,yaw:rack.yaw+(walk?Math.sign(Math.cos(t))*Math.PI*.5:Math.PI+.15*Math.sin(t)),
     clip:walk?'Walk':i===0?(Math.sin(t*.45)>.35?'Idle':'Tend'):'Idle',walking:walk};
 }
+export function scenicView(p,enable){
+  if(enable){
+    if(p.scenic||p.paused||p.transfer||p.chat||p.meal||p.cast||p.trip||p.mode!=='foot')return;
+    p.scenic={view:p.view,pitch:p.pitch};
+    p.view=true;
+    p.pitch=.073;
+  }else if(p.scenic){
+    Object.assign(p,p.scenic);
+    p.scenic=null;
+    p.cameraArm=undefined;
+  }
+}
 export function coastView(p,id,land){
+  if(id==='ngam-ben-hen'){
+    const west=p.clock.hour>=12;
+    const u=west?17:-14;
+    const point=yard(hen,u,profile(land,hen,u,p.clock.tide+.46));
+    const yaw=hen.yaw+(west?-1:1)*(Math.PI/2-.22);
+    Object.assign(p.bike,{x:hen.stop.x,z:hen.stop.z,yaw:hen.yaw});
+    Object.assign(p,point,{mode:'foot',yaw,facing:yaw,suit:true,target:port,line:route(hen.stop,port)});
+    scenicView(p,true);
+    return;
+  }
   if(id==='boi-ben-hen'){
     const q=yard(hen,-1,profile(land,hen,-1,p.clock.tide-2.16));
     const yaw=hen.yaw+Math.PI*.79;
