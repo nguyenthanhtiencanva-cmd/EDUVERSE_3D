@@ -52,3 +52,6 @@ assets/thirdparty/
 /.island-ai/
 
 /.geo-cache/
+
+# Dữ liệu khảo sát chỉ dùng cục bộ, gồm vị trí, ảnh và môi trường xử lý
+/.capture/

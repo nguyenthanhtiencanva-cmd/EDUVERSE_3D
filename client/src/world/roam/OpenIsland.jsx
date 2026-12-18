@@ -423,7 +423,10 @@ function Panel({p,land,keys,exit}){
     <small>Đảo thu nhỏ · Copernicus DEM · © OpenStreetMap</small>
   </div>;
 }
+const Survey=React.lazy(()=>import('./Survey'));
+const surveyEnabled=new URLSearchParams(window.location.search).get('khaosat')==='1';
 export default function OpenIsland({start}){
+  const [placement,setPlacement]=useState(null);
   const quality=useStore(s=>s.quality),[ready,setReady]=useState(false);
   const [land,setLand]=useState(),[failed,setFailed]=useState(false);
   const keys=useMemo(()=>new Set(),[]);
@@ -475,10 +478,12 @@ export default function OpenIsland({start}){
     }} onLostPointerCapture={()=>{drag.current=null;}}>
       {land&&<Canvas shadows={quality!=='low'} dpr={[1,quality==='low'?1:1.45]} camera={{near:.08,far:840,fov:56}}>
         <Suspense fallback={null}><Scene {...{land,p,keys,quality}} ready={setReady}/></Suspense>
+        {placement&&<primitive {...placement} dispose={null}/>}
       </Canvas>}
     </div>
     {ready?<Panel {...{p,land,keys,exit}}/>:<div className="absolute inset-0 grid place-content-center bg-slate-950 text-white">
       {failed?'Không đọc được dữ liệu địa hình.':'Đang dựng đường và bờ biển Vĩnh Thực…'}<button className="mt-6 text-teal-200" onClick={exit}>Về bến</button></div>}
+    {surveyEnabled&&ready&&land&&<Suspense fallback={null}><Survey {...{p,land,setPlacement}}/></Suspense>}
     {STATS_ENABLED&&<div id="perf-overlay" className="absolute top-28 left-2 bg-black text-xs text-white"/>}
   </>;
 }

@@ -27,11 +27,13 @@
     "test:avatar": "node --test scripts/avatar-motion.test.mjs",
     "models:compress": "node scripts/compress-models.mjs",
     "meshy": "node scripts/meshy-api.mjs",
-    "sf3d": "node scripts/sf3d-local.mjs"
+    "sf3d": "node scripts/sf3d-local.mjs",
+    "capture": "node scripts/capture/run.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.0",
     "@react-three/fiber": "^8.17.10",
+    "@sparkjsdev/spark": "0.1.10",
     "clsx": "^2.1.1",
     "lucide-react": "^0.454.0",
     "maath": "0.10.8",

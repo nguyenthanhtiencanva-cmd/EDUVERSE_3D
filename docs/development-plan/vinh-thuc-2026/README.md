@@ -1,6 +1,6 @@
 # Thiết kế lại đảo Vĩnh Thực theo hiện trạng 2026
 
-**Ngày đối chiếu 17/12/2026** · Bản game làm mốc `cb2542e` · [Bản triển khai giai đoạn 1–2, số đo và ảnh thử](du-lieu/README.md) · [Giai đoạn 3, tuyến Vạn Gia – Bến Hèn](van-gia-ben-hen/README.md) · [Bến Hèn, Đầu Đông và hải đăng trong bản chơi](ven-bien/README.md) · [Ngắm cảnh Bến Hèn và ảnh đối chiếu](canh-quan/README.md)
+**Ngày đối chiếu 17/12/2026** · Bản game làm mốc `cb2542e` · [Bản triển khai giai đoạn 1–2, số đo và ảnh thử](du-lieu/README.md) · [Giai đoạn 3, tuyến Vạn Gia – Bến Hèn](van-gia-ben-hen/README.md) · [Bến Hèn, Đầu Đông và hải đăng trong bản chơi](ven-bien/README.md) · [Ngắm cảnh Bến Hèn và ảnh đối chiếu](canh-quan/README.md) · [Dựng cảnh từ ảnh và video](khao-sat-3d.md)
 
 Các mục dưới đây mô tả đề xuất ban đầu và dữ liệu trước khi thay đổi bản chơi.
 

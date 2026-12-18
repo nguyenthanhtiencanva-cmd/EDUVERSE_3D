@@ -1,0 +1,11 @@
+.survey{position:absolute;z-index:4;top:78px;left:14px;max-height:calc(100% - 110px);overflow:auto;color:#f5fffd;background:#071e2ef2;border:1px solid #ace5df45;border-radius:14px;padding:12px 15px;width:min(300px,90vw);font:14px/1.45 system-ui;box-shadow:0 8px 26px #091a2433}
+.survey:not([open]){width:auto}
+.survey summary{font-weight:700;cursor:pointer}
+.survey p,.survey output{display:block;font-size:12px;color:#bde5e5;margin:8px 0;overflow-wrap:anywhere}
+.survey .pick,.survey button{display:inline-block;position:relative;cursor:pointer;padding:6px 12px;background:#1b535e;border-radius:9px;margin:6px 6px 0 0}
+.survey .pick{background:#92f0db;color:#062635;font-weight:650}
+.survey .pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.survey .pick:focus-within{outline:2px solid white}
+.survey .axis{display:grid;grid-template-columns:57px 1fr 56px;gap:5px;align-items:center;font-variant-numeric:tabular-nums;font-size:12px;line-height:2.3}
+.survey .axis input{min-width:0;width:100%;accent-color:#77ebd4}
+.survey .axis span{text-align:right}
