@@ -1,0 +1,58 @@
+{
+  "skip": [
+    "636984f7cb083a58e3bfb74520c524578d0af904422bcdfee02089799921e499"
+  ],
+  "copies": {
+    "ad4736ca1789bb432c4496d164b0cecec45e7bde36410f9fefef0e6f0c449308": "3da055fc3c9dba2a664dc0cc6e3a156b3ad539afaf55b2d6a27db05ec00e6135",
+    "6d14a068d83f897905572e52002b3ac67c2f7e233db61bfd5e63c00b70d0d411": "6a19bbfe0516e5ba0e416dbe067ef90a4ae1f66960bbf31f504e6aae972851ee",
+    "fe831ac29c73b94f003290f2d42883346b70a9a55b9517488c8707a4b8ed69fa": "35f84a8333267e2d12cf8139e1f28b314d4ee208ea566343bb106f1cf587b469",
+    "9bdd12d8759b48118eee9ac1e5b5c7531a9c3637f363891559488adf1fde6f12": "d8327e10aa11e791be35cab4114355269cb8411440a3b8af8c9cff58f23acd60",
+    "a73762b500c5e5da39476354bf56b4dae70a29a6ee35d6c1ddfca25a31014f5b": "c78f129a1d3eb4bbe9e2c01bd5f19c7bf306e73b45ab87471731706759165936",
+    "e43d0c2b4031908b25d48ba205943eae75b91b2467323b24c19ae91f37defbf5": "5e2ace4a9e002d3a5d0fccd0d454f91bb138b60ee004dd3c4822426c0ddf0cc4",
+    "7ad8b3d114ad3ad00e02c4f4f3ba150a7d35bd013b5aec7f60cccac04087b960": "42695baeb4a144e1050103b7a0c496555e27ac20f9e3df634f2578a0df915299",
+    "778dad92fef7fd752375d57dd8b74ca656a272f996924675c88131574bb1735e": "bd4304c076a75a842c5e29055c067242e2c1f0e1f95e37edc7c18f3992f2c429"
+  },
+  "location": {
+    "2585924c935ca9156785aca505f084b925e386af9621f5569606cb6ad3362ef9": "light",
+    "3066cd489dda73314c9ea5eaca8bc2d91c73ce7ed2625684a671579d6b32bd36": "light",
+    "84ab9a16ccd84877d3867a7297de71b415e9df3243aae5e58821f1960b8a10f8": "light",
+    "d0a44f0a51019b6d9598e90604c151b0a6750d2acef263dc6dfd9701c6c8050c": "light",
+    "154e094f5b16466dd6275e348550a0b35d3643d2ea2ca25084224c005c4e94fd": "light",
+    "7f8cd977b559ded9c9cc4da58431c9616c0ba8766e847008ea7e9fd70311c4ea": "light"
+  },
+  "clips": [
+    {
+      "sha": "30e636b5e583613ae722c5fa6b12d1d88a5f5393e9eb601232b32fe5a016a5b2",
+      "start": 43.35,
+      "end": 47.3,
+      "place": "hen",
+      "tag": "bo-cat-va-doi-cay",
+      "caption": "Bến Hèn dự kiến • bờ cát, rừng ven bãi và đồi cuối bãi tương đồng ảnh Báo Quảng Ninh và Thanh Niên. Cần xác minh tọa độ.",
+      "candidate": true
+    },
+    {
+      "sha": "30e636b5e583613ae722c5fa6b12d1d88a5f5393e9eb601232b32fe5a016a5b2",
+      "start": 39.25,
+      "end": 42.5,
+      "place": "island",
+      "tag": "song-nhin-thang-dung",
+      "caption": "Sóng vỗ, dải cát và lối mòn nhìn từ trên xuống • chưa định danh bãi."
+    },
+    {
+      "sha": "30e636b5e583613ae722c5fa6b12d1d88a5f5393e9eb601232b32fe5a016a5b2",
+      "start": 61.35,
+      "end": 65.6,
+      "place": "dong",
+      "tag": "ghenh-da-dau-dong",
+      "caption": "Đầu Đông • ghềnh đá và đường ven bờ khớp ảnh chú thích của Đại biểu Nhân dân."
+    },
+    {
+      "sha": "2df86111f421936fc7d6a6063a77635731635318ea31e7e9481aa26b028bcec9",
+      "start": 71.5,
+      "end": 75.65,
+      "place": "light",
+      "tag": "hai-dang-nhin-tu-tren",
+      "caption": "Hải đăng Vĩnh Thực trên mỏm đá • mái nhà và vườn nhìn từ trên cao."
+    }
+  ]
+}

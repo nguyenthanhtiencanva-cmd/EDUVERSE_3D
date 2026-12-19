@@ -1,7 +1,9 @@
 import React,{useLayoutEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {useGLTF} from '@react-three/drei';
-import {AnimationMixer,MathUtils} from 'three';
+import {detailBuilder} from '../vangia/detailGeometry';
+import {handNet} from './shoreProps';
+import {AnimationMixer,MathUtils,Vector3} from 'three';
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import woman from '../../assets/models/resident_female.glb?url';
 import chef from '../../assets/models/market_hoa.glb?url';
@@ -52,7 +54,7 @@ function neighbor(source,index){
       if(blend)next.fadeIn(blend);
       current=next;
     }
-    current.setEffectiveTimeScale(s.walking?(fast?2.6:1.21):1);
+    current.setEffectiveTimeScale(s.walking?(fast?2.6:s.pace??1.21):1);
     mixer.update(dt);
     const voice=chat?lipMotion(chat.id):null;
     const age=chat?time-chat.at:0;
@@ -72,11 +74,21 @@ export function Residents({land,p,quality}){
   const sources=useGLTF([woman,chef,ngoc,man]);
   const pool=useMemo(()=>Array.from({length:quality==='low'?10:18},(_,i)=>neighbor(sources[i<4?i:i%2?3:0],i)),[sources[0],sources[1],sources[2],sources[3],quality]);
   const elapsed=useRef(0);
+  const net=useRef();
+  const gear=useMemo(()=>{
+    const builder=detailBuilder();
+    handNet(builder);
+    const body=pool[pool.length-2].body;
+    return {mesh:builder.finish(),open:0,left:body.getObjectByName('LeftHand'),right:body.getObjectByName('RightHand'),
+      a:new Vector3(),b:new Vector3()};
+  },[pool]);
+  useLayoutEffect(()=>()=>gear.mesh.dispose(),[gear]);
   const lamp=useRef(),refs=useRef([]);
   useLayoutEffect(()=>()=>pool.forEach(r=>r.dispose()),[pool]);
   useFrame((_,delta)=>{
     const dt=p.paused?0:Math.min(delta,.18);
     elapsed.current+=dt;
+    net.current.visible=false;
     const batch=[[],[]];
     for(const h of land.homes){
       const d=dist(p,h);
@@ -100,6 +112,19 @@ export function Residents({land,p,quality}){
         actor.position.set(worker.x,land.height(worker.x,worker.z)+.01,worker.z);
         actor.rotation.set(0,actor.rotation.y+turn(actor.rotation.y,worker.yaw)*(1-Math.exp(-dt*6)),0);
         pose(worker,dt,false,dist(p,worker)<5,null,elapsed.current);
+        if(worker.net!==undefined&&gear.left&&gear.right){
+          const {left,right,a,b}=gear;
+          left.getWorldPosition(a);right.getWorldPosition(b);
+          const mesh=net.current;
+          mesh.visible=true;
+          // A folded net hangs from the right hand on the walk back.
+          gear.open+=((worker.net?1:0)-gear.open)*(1-Math.exp(-dt*6));
+          const f=gear.open;
+          mesh.position.lerpVectors(a,b,1-.5*f);
+          const width=Math.hypot(a.x-b.x,a.z-b.z);
+          mesh.rotation.set(0,Math.atan2(a.z-b.z,b.x-a.x),f*Math.atan2(b.y-a.y,width),'YXZ');
+          mesh.scale.set(.13+(a.distanceTo(b)-.13)*f,.72+.28*f,.78);
+        }
         return;
       }
       if(i>=pool.length-4&&nightOpen(p)&&dist(p,nightMarket)<52&&!p.room){
@@ -147,6 +172,9 @@ export function Residents({land,p,quality}){
     }
   });
   return <group name="IslandHouseholds">
+    <mesh ref={net} geometry={gear.mesh} castShadow>
+      <meshStandardMaterial vertexColors roughness={.86}/>
+    </mesh>
     <pointLight ref={lamp} color="#ffd396" distance={5.6} decay={2}/>
     {pool.map(({body},i)=><group key={i} name={'Resident-'+i} ref={o=>refs.current[i]=o}>
       <primitive object={body}/>

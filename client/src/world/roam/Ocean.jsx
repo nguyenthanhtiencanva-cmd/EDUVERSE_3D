@@ -59,7 +59,8 @@ void main(){
   vec2 uv=pos.xz;
   float depth=tide-seaFloor(uv);
   float actual=depth+pos.y-tide;
-  float surf=shoal(depth);
+  float surf=shoal(uv,depth);
+  float benHen=henWeight(uv);
   float phase=setPhase(uv,depth,seconds);
   vec3 view=normalize(cameraPosition-pos);
   float d=distance(pos,cameraPosition);
@@ -89,6 +90,8 @@ void main(){
   vec2 chop=texture2D(grain,uv*vec2(.019,.058)-vec2(.006,.022)*seconds).rg-.5;
   n+=.6*capillary+.86*chop;
   n+=.068*vec2(sin(1.36*uv.y+.65*uv.x+seconds*1.74),cos(.85*uv.x-1.4*uv.y+seconds*1.97));
+  float high=smoothstep(6.,26.,cameraPosition.y-tide);
+  n*=1.-.65*high;
   vec3 norm=normalize(vec3(.6*n.x,1.,.6*n.y));
   vec3 r=reflect(-view,norm);
   float f=pow(1.-clamp(dot(view,norm),0.,1.),4.);
@@ -96,6 +99,10 @@ void main(){
   float light=(1.-.87*night)*(1.-.57*cloudCover);
   vec3 sea=deep*vec3(.34,.92,1.46)*(.82+.31*chop.x);
   vec3 shallow=mix(vec3(.092,.514,.409),vec3(.004,.228,.235),smoothstep(.1,3.9,depth));
+  // Sand in the shore break softens the green water. Keep deep channels blue.
+  float suspension=benHen*(1.-smoothstep(3.,6.,depth));
+  vec3 mineralTint=mix(vec3(.32,.354,.218),vec3(.051,.20,.173),smoothstep(.12,3.84,depth));
+  shallow=mix(shallow,mineralTint*(.94+.21*chop.y),.78*suspension);
   sea=mix(sea,shallow*light,1.-smoothstep(1.85,5.7,depth));
   vec3 sky=coastalSky(vec3(r.x,abs(r.y),r.z));
   vec3 c=mix(sea,sky,.038+.32*f);
@@ -112,6 +119,9 @@ void main(){
   vec3 distant=mix(deep*vec3(.72,.96,1.53),horizon,.13+.45*cloudCover+.19*dusk);
   c=mix(c,distant,.81*smoothstep(29.,242.,d));
   c=mix(c,horizon,(.24+.54*cloudCover)*smoothstep(230.,490.,d));
+  // Haze and unresolved ripples at aerial viewing distances.
+  c=mix(c,vec3(.123,.185,.19)*light+sky*.13,.53*high*(1.-dusk));
+  c=mix(c,coastalSky(normalize(vec3(view.x,.001,view.z))),high*smoothstep(116.,335.,d));
   vec2 flow=uv+shoreDir*(.25*sin(phase)-.15*cos(phase));
   float lace=texture2D(grain,flow*.37+seconds*.036).b;
   float speckle=texture2D(grain,uv*.14-seconds*.077).a;
@@ -126,14 +136,21 @@ void main(){
   float froth=texture2D(grain,flow*.67+vec2(.073,-.14)*seconds).b;
   float holes=smoothstep(.34,.63,.57*froth+.43*bubbles);
   foam=max(foam,max(fringe,broken)*(.14+.86*streaks)*(.38+.62*holes)+churn*.47*filaments);
+  // A broken line of foam trails each decaying crest, toward deeper water.
+  float spent=crest(curl-1.07-.41*speckle)*surf;
+  float white=broken*(.64+.53*holes)+spent*streaks*(.23+.82*filaments);
+  foam=max(foam,benHen*white);
   foam+=.37*fringe*smoothstep(.33,.57,lace);
-  c+=vec3(.016,.146,.106)*broken*(1.-night)*(1.-cloudCover);
-  c=mix(c,vec3(.86,.96,.94)*(1.-.86*night-.12*cloudCover),min(foam,1.));
+  c+=vec3(.016,.146,.106)*(1.-.75*benHen)*broken*(1.-night)*(1.-cloudCover);
+  float patches=smoothstep(.29,.69,texture2D(grain,uv*.058+seconds*.008).g+.17*(speckle-.5));
+  foam*=mix(1.,(.10+.57*patches)*(1.-smoothstep(126.,220.,d)),high);
+  vec3 bubblesLit=mix(vec3(.86,.96,.94),vec3(.98,.91,.83),benHen*.63*dusk);
+  c=mix(c,bubblesLit*(1.-.86*night-.12*cloudCover),min(foam,1.));
   if(below>.5)c=mix(vec3(.31,.83,.71)*(1.+n.x),vec3(.00972,.09531,.12214),smoothstep(0.,16.,d))*(1.-.68*night);
   // Fade the thin swash over wet sand before the water mesh intersects the beach.
   float edge=smoothstep(.005,.087,actual+.044*(lace-.57)+.028*(bubbles-.48));
   float coverage=mix(.31+.48*f,.994,clamp(max(foam,smoothstep(.08,3.2,actual)),0.,1.));
-  gl_FragColor=vec4(c,below>.5?1.:coverage*edge);
+  gl_FragColor=vec4(c,below>.5?1.:coverage*edge*(1.-high*smoothstep(260.,355.,d)));
   if(below<.5){
     #include <tonemapping_fragment>
   }
@@ -172,7 +189,7 @@ export function Ocean({p,u,quality,land}){
     fill.current.color.lerp(u.glow.value,.32*dusk*day);
     fill.current.intensity+=.19*dusk;
     u.zenith.value.multiplyScalar(1-.12*islandSun);
-    target.position.set(Math.round(p.x),Math.round(camera.position.y),Math.round(p.z));
+    target.position.set(Math.round(p.x),p.aerial?1:Math.round(camera.position.y),Math.round(p.z));
     sun.current.position.copy(target.position).addScaledVector(u.sunDir.value,94);
     sun.current.intensity=(.69+day*2.65)*(1-weather.cloud*.81);
     water.current.position.set(p.x,tide,p.z);

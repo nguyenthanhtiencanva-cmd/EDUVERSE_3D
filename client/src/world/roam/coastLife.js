@@ -1,11 +1,12 @@
 import {sites,beaches,dist,closest,port,route} from './island.js';
+import {pose,end} from './benHen.js';
 import {yard} from './household.js';
 
 export const lighthouse=sites.find(s=>s.kind==='lighthouse');
 export const shores=beaches.map(s=>({...s,size:1}));
 export const [dong,hen]=shores;
 // Các neo phụ là đạo cụ mô phỏng, chừa luồng ca nô và đường kéo lưới của tàu Bình Minh.
-export const fleet=[[hen,16,37,.86],[hen,-34,42,-1.07],[hen,34,55,-.74],
+export const fleet=[[hen,28,62,.86],[hen,-48,71,-1.07],[hen,47,90,-.74],
   [dong,-19,34,-.93],[dong,22,43,1.4],[dong,46,57,.73],
   [{...lighthouse,size:1,yaw:1.1},-24,62,.95]].map(([s,u,v,a],i)=>({
     ...yard(s,u,v),yaw:s.yaw+a,width:2.65,length:7.9,bank:0,index:i,type:'anchored',
@@ -48,6 +49,7 @@ export function giveWay(q,s,land,p,previous,dt){
 
 export function coastalLots(land,add){
   land.racks=[];
+  land.skiff=null;
   for(const s of shores){
     const east=s===dong;
     for(const u of east?[21,33,-27]:[37,-45]){
@@ -63,6 +65,18 @@ export function coastalLots(land,add){
       if(!rack)continue;
       Object.assign(rack,{width:3.62,length:1.27,shore:s});
       land.racks.push(rack);
+      // Thuyền kéo lên cát nằm dọc bờ, bên ngoài hành lang xuống biển.
+      if(s===hen&&u===12){
+        const center=yard(rack,1.9,4.5);
+        const boat=add('skiff',center.x,center.z,1,rack.yaw,2.18);
+        if(boat){
+          Object.assign(boat,{width:4.28,length:1.38,rack});
+          const ground=(u,v)=>{const q=yard(boat,u,v);return land.height(q.x,q.z);};
+          boat.roll=Math.atan2(ground(1.5,0)-ground(-1.5,0),3);
+          boat.pitch=Math.atan2(ground(0,-.66)-ground(0,.66),1.32);
+          land.skiff=boat;
+        }
+      }
     }
   }
 }
@@ -94,15 +108,32 @@ export function coastalTrees(land,add){
   }
 }
 export function shoreWorker(land,p,i){
-  if(p.clock.hour<5.2||p.clock.hour>18.7||!land.racks.length||p.trip||p.room)return null;
+  if(p.clock.hour<5.2||p.clock.hour>18.7||!land.racks.length||p.trip||p.room?.inside)return null;
   const shore=closest(p,shores);
   const rack=land.racks.find(o=>o.shore===shore);
   if(!rack||dist(p,rack)>62)return null;
+  if(i===1&&land.skiff?.rack===rack){
+    // Đem lưới từ giàn xuống thuyền, dừng làm việc rồi quay lại.
+    const t=p.seconds%24;
+    const leg=t<12?t:t-12;
+    const progress=Math.min(1,leg/2.8);
+    const f=t<12?progress:1-progress;
+    const walking=leg<2.8;
+    const q=yard(rack,1.04+.86*f,1.15+2.16*f);
+    const yaw=rack.yaw+(t<12?0:Math.PI)+(walking?Math.atan2(.86,2.16):0);
+    return {...q,yaw,walking,clip:walking?'Walk':leg<9?'Tend':'Idle',pace:.77,
+      net:leg<9&&!walking};
+  }
   const t=p.seconds*.41+i*2.5;
   const walk=i===1&&Math.abs(Math.cos(t))>.32;
   const q=yard(rack,i===0?-.62:1.15+Math.sin(t)*.82,i===0?1.01:2.5);
   return {...q,yaw:rack.yaw+(walk?Math.sign(Math.cos(t))*Math.PI*.5:Math.PI+.15*Math.sin(t)),
     clip:walk?'Walk':i===0?(Math.sin(t*.45)>.35?'Idle':'Tend'):'Idle',walking:walk};
+}
+export function startFlight(p){
+  if(!p.scenic||dist(p,hen)>=97)return;
+  p.flightStart=p.seconds;
+  p.aerial=true;
 }
 export function scenicView(p,enable){
   if(enable){
@@ -113,18 +144,41 @@ export function scenicView(p,enable){
   }else if(p.scenic){
     Object.assign(p,p.scenic);
     p.scenic=null;
+    p.aerial=false;
+    p.flightStart=undefined;
     p.cameraArm=undefined;
   }
 }
 export function coastView(p,id,land){
-  if(id==='ngam-ben-hen'){
-    const west=p.clock.hour>=12;
-    const u=west?17:-14;
-    const point=yard(hen,u,profile(land,hen,u,p.clock.tide+.46));
-    const yaw=hen.yaw+(west?-1:1)*(Math.PI/2-.22);
+  if(id==='choi-luoi'){
+    const hut=land.sheds?.at(-1);
+    if(!hut)return;
+    const q=yard(hut,-6.5,5.37);
+    const yaw=Math.atan2(hut.x-q.x,hut.z-q.z)+.09;
+    Object.assign(p.bike,{x:hen.stop.x,z:hen.stop.z,yaw:hen.yaw});
+    Object.assign(p,q,{mode:'foot',yaw,facing:yaw,target:port,line:route(hen.stop,port)});
+    scenicView(p,true);
+    p.pitch=-.135;
+    return;
+  }
+  if(id==='duong-phi-lao'){
+    const q=pose(end-94);
+    Object.assign(p.bike,pose(end-100));
+    Object.assign(p,q,{mode:'foot',facing:q.yaw,target:port,line:route(hen.stop,port)});
+    scenicView(p,true);
+    return;
+  }
+  if(id==='ngam-ben-hen'||id==='bo-cat-ben-hen'||id==='flycam-ben-hen'){
+    const dune=id!=='ngam-ben-hen';
+    const west=dune||p.clock.hour>=12;
+    const u=dune?22:west?17:-14;
+    const point=yard(hen,u,dune?-2.12:profile(land,hen,u,p.clock.tide+.46));
+    const yaw=hen.yaw+(west?-1:1)*(Math.PI/2-(dune?.49:.22));
     Object.assign(p.bike,{x:hen.stop.x,z:hen.stop.z,yaw:hen.yaw});
     Object.assign(p,point,{mode:'foot',yaw,facing:yaw,suit:true,target:port,line:route(hen.stop,port)});
     scenicView(p,true);
+    if(dune)p.pitch=.14;
+    if(id==='flycam-ben-hen')startFlight(p);
     return;
   }
   if(id==='boi-ben-hen'){

@@ -21,6 +21,8 @@ import {detailBuilder} from '../vangia/detailGeometry';
 import {offset,advance} from './journey';
 import {weather} from '../vangia/weather';
 import {swell} from './surf';
+import {hen} from './coastLife';
+import {yard} from './household';
 
 function frame(){
   const {rod,box,finish}=detailBuilder();
@@ -215,6 +217,12 @@ export function Explorer({p,land,keys}){
     for(const rope of ropes.current)rope.visible=false;
     if(p.meal)supper(p,land,human.current,dry.body,spoon.current,camera,aim,diningRig);
     if(p.trip)crewView(p,human.current,camera,aim,workRig,ropes.current);
+    if(p.scenic&&p.aerial){
+      const drift=12*Math.sin((seconds-p.flightStart)*.084);
+      const eye=yard(hen,72-drift,35-drift*.29),goal=yard(hen,-36-drift,2);
+      camera.position.set(eye.x,camera.aspect<.86?34:37,eye.z);
+      aim.set(goal.x,-23,goal.z);
+    }
     camera.lookAt(aim);
   },-1);
   return <>

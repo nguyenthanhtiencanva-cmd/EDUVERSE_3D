@@ -1,3 +1,4 @@
+import {henRelief} from './henRelief.js';
 import {MathUtils} from 'three';
 import survey from '../../education/island-roads.json' with {type:'json'};
 import {coverAt,shoreDistance,coastalHeight} from '../coast2026.js';
@@ -121,6 +122,8 @@ export function terrain(data){
       chain+=segment;
     }
   }
+  const hen=beaches.find(s=>s.id==='bai-ben-hen');
+  const relief=henRelief(hen,metres);
   function raw(x,z){
     const u=(x-ox)/(ex-ox)*(meta.width-1),v=(z-oz)/(ez-oz)*(meta.height-1);
     const a=Math.floor(u)+Math.floor(v)*meta.width,b=a+meta.width;
@@ -130,9 +133,13 @@ export function terrain(data){
     if(!Number.isFinite(d))return h/metres+.63-6.4*(1-smoothstep(h,.01,1.3));
     let y=d>0?coastalHeight(h,d)/metres+.63*smoothstep(d,0,15):Math.max(-6,d*.44/metres);
     for(const s of beaches){
-      if(Math.abs(x-s.x)>150||Math.abs(z-s.z)>150)continue;
+      if(Math.abs(x-s.x)>190||Math.abs(z-s.z)>150)continue;
       const w=(x-s.x)*Math.sin(s.yaw)+(z-s.z)*Math.cos(s.yaw);
       const u=(x-s.x)*Math.cos(s.yaw)-(z-s.z)*Math.sin(s.yaw);
+      if(s===hen){
+        y=relief.level(u,w,d/metres,y);
+        continue;
+      }
       const bank=clamp(d*(d<0?.32:.15)/metres,-6,2.55);
       y=lerp(y,bank,(1-smoothstep(Math.abs(u),75,124))*(1-smoothstep(Math.abs(w),57,94)));
     }
@@ -174,5 +181,5 @@ export function terrain(data){
   const clearance=(x,z)=>distance(x,z)+3.25-width(x,z);
   const cover=(x,z)=>coverAt(x*metres,z*metres);
   const station=(x,z)=>samples.get(key(x,z))?.station??0;
-  return {node,distance,width,cover,station,height,road:(x,z)=>interpolate(clearance,x,z)};
+  return {node,distance,width,cover,station,height,henShore:relief.shore,road:(x,z)=>interpolate(clearance,x,z)};
 }

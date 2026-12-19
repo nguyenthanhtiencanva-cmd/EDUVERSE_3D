@@ -1,3 +1,4 @@
+import {apron} from './henRelief.js';
 import {port,beaches,roads,route,dist,metres} from './island.js';
 
 // Lý trình tăng từ bến ra bãi. Tất cả vị trí tương đối dùng cùng tim đường dẫn xe.
@@ -73,10 +74,25 @@ export function placeRoadside(land,add){
   sign(end-12,1,out);
   sign(end-32,-1,back);
   sign(29,-1,back);
-  // Dải phi lao sau bãi, hở lối từ xe xuống biển và quanh quầy.
+  // Two rows on the approach. Use the routed centreline even through bends.
+  land.poles=[];
+  for(let i=0;i<6;i++){
+    const q=pose(end-16-i*16.5,-3.96);
+    const pole=add('utility',q.x,q.z,1,q.yaw,.17);
+    if(pole)land.poles.push(pole);
+  }
+  for(let i=0;i<29;i++)for(const side of [-1,1]){
+    const seed=33*i+17*side;
+    const q=pose(end-5-3.45*i,side*(5.29+.26*Math.sin(seed)));
+    const tree=add('casuarina',q.x,q.z,.91+.14*Math.sin(seed*71),seed,.24);
+    if(tree)tree.avenue=true;
+  }
+  // Keep the gaps for the footpath and stalls. Follow the back of the sand spit.
   const c=Math.cos(beach.yaw),sn=Math.sin(beach.yaw);
-  for(let row=0;row<3;row++)for(let i=-20;i<=20;i++){
-    const seed=i*41.29+row*22.412,u=i*4.17+row*1.53+.9*Math.sin(seed),v=-6-row*4.6+1.47*Math.cos(seed);
+  for(let row=0;row<4;row++)for(let i=-39;i<=20;i++){
+    const seed=i*41.29+row*22.412,u=i*4.17+row*1.53+.9*Math.sin(seed);
+    const v=land.henShore(u)-apron(u)-1.34-row*3.71+1.09*Math.cos(seed);
+    if(row===3&&Math.cos(u*.12)<-.22)continue;
     if(Math.abs(u)<5||u<0&&u>-37&&v< -9)continue;
     const x=beach.x+u*c+v*sn,z=beach.z-u*sn+v*c;
     if(land.height(x,z)<.92||land.nearby({x,z}).some(o=>dist(o,{x,z})<(o.radius??1)+2.45))continue;

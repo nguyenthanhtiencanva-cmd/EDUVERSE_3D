@@ -1,4 +1,5 @@
 import {coastalLots,coastalTrees,lighthouse} from './coastLife.js';
+import {apron} from './henRelief.js';
 import {placeRoadside} from './benHen.js';
 import {beaches,dist,scale,sites,roads,port,terrace} from './island.js';
 import {market,cafe,nightMarket,stalls} from './islandLife.js';
@@ -28,6 +29,12 @@ export function populate(land){
   function add(type,x,z,size,yaw,radius){
     const h=land.height(x,z);
     if((type==='tree'||type==='palm')&&dist({x,z},nightMarket)<8.7)return;
+    const b=beaches[1];
+    if((type==='tree'||type==='palm'||type.startsWith('house'))&&dist({x,z},b)<178){
+      const u=(x-b.x)*Math.cos(b.yaw)-(z-b.z)*Math.sin(b.yaw);
+      const v=(x-b.x)*Math.sin(b.yaw)+(z-b.z)*Math.cos(b.yaw);
+      if(u> -168&&u<92&&v>land.henShore(u)-apron(u)-radius&&v<45)return;
+    }
     if(type==='tree'&&(dist({x,z},market)<4.5||dist({x,z},cafe)<4.5))return;
     if(h<(type==='granite'?.12:.82)||land.road(x,z)<radius+3.85)return;
     const house=type.startsWith('house');
@@ -78,6 +85,14 @@ export function populate(land){
       add(sign===1?'banana':'bamboo',side.x,side.z,1+.19*Math.sin(h.x),h.yaw,.67);
     }
   }
+  land.sheds=[];
+  for(const u of [-53,40]){
+    const s=beaches[1],v=land.henShore(u)-apron(u)-1.35;
+    const q=next(next(s,s.yaw+Math.PI/2,u),s.yaw,v);
+    const shed=add('netShed',q.x,q.z,1,s.yaw+.11*Math.sin(u),2.15);
+    if(shed)land.sheds.push(Object.assign(shed,{width:3.85,length:2.75}));
+  }
+  placeRoadside(land,add);
   for(const [x,z,,a,t,k] of houses.houses){
     const size=.79+k*.67;
     const p={x:x*scale,z:z*scale};
@@ -94,12 +109,12 @@ export function populate(land){
       if(home){garden(home);break;}
     }
   }
-  placeRoadside(land,add);
   coastalTrees(land,add);
   for(const s of beaches){
     for(let i=-6;i<=6;i++){
       if(!i)continue;
       const p=next(next(s,s.yaw+Math.PI/2,i*10),s.yaw,-10+5*Math.sin(i*44));
+      if(s===beaches[1])continue;
       add('palm',p.x,p.z,.85+.19*Math.sin(i*71),0,.45);
       if(i%2===0){
         const q=next(p,s.yaw,7);

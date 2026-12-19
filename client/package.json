@@ -8,6 +8,7 @@
     "ai:local": "uv run --python 3.12 --with mlx-lm==0.32.2 --with onnxruntime python scripts/island-dialogue.py",
     "build": "vite build",
     "preview": "vite preview",
+    "island:media": "node ../tools/tu-lieu/collect.mjs",
     "island:fetch": "node scripts/fetch-island-2026.mjs",
     "island:surface": "python3 scripts/build-island-2026.py",
     "island:audit": "node scripts/audit-island-2026.mjs",

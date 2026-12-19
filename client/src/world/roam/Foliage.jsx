@@ -1,6 +1,8 @@
-import React,{useMemo,useLayoutEffect,useRef} from 'react';
+import React,{useMemo,useLayoutEffect,useRef,useState} from 'react';
+import {useFrame} from '@react-three/fiber';
 import {useGLTF} from '@react-three/drei';
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Object3D,SRGBColorSpace} from 'three';
+import {creepers,dunePlants,screwPine} from './dunes.js';
 import {MODEL_URLS} from '../models';
 import {detailBuilder} from '../vangia/detailGeometry';
 
@@ -162,6 +164,27 @@ function breeze(shader,u){
     float a=seconds*2.4+dot(root,vec2(.51,.23))+position.z*1.57;
     transformed.x+=max(0.,position.y)*(.082+.14*rainfall)*(sin(a)+.23*sin(3.6*a));
   `);
+}
+function DuneClump({items,u,shape,low}){
+  const geo=useMemo(()=>shape(low),[shape,low]);
+  useLayoutEffect(()=>()=>geo.dispose(),[geo]);
+  return <Place items={items} geo={geo} shadow={!low}>
+    <meshStandardMaterial vertexColors roughness={.83} side={DoubleSide} onBeforeCompile={s=>breeze(s,u)}/>
+  </Place>;
+}
+const duneCell=v=>Math.round(v/12)*12;
+export function DuneBelt({land,u,low,p}){
+  const plants=useMemo(()=>dunePlants(land,low),[land,low]);
+  const [[x,z],setCenter]=useState(()=>[duneCell(p.x),duneCell(p.z)]);
+  useFrame(()=>{
+    if(duneCell(p.x)!==x||duneCell(p.z)!==z)setCenter([duneCell(p.x),duneCell(p.z)]);
+  });
+  // Tiny flowers need fewer instances than the taller silhouettes behind them.
+  const vines=useMemo(()=>plants.vines.filter(q=>Math.hypot(q.x-x,q.z-z)<(low?32:48)),[plants,x,z,low]);
+  return <>
+    {vines.length>0&&<DuneClump items={vines} shape={creepers} low={low} u={u}/>}
+    <DuneClump items={plants.pandanus} shape={screwPine} low={low} u={u}/>
+  </>;
 }
 export function Understory({items,type,u}){
   const geo=useMemo(()=>type==='shrubs'?rosette():tussock(),[type]);

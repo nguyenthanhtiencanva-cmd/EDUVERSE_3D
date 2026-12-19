@@ -64,3 +64,62 @@ export function granite({tri}){
     tri(rings[3][i],[.21,.84,0],rings[3][k],'#c2af98');
   }
 }
+
+// Xuồng gỗ nhỏ kê trên hai đà. Trục X dọc thân, Z dương hướng ra biển.
+export function woodenSkiff({box,rod,quad}){
+  const plank=['#513323','#815236','#966746','#926443','#6c4031','#366564'];
+  const rib=(t,f,side)=>{
+    const w=.67*(1-.95*t**2)*(.47+.53*Math.sqrt(f));
+    return [2.13*t,.073+.54*f+t*t*(.12+.12*f)-.046*t,side*w];
+  };
+  for(const x of [-1.2,1.2]){
+    rod([x,.164,-.96],[x,-.112,.96],.111,ink,.11,8);
+    box(x,.125,0,.165,.136,.61,'#704632');
+  }
+  for(let k=0;k<18;k++){
+    const a=k/9-1,b=(k+1)/9-1;
+    quad(rib(a,0,-1),rib(a,0,1),rib(b,0,1),rib(b,0,-1),ink);
+    for(const side of [-1,1]){
+      for(let i=0;i<6;i++){
+        const f=i/6,g=(i+1)/6;
+        const r=rib(a,f,side),s=rib(a,g,side);
+        quad(r,s,rib(b,g,side),rib(b,f,side),plank[i]);
+        if(i===5)rod(s,rib(b,g,side),.038,'#b98b60',.038,5);
+        if(k%3===0){
+          r[2]*=.94;s[2]*=.94;
+          rod(r,s,.029,'#603d28',.029,4);
+        }
+      }
+    }
+  }
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++)quad(rib(side,i/6,-1),rib(side,i/6,1),
+      rib(side,(i+1)/6,1),rib(side,(i+1)/6,-1),plank[i]);
+    rod([side*2.13,.16,0],[side*2.13,.97,0],.058,ink);
+  }
+  for(const x of [-1.23,0,1.23])box(x,.46,.0,.26,.061,1.19-.23*x*x,'#b78251');
+  // Mái chèo, thúng tre, dây thừng cuộn trên mạn.
+  rod([-.86,.54,-.34],[1.83,.84,.12],.027,bamboo,.034,7);
+  quad([1.48,.81,.17],[1.85,.86,.23],[1.85,.86,.01],[1.48,.81,.02],'#a97242');
+  basket(rod,-.64,.11,.03,.36);
+  for(let i=0;i<56;i++){
+    const pt=j=>[1.21+.11*Math.cos(j*.52),.52+.004*j,.09+.15*Math.sin(j*.52)];
+    rod(pt(i),pt(i+1),.015,rope,.015,4);
+  }
+}
+
+// The upper corners are fitted to both hands at runtime. Y points down from the grip.
+export function handNet({rod}){
+  const node=(k,j)=>[k/8-.5,-.087*j-.074*Math.sin(k*Math.PI/8),.048*Math.sin(j*.93+k*.82)];
+  for(let i=0;i<=8;i++){
+    if(i<8){
+      rod(node(i,0),node(i+1,0),.012,rope,.012,4);
+      rod(node(i,6),node(i+1,6),.01,ink,.01,4);
+    }
+    if(i%2===0)rod(node(i,0),node(i,.56),.029,i%4?'#f98a43':'#ede6c5',.029,6);
+    for(let j=0;j<6;j++){
+      if(i<8)rod(node(i,j),node(i+1,j+1),.0055,sea,.0055,3);
+      if(i>0)rod(node(i,j),node(i-1,j+1),.0055,'#225953',.0055,3);
+    }
+  }
+}

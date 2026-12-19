@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useMemo,useRef} from 'react';
-import {CanvasTexture,DoubleSide,Float32BufferAttribute,Object3D,SRGBColorSpace,RGBADepthPacking} from 'three';
+import {CanvasTexture,DoubleSide,Float32BufferAttribute,InstancedBufferAttribute,Object3D,SRGBColorSpace,RGBADepthPacking} from 'three';
 import {detailBuilder} from '../vangia/detailGeometry';
 import {port} from './island';
 import {cell} from './settlement';
@@ -99,12 +99,12 @@ function needles(){
   const tex=new CanvasTexture(c);tex.colorSpace=SRGBColorSpace;
   return tex;
 }
-function groveGeometry(low){
+function groveGeometry(low,far){
   const wood=detailBuilder(),leaves=detailBuilder(),uv=[];
-  const count=low?14:28;
-  for(let j=0;j<(low?3:7);j++){
+  const count=far?9:low?14:24;
+  for(let j=0;j<(far?0:low?3:7);j++){
     const a=j*2.4;
-    wood.rod([.018,.46+.12*Math.cos(j),0],[.66*Math.sin(a),-.105,.66*Math.cos(a)],.111,'#675038',.029,5);
+    wood.rod([.018,.46+.12*Math.cos(j),0],[.66*Math.sin(a),-.105,.66*Math.cos(a)],.078,'#675038',.014,5);
   }
   wood.rod([0,-.72,0],[.19,4.5,0],.201,'#584934',.115,7);
   wood.rod([.19,4.5,0],[.81,9.74,0],.118,'#61523e',.023,6);
@@ -113,9 +113,9 @@ function groveGeometry(low){
     const y=2.87+6.53*f+.25*Math.cos(j*7);
     const x=y<4.5?.19*y/4.5:.19+.62*(y-4.5)/5.24;
     const end=[x+Math.sin(a)*r,y+.88+f*.42,Math.cos(a)*r];
-    wood.rod([x,y,0],end,.062-.034*f,'#5e4932',.014,4);
+    if(!far)wood.rod([x,y,0],end,.062-.034*f,'#5e4932',.014,4);
     for(let k=0;k<(low?1:2);k++){
-      const b=a+Math.PI*.5+k*1.49,size=(1.98-.82*f)*(.94+.18*Math.cos(j*5+k));
+      const b=a+Math.PI*.5+k*1.49,size=((far?2.55:2.03)-.82*f)*(.94+.18*Math.cos(j*5+k));
       const point=(u,v)=>[end[0]+size*(Math.sin(b)*u+.28*v),end[1]+size*v,end[2]+size*(Math.cos(b)*u+.22*v)];
       leaves.quad(point(-1,-.71),point(1,-.71),point(1,1.35),point(-1,1.35),j%3?'#e5efda':'#bed4b9');
       uv.push(0,0,1,0,1,1,0,0,1,1,0,1);
@@ -124,12 +124,13 @@ function groveGeometry(low){
   const crown=leaves.finish();crown.setAttribute('uv',new Float32BufferAttribute(uv,2));
   return [wood.finish(),crown,needles()];
 }
-export function BeachGrove({items,u,quality}){
+export function BeachGrove({items,u,quality,far=false}){
   const trunks=useRef(),crown=useRef();
-  const [wood,leaves,tex]=useMemo(()=>groveGeometry(quality==='low'),[quality]);
+  const [wood,leaves,tex]=useMemo(()=>groveGeometry(quality==='low',far),[quality,far]);
   useLayoutEffect(()=>()=>{wood.dispose();leaves.dispose();tex.dispose();},[wood,leaves,tex]);
   useLayoutEffect(()=>{
     const m=new Object3D();
+    wood.setAttribute('paint',new InstancedBufferAttribute(Float32Array.from(items,o=>o.avenue?1:0),1));
     for(const ref of [trunks,crown]){
       items.forEach((o,i)=>{
         m.position.set(o.x,o.h,o.z);m.rotation.y=o.yaw;
@@ -161,22 +162,25 @@ export function BeachGrove({items,u,quality}){
         #include <emissivemap_fragment>
         float lightThrough=pow(max(0.,dot(-normalize(vViewPosition),mat3(viewMatrix)*sunDir)),2.);
         float tips=smoothstep(2.,10.,twig.y);
-        diffuseColor.rgb*=mix(vec3(.76,.82,.78),vec3(1.42,1.38,1.08),tips);
+        diffuseColor.rgb*=mix(vec3(.63,.72,.74),vec3(1.17,1.17,1.16),tips);
         totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.16,1.,.48)*(.16+.69*lightThrough)*(.5+.5*tips)*(1.-night)*(1.-.76*cloudCover);
       `);
   }
   function bark(shader){
     wind(shader);
     shader.uniforms.grain=u.grain;
-    shader.fragmentShader='varying vec3 twig; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.vertexShader='attribute float paint; varying float lime;\n'+shader.vertexShader.replace('twig=position;', 'twig=position; lime=paint;');
+    shader.fragmentShader='varying float lime; varying vec3 twig; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float groove=texture2D(grain,vec2((twig.x+twig.z*.81)*1.83,twig.y*.117)).b;
       diffuseColor.rgb*=.41+.91*groove+.31*texture2D(grain,twig.zy*2.8).a;
       diffuseColor.rgb*=.53+.47*smoothstep(.02,.76,twig.y);
+      float whitewash=lime*smoothstep(.05,.23,twig.y)*(1.-smoothstep(1.24,1.33,twig.y+groove*.23));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.78,.73)*(.61+.64*groove),whitewash);
     `);
   }
   return <>
-    <instancedMesh ref={trunks} args={[wood,undefined,items.length]} castShadow receiveShadow>
+    <instancedMesh ref={trunks} args={[wood,undefined,items.length]} castShadow={!far} receiveShadow>
       <meshStandardMaterial vertexColors roughness={.94} onBeforeCompile={bark}/>
       <meshDepthMaterial attach="customDepthMaterial" depthPacking={RGBADepthPacking} onBeforeCompile={wind}/>
     </instancedMesh>

@@ -1,6 +1,6 @@
 # Thiết kế lại đảo Vĩnh Thực theo hiện trạng 2026
 
-**Ngày đối chiếu 17/12/2026** · Bản game làm mốc `cb2542e` · [Bản triển khai giai đoạn 1–2, số đo và ảnh thử](du-lieu/README.md) · [Giai đoạn 3, tuyến Vạn Gia – Bến Hèn](van-gia-ben-hen/README.md) · [Bến Hèn, Đầu Đông và hải đăng trong bản chơi](ven-bien/README.md) · [Ngắm cảnh Bến Hèn và ảnh đối chiếu](canh-quan/README.md) · [Dựng cảnh từ ảnh và video](khao-sat-3d.md)
+**Ngày đối chiếu 17/12/2026** · Bản game làm mốc `cb2542e` · [Bản triển khai giai đoạn 1–2, số đo và ảnh thử](du-lieu/README.md) · [Giai đoạn 3, tuyến Vạn Gia – Bến Hèn](van-gia-ben-hen/README.md) · [Bến Hèn, Đầu Đông và hải đăng trong bản chơi](ven-bien/README.md) · [Ngắm cảnh Bến Hèn và ảnh đối chiếu](canh-quan/README.md) · [Dựng cảnh từ ảnh và video](khao-sat-3d.md) · [17 nguồn ảnh, video và mô hình minh họa Bến Hèn](tu-lieu/index.html)
 
 Các mục dưới đây mô tả đề xuất ban đầu và dữ liệu trước khi thay đổi bản chơi.
 
@@ -30,3 +30,14 @@ Các mục dưới đây mô tả đề xuất ban đầu và dữ liệu trư�
 - Khung so sánh 1.040 × 438 ô, góc tây bắc 107,816° Đ và 21,408° B. Lấy tâm ô cách nhau 20 m theo quy đổi của dự án, chuyển sang UTM 48N (EPSG:32648), đọc lớp SCL theo ô chứa điểm. Ghép YJ trước, ưu tiên ZJ có dữ liệu ở vùng chồng. Lấy mẫu song tuyến tính [DEM GLO-30](../../../client/public/terrain/vinh-thuc.json), chọn vùng liên thông bốn hướng lớn nhất có cao độ trên 0,3 m. Độ cao được tô bóng cho dễ đọc.
 - Trong 88.187 ô mẫu, số ô thuộc lớp 3, 8, 9 hoặc 10 lần lượt là 0 ngày 21/09, 12.778 ngày 10/11 và 65.680 ngày 05/12. Mặt nạ phục vụ so sánh ba ngày, không phải ranh pháp lý. Chưa chuẩn hóa triều hay xác minh thay đổi công trình. Cần ảnh mặt đất để dựng mặt tiền, từng cây, bờ kè và lối nhỏ. Khi có ảnh mới, lưu ngày và trạng thái triều thay vì suy ra biến động bằng cách trừ hai mặt nước.
 - Bản đồ sử dụng dữ liệu Copernicus Sentinel đã xử lý năm 2026, Copernicus DEM © DLR e.V. 2010–2014 và © Airbus Defence and Space GmbH 2014–2018, Produced using Copernicus WorldDEM-30, cùng dữ liệu [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright). Ảnh báo chí chỉ được dẫn nguồn để tham khảo.
+
+## Bờ cát Bến Hèn trong bản chơi 3D
+
+[Ban ngày](canh-quan/bo-cat.jpg) · [Hoàng hôn](canh-quan/bo-cat-chieu.jpg) · [Màn hình dọc](canh-quan/bo-cat-doc.jpg) · [Bộ tư liệu đối chiếu](tu-lieu/index.html)
+
+Góc máy nhìn dọc bãi dựa trên [ảnh Bến Hèn của Bùi Thế Tâm, tháng 7/2018](https://commons.wikimedia.org/wiki/File:VinhThucBenHen.jpg). Ảnh giúp nhận diện dải cát vàng, các hàng sóng, cây bò sát cát và thuyền nhỏ. Dự án giữ nguyên địa hình và đường bờ trong dữ liệu đảo. Vị trí giàn phơi, kích thước thuyền, thảm cây và lịch làm việc của hai ngư dân là chi tiết mô phỏng. Chưa có bộ ảnh chồng phủ để đo kích thước và vị trí thực tế năm 2026.
+
+- Mở bản chơi với chuỗi truy vấn `?cang=vangia&den=dao&diem=bo-cat-ben-hen&tiet=quang`. Thêm `&buoi=hoanghon` để xem màu cát và bọt sóng dưới nắng chiều.
+- Nhấn **P** hoặc **Hiện điều khiển** để đi bộ. Đổi thành `diem=lang-chai` để xuất phát gần giàn lưới. Lúc trời khô vào ban ngày, quan sát trong 24 giây để xem một lượt đi và về giữa giàn và thuyền.
+- Dải cát khô mở rộng về phía đất liền bằng vật liệu. Sóng ngoài bãi và chuyển động nổi của người bơi dùng chung cách tính pha theo độ sâu. Ở xa Bến Hèn, hiệu ứng chuyển dần về sóng mặc định.
+- Chạy `npm run check` từ thư mục `client`. Các kiểm tra riêng nằm trong [ben-hen-shore.test.mjs](../../../client/scripts/ben-hen-shore.test.mjs).

@@ -5,11 +5,13 @@ import {Palms} from '../vangia/PortDetails';
 import {detailBuilder} from '../vangia/detailGeometry';
 import {sandGLSL,sandTrail} from './sand';
 import {breakGLSL} from './surf';
-import {netRack,granite,gear} from './shoreProps';
+import observations from '../../education/ben-hen-observations.json' with {type:'json'};
+import {netShed,powerLine,porchScreens} from './henBuildings';
+import {netRack,granite,gear,woodenSkiff} from './shoreProps';
 import {span,cell} from './settlement';
 import {SlidingDoors} from './Boardwalk';
 import {yard} from './household';
-import {Foliage,Understory} from './Foliage';
+import {Foliage,Understory,DuneBelt} from './Foliage';
 import {relief,stucco} from './surfaces';
 import {beaches} from './island';
 const beach=beaches[1],east=beaches[0];
@@ -49,6 +51,15 @@ function groundMaterial(shader,u){
     vec4 walk=distance(loc.xz,sandWalk.zw)<distance(loc.xz,eastWalk.zw)?sandWalk:eastWalk;
     float coast=1.-smoothstep(50.,89.,distance(loc.xz,walk.zw));
     sand=max(sand,coast*(1.-smoothstep(1.26,2.04,loc.y+.56*(moss-.5))));
+    // Widen the sandy apron inland without moving the mapped shore or road.
+    vec2 localHen=loc.xz-sandWalk.zw;
+    float hen=max(henWeight(loc.xz),(1.-smoothstep(78.,99.,dot(localHen,vec2(.978,-.208))))*
+      (1.-smoothstep(145.,173.,length(localHen)))*(1.-smoothstep(25.,43.,abs(dot(localHen,vec2(.208,.978))))));
+    float backshore=loc.y+.52*(moss-.5)+.15*(n-.5);
+    float inland=1.-smoothstep(-22.,-6.,dot(localHen,vec2(.208,.978)));
+    sand=max(sand,hen*(1.-smoothstep(1.86,2.52,backshore)));
+    sand*=1.-.87*hen*inland*smoothstep(.92,1.85,loc.y);
+    grass=mix(grass,vec3(.108,.164,.062)*(.55+moss+.33*n),.48*hen*inland);
     float fine=texture2D(grain,loc.xz*1.64).g;
     float ribs=sin(loc.y*55.+moss*5.+n*.43);
     vec3 beach=mix(vec3(.78,.587,.34),vec3(.93,.803,.569),moss)*(.62+.42*n+.29*fine+.046*ribs);
@@ -58,7 +69,7 @@ function groundMaterial(shader,u){
     vec2 crossAxis=vec2(-axis.y,axis.x);
     vec2 beachUV=vec2(dot(loc.xz,axis),dot(loc.xz,crossAxis))/8.6;
     beachUV+=.09*vec2(moss,n);
-    float photo=coast*sand*sandReady;
+    float photo=max(coast,hen)*sand*sandReady;
     vec3 dry=texture2D(sandColor,beachUV).rgb;
     vec2 slope=texture2D(sandSlope,beachUV).rg*2.-1.;
     vec2 packedSand=texture2D(sandArm,beachUV).rg;
@@ -67,6 +78,9 @@ function groundMaterial(shader,u){
     float dune=.86+.27*moss+.09*sin(6.*loc.x+.28*sin(loc.z*7.))*(1.-smoothstep(0.,.4,abs(submerged)));
     vec3 silica=mix(dry*vec3(2.05,1.92,1.67),grains*vec3(2.32,2.34,2.39),gravel);
     beach=mix(beach,silica*dune*(.32+.97*packedSand.r),photo);
+    float slopeMark=smoothstep(.69,1.24,loc.y+.24*(n-.5));
+    float golden=hen*(.78+.22*slopeMark);
+    beach*=mix(vec3(1.),vec3(1.035,.852,.642)*(.93+.13*moss),golden);
     vec3 soil=mix(grass,beach,sand);
     float wash=runUp(loc.xz,seconds)+.092*(n-.5);
     float residue=runUp(loc.xz,seconds-1.32);
@@ -99,9 +113,9 @@ function groundMaterial(shader,u){
     float pathEdge=length(q-toBeach*walkT);
     float footway=(1.-smoothstep(.73,1.94,pathEdge+.51*(moss-.5)))*smoothstep(.02,.36,walkT);
     soil=mix(soil,beach*(.79+.15*n),footway);
-    soil*=mix(vec3(1.),vec3(.44,.39,.36),film);
+    soil*=mix(vec3(1.),mix(vec3(.44,.39,.36),vec3(.99,.97,.91)*pow(${observations.dampToFoam},2.),hen),film);
     float bare=photo*smoothstep(roadWidth+.05,roadWidth+.55,edge);
-    vec2 tiltSand=(axis*slope.x+crossAxis*slope.y)*(.36-.28*film);
+    vec2 tiltSand=(axis*slope.x+crossAxis*slope.y)*(.36-.28*film)*(1.-.55*hen);
     stone.rg=mix(stone.rg,vec2(.5)+tiltSand+.11*(stone.rg-.5),bare);
     stone.b=mix(stone.b,packedSand.g,bare);
     soil*=.78+.45*texture2D(grain,loc.xz*.69).a;
@@ -109,7 +123,7 @@ function groundMaterial(shader,u){
     float ripple=texture2D(grain,uv+seconds*.019).b-texture2D(grain,uv.yx-seconds*.026).b;
     soil=mix(soil,soil*vec3(.18,.78,.8)+vec3(.075,.24,.2)*exp(-23.*abs(ripple)),smoothstep(.0,.8,submerged));
     float glass=film*(1.-smoothstep(.02,.16,submerged));
-    soil+=vec3(.105,.156,.21)*glass*(.68+.54*fine)*pow(1.-abs(normalize(cameraPosition-loc).y),2.);
+    soil+=vec3(.105,.156,.21)*glass*(.68+.54*fine)*(1.-.31*hen)*pow(1.-abs(normalize(cameraPosition-loc).y),2.);
     wet=max(wet,film);
     float trail=1.-smoothstep(.012,.083,abs(submerged+residue+.085*(n-.5)));
     soil+=vec3(.59,.67,.62)*trail*sand*smoothstep(.28,.68,n)*smoothstep(.33,.76,fine);
@@ -155,7 +169,10 @@ const Patch=memo(function Patch({i,j,land,u,near}){
 function building(type){
   const {rod,box,tri,quad,finish}=detailBuilder();
   const trim='#f4e8c9',tile='#ae543a',wood='#704530';
-  if(type==='netRack')netRack({box,rod,quad});
+  if(type==='screens')porchScreens({box,rod});
+  else if(type==='netShed')netShed({rod,box,quad});
+  else if(type==='skiff')woodenSkiff({rod,quad,box,tri});
+  else if(type==='netRack')netRack({box,rod,quad});
   else if(type==='granite')granite({tri});
   else if(type==='gear')gear({box,rod});
   else if(type.startsWith('distant')){
@@ -207,8 +224,8 @@ function Instances({items,type,u}){
   const finish=/^(house|room|open|distant)/.test(type)?shader=>stucco(shader,u):type==='granite'?shader=>rockSurface(shader,u):()=>{};
   useLayoutEffect(()=>{
     const o=new Object3D();
-    items.forEach(({x,z,h,size,yaw},i)=>{
-      o.position.set(x,h,z);o.rotation.y=yaw;
+    items.forEach(({x,z,h,size,yaw,roll=0,pitch=0},i)=>{
+      o.position.set(x,h,z);o.rotation.set(pitch,yaw,roll,'YXZ');
       o.scale.setScalar(size);
       o.updateMatrix();
       ref.current.setMatrixAt(i,o.matrix);
@@ -222,6 +239,12 @@ function Instances({items,type,u}){
   </instancedMesh>;
 }
 
+function Lines({land}){
+  const geo=useMemo(()=>powerLine(land.poles),[land]);
+  useLayoutEffect(()=>()=>geo.dispose(),[geo]);
+  return <mesh geometry={geo} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.87}/></mesh>;
+}
+
 export function Landscape({land,p,u,quality}){
   const trail=useMemo(sandTrail,[]);
   const ground=useMemo(()=>({...u,prints:trail.prints,soles:trail.soles}),[u,trail]);
@@ -229,7 +252,7 @@ export function Landscape({land,p,u,quality}){
   const [[cx,cz],set]=useState([cell(p.x),cell(p.z)]);
   useFrame(()=>{if(cx!==cell(p.x)||cz!==cell(p.z))set([cell(p.x),cell(p.z)]);});
   const {tiles,items,palms,nearPalms}=useMemo(()=>{
-    const tiles=[],items={gear:[],netRack:[],granite:[],casuarina:[],shrubs:[],grass:[],distant0:[],distant1:[],distant2:[],tree:[],canopy:[],banana:[],bamboo:[],house0:[],house1:[],house2:[],open0:[],open1:[],open2:[],room0:[],room1:[],room2:[],shade:[]},palms=[],nearPalms=[];
+    const tiles=[],items={screens:[],netShed:[],farGrove:[],gear:[],skiff:[],netRack:[],granite:[],casuarina:[],shrubs:[],grass:[],distant0:[],distant1:[],distant2:[],tree:[],canopy:[],banana:[],bamboo:[],house0:[],house1:[],house2:[],open0:[],open1:[],open2:[],room0:[],room1:[],room2:[],shade:[]},palms=[],nearPalms=[];
     function plant(type,x,z,size,yaw){
       const h=land.height(x,z);
       if(h>.81&&land.road(x,z)>3.9)items[type].push({x,z,size,yaw,h});
@@ -239,8 +262,12 @@ export function Landscape({land,p,u,quality}){
       if(d>5.8)continue;
       tiles.push([i,j,d<2.3]);
       for(const o of land.chunks.get(i+j*256)||[]){
-        if(o.type==='waypost'||o.type==='quay'||o.type==='tower')continue;
-        if(o.fisher&&d<2.35)items.gear.push(o);
+        if(o.type==='utility'||o.type==='waypost'||o.type==='quay'||o.type==='tower')continue;
+        if(o.type==='casuarina'&&d>=1.55){if(d<4.7)items.farGrove.push(o);continue;}
+        if(o.fisher&&d<2.35){
+          items.gear.push(o);
+          if(Math.hypot(o.x-beach.x,o.z-beach.z)<80)items.screens.push(o);
+        }
         if(d<1.5){
           if(o.type.startsWith('house')){
             for(const sign of [-1,1])for(let k=0;k<5;k++){
@@ -268,11 +295,15 @@ export function Landscape({land,p,u,quality}){
     return {tiles,items,palms,nearPalms};
   },[cx,cz,land,quality]);
   return <>
+    {Math.abs(cx-cell(beach.x))<=3&&Math.abs(cz-cell(beach.z))<=2&&
+      <DuneBelt p={p} land={land} u={u} low={quality==='low'}/>}
+    {Math.abs(cx-cell(beach.x))<=3&&Math.abs(cz-cell(beach.z))<=4&&<Lines land={land}/>}
     <DirectionSigns signs={land.signs} cx={cx} cz={cz}/>
     <Quay land={land} cx={cx} cz={cz}/>
     <SlidingDoors p={p} homes={[...items.open0,...items.open1,...items.open2]}/>
     {tiles.map(([i,j,near])=><Patch key={i+','+j} {...{i,j,near,land,u:ground}}/>)}
     {Object.entries(items).map(([type,list])=>!list.length?null:
+      type==='farGrove'?<BeachGrove key={type} items={list} u={u} quality="low" far/>:
       type==='casuarina'?<BeachGrove key={type} items={list} u={u} quality={quality}/>:
       ['shrubs','grass'].includes(type)?<Understory key={type} items={list} type={type} u={u}/>:
       ['canopy','tree','banana','bamboo'].includes(type)?<Foliage key={type} items={list} type={type} u={u}/>:

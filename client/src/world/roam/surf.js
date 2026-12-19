@@ -1,4 +1,5 @@
 import {DataTexture,LinearFilter,RedFormat,MathUtils,Vector2} from 'three';
+import {beaches} from './island.js';
 import {seaHeight} from '../vangia/atmosphere.js';
 
 // A moving 1-unit sample window of the actual game floor. No second shoreline spline.
@@ -7,20 +8,37 @@ export function shoreField(land){
   const texture=new DataTexture(bytes,n,n,RedFormat);
   texture.magFilter=texture.minFilter=LinearFilter;
   const origin=new Vector2(Infinity,Infinity);
+  const spacing={value:1};
   function update(p){
-    if(Math.abs(p.x-origin.x-96)<40&&Math.abs(p.z-origin.y-96)<40)return;
-    origin.set(Math.floor(p.x)-96,Math.floor(p.z)-96);
+    // Cover the full flight on the same texture, centred west of the landing.
+    const step=p.aerial?2:1;
+    const x=p.aerial?hen.x-35:p.x,z=p.aerial?hen.z:p.z;
+    if(spacing.value===step&&Math.abs(x-origin.x-96*step)<40&&Math.abs(z-origin.y-96*step)<40)return;
+    spacing.value=step;
+    origin.set(Math.floor(x)-96*step,Math.floor(z)-96*step);
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-      bytes[i+j*n]=MathUtils.clamp(Math.round((land.node(origin.x+i,origin.y+j)+6)*25),0,255);
+      bytes[i+j*n]=MathUtils.clamp(Math.round((land.node(origin.x+i*step,origin.y+j*step)+6)*25),0,255);
     }
     texture.needsUpdate=true;
   }
-  return {uniforms:{bottomMap:{value:texture},bottomOrigin:{value:origin}},update,dispose:()=>texture.dispose()};
+  return {uniforms:{bottomMap:{value:texture},bottomOrigin:{value:origin},bottomSpacing:spacing},update,dispose:()=>texture.dispose()};
+}
+// More closely spaced lines of breaking water on the shallow Bến Hèn bank.
+// Keep wavelength and fade in lockstep for the shader, bathers and hulls.
+const hen=beaches.find(s=>s.id==='bai-ben-hen');
+const frequency=4.86;
+export function henWeight(x,z){
+  return 1-MathUtils.smoothstep(Math.hypot(x-hen.x,z-hen.z),66,103);
 }
 // The run-up and the receding wet line use the same phase on sand and water.
 export const breakGLSL=`
+float henWeight(vec2 pt){
+  return 1.-smoothstep(66.,103.,distance(pt,vec2(${hen.x},${hen.z})));
+}
 float setPhase(vec2 pt,float depth,float time){
-  return 2.34*depth+time*1.49+.74*sin(dot(pt,vec2(.151,.073))+time*.37)+.35*sin(pt.y*.45-time*.54);
+  float b=henWeight(pt);
+  float bend=.74*sin(dot(pt,vec2(.151,.073))+time*.37)+.35*sin(pt.y*.45-time*.54);
+  return mix(2.34,${frequency},b)*depth+time*1.49+bend*(1.-.39*b);
 }
 float crest(float phase){
   float w=.5+.5*cos(phase-.35*(1.-cos(phase)));
@@ -38,18 +56,20 @@ export const surfGLSL=`
 ${breakGLSL}
 uniform sampler2D bottomMap;
 uniform vec2 bottomOrigin;
+uniform float bottomSpacing;
 float seaFloor(vec2 world){
-  vec2 t=(world-bottomOrigin+.5)/192.;
+  vec2 t=((world-bottomOrigin)/bottomSpacing+.5)/192.;
   vec2 edge=min(t,1.-t);
   float inside=smoothstep(.0,.1,min(edge.x,edge.y));
   return -6.+texture2D(bottomMap,t).r*10.2*inside;
 }
-float shoal(float depth){
-  return smoothstep(-.27,.36,depth)*(1.-smoothstep(2.4,4.85,depth));
+float shoal(vec2 pt,float depth){
+  float b=henWeight(pt);
+  return smoothstep(-.27,.36,depth)*(1.-smoothstep(2.4+1.4*b,4.85+.91*b,depth));
 }
 float breaker(vec2 pt,float depth,float time){
   float phase=setPhase(pt,depth,time);
-  float rise=shoal(depth)*amplitude(pt,time)*(crest(phase)-.22);
+  float rise=shoal(pt,depth)*amplitude(pt,time)*(crest(phase)-.22);
   return mix(runUp(pt,time),rise,smoothstep(.04,.52,depth));
 }
 `;
@@ -60,11 +80,12 @@ export function swell(x,z,p,land){
   return base+breaker(x,z,depth,t);
 }
 export function breaker(x,z,depth,t){
-  const a=t*1.49+.74*Math.sin(x*.151+z*.073+t*.37)+.35*Math.sin(z*.45-t*.54);
-  const phase=2.34*depth+a;
+  const b=henWeight(x,z);
+  const a=t*1.49+(.74*Math.sin(x*.151+z*.073+t*.37)+.35*Math.sin(z*.45-t*.54))*(1-.39*b);
+  const phase=MathUtils.lerp(2.34,frequency,b)*depth+a;
   const crest=(.5+.5*Math.cos(phase-.35*(1-Math.cos(phase))))**3;
   const amp=.36+.085*Math.sin(t*.42+x*.063-z*.076);
-  const shoal=MathUtils.smoothstep(depth,-.27,.36)*(1-MathUtils.smoothstep(depth,2.4,4.85));
+  const shoal=MathUtils.smoothstep(depth,-.27,.36)*(1-MathUtils.smoothstep(depth,2.4+1.4*b,4.85+.91*b));
   const run=.29*(.5+.5*Math.cos(a-.38))**2-.074+.044*Math.sin((a-.38)*1.83+x*.31);
   return MathUtils.lerp(run,shoal*amp*(crest-.22),MathUtils.smoothstep(depth,.04,.52));
 }

@@ -1,0 +1,20 @@
+{
+  "name": "vinh-thuc-media",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "collect": "node collect.mjs",
+    "test": "node --test *.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@crawlee/cheerio": "3.18.4",
+    "cheerio": "1.2.0",
+    "csv-parse": "7.0.3",
+    "googleapis": "191.0.0",
+    "mwn": "3.0.3"
+  }
+}

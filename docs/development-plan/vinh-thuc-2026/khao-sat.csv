@@ -4,7 +4,7 @@
 "VG03","P0","Kết nối Mũi Ngọc","Thông báo đơn vị khai thác có ngày và loại tàu","Xác minh riêng phà và tàu cao tốc trước khi ghi trạng thái chạy","Báo Quảng Ninh 12/11","Chờ xác minh","","","",""
 "RD01","P0","Đường trục","Vệt GPS hai chiều, nút rẽ, mặt cắt đường và điểm dừng","Nối đúng chiều, không tự nối qua rào, ao hoặc sân","12 đoạn chính và 63 phụ","Chờ đo","","","",""
 "BH01","P0","Bến Hèn","Vệt GPS từ ngã rẽ qua xóm đến bãi đỗ và lối xuống cát","Xác nhận lối xóm và điểm chuyển sang đi bộ","Ghi chú 19/11 và nhánh game 805 m","Chờ đo","","","",""
-"BH02","P0","Bến Hèn","Ảnh hai đầu bãi, vệt khô ướt, hàng cây và quầy thật nếu có, kèm giờ và triều","Đánh dấu riêng dịch vụ cố định và thời vụ","Ghim dự án đã dịch 25 m","Chờ ảnh","","","",""
+"BH02","P0","Bến Hèn","Ảnh hai đầu bãi, vệt khô ướt, hàng cây và quầy thật nếu có, kèm giờ và triều","Đánh dấu riêng dịch vụ cố định và thời vụ","Ghim dự án đã dịch 25 m. Một ảnh Commons Bến Hèn và các nguồn đối chiếu trong tu-lieu/nguon.csv","Đã có ảnh tham khảo, thiếu hai đầu bãi, giờ và triều","18/12/2026","tu-lieu/index.html","Ảnh Bùi Thế Tâm CC BY-SA 4.0. Video chỉ đối chiếu",""
 "DD01","P1","Đầu Đông","Mốc đầu, giữa, cuối bãi, ảnh đá, lối công cộng và vệt GPS","Tách mốc địa lý khỏi mốc hiển thị và bãi đỗ","Ghim dự án đã dịch 220 m","Chờ đo","","","",""
 "HD01","P1","Đầu Tán","Ảnh công khai chân dốc, bậc, tháp và tầm nhìn","Chốt điểm dừng xe và đường đi bộ hợp lệ","OSM và Báo Quảng Ninh","Chờ ảnh","","","",""
 "VT01","P1","Trường TH&THCS Vĩnh Thực","Ảnh cổng và vị trí đường tiếp cận công cộng","Giữ nguyên mốc, kiểm tra hướng cổng và biển tên","Xác nhận dự án 15/11","Chờ ảnh","","","",""
