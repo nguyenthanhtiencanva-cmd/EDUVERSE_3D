@@ -28,7 +28,7 @@ import {port} from './island';
 import {Reef} from './Reef';
 import {RoadLife} from './RoadLife';
 import {CoastScene} from './CoastScene';
-import {coastView,scenicView,startFlight,hen} from './coastLife';
+import {coastView,scenicView,startFlight,flightSite} from './coastLife';
 import {Ocean} from './Ocean';
 import {Landscape} from './Landscape';
 import {coastUniforms,loadCoast} from './coastalLight';
@@ -215,7 +215,7 @@ function Panel({p,land,keys,exit}){
   function action(code){
     if(p.scenic){
       if(code==='KeyT'){p.fast=!p.fast;return;}
-      if(code==='KeyF'&&dist(p,hen)<97){
+      if(code==='KeyF'&&flightSite(p)){
         if(p.aerial)p.aerial=false;else startFlight(p);
         update();return;
       }
@@ -343,7 +343,7 @@ function Panel({p,land,keys,exit}){
     <button className="panel scenic-return" onClick={()=>action('KeyP')} title="Trở lại trò chơi (P)">
       <Scan size={16}/> Hiện điều khiển
     </button>
-    {dist(p,hen)<97&&<button className="panel scenic-return" style={{left:14,right:'auto'}} onClick={()=>action('KeyF')}>
+    {flightSite(p)&&<button className="panel scenic-return" style={{left:14,right:'auto'}} onClick={()=>action('KeyF')}>
       <Camera size={16}/>{p.aerial?'Mặt đất':'Flycam'}
     </button>}
     <small>Đảo thu nhỏ · Copernicus DEM · © OpenStreetMap</small>

@@ -10,9 +10,10 @@ export function shoreField(land){
   const origin=new Vector2(Infinity,Infinity);
   const spacing={value:1};
   function update(p){
-    // Cover the full flight on the same texture, centred west of the landing.
+    // Cover the entire flight on the same texture. Only Bến Hèn looks far west.
     const step=p.aerial?2:1;
-    const x=p.aerial?hen.x-35:p.x,z=p.aerial?hen.z:p.z;
+    const center=p.aerial?p.flightSite??p:p;
+    const x=center.x-(p.aerial&&center.id===hen.id?35:0),z=center.z;
     if(spacing.value===step&&Math.abs(x-origin.x-96*step)<40&&Math.abs(z-origin.y-96*step)<40)return;
     spacing.value=step;
     origin.set(Math.floor(x)-96*step,Math.floor(z)-96*step);

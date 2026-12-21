@@ -1,3 +1,4 @@
+import {dongRelief,stationAt,stationGround} from './eastCoast.js';
 import {henRelief} from './henRelief.js';
 import {MathUtils} from 'three';
 import survey from '../../education/island-roads.json' with {type:'json'};
@@ -21,7 +22,7 @@ export const sites=places.map(p=>{
 export const beaches=sites.filter(s=>s.kind==='beach');
 // Sân tháp và cầu thang ngắn nối với đường hiện có trong mô hình thu nhỏ.
 const light=sites.find(s=>s.kind==='lighthouse');
-export const terrace={x:light.x+3,z:light.z-8,h:10.22,base:8.08,steps:16,start:-10.2,run:.42,rise:.17,width:2.64,offset:1.65};
+export const terrace=stationAt(light);
 export const port=sites.find(s=>s.kind==='pier');
 export const west={x:0,z:0,name:'Đường phía tây',kind:'road',id:'tay'};
 const nodes=[],paths=[];
@@ -123,7 +124,7 @@ export function terrain(data){
     }
   }
   const hen=beaches.find(s=>s.id==='bai-ben-hen');
-  const relief=henRelief(hen,metres);
+  const relief=henRelief(hen,metres),east=dongRelief(beaches[0],metres);
   function raw(x,z){
     const u=(x-ox)/(ex-ox)*(meta.width-1),v=(z-oz)/(ez-oz)*(meta.height-1);
     const a=Math.floor(u)+Math.floor(v)*meta.width,b=a+meta.width;
@@ -133,15 +134,10 @@ export function terrain(data){
     if(!Number.isFinite(d))return h/metres+.63-6.4*(1-smoothstep(h,.01,1.3));
     let y=d>0?coastalHeight(h,d)/metres+.63*smoothstep(d,0,15):Math.max(-6,d*.44/metres);
     for(const s of beaches){
-      if(Math.abs(x-s.x)>190||Math.abs(z-s.z)>150)continue;
+      if(Math.abs(x-s.x)>190||Math.abs(z-s.z)>180)continue;
       const w=(x-s.x)*Math.sin(s.yaw)+(z-s.z)*Math.cos(s.yaw);
       const u=(x-s.x)*Math.cos(s.yaw)-(z-s.z)*Math.sin(s.yaw);
-      if(s===hen){
-        y=relief.level(u,w,d/metres,y);
-        continue;
-      }
-      const bank=clamp(d*(d<0?.32:.15)/metres,-6,2.55);
-      y=lerp(y,bank,(1-smoothstep(Math.abs(u),75,124))*(1-smoothstep(Math.abs(w),57,94)));
+      y=(s===hen?relief:east).level(u,w,d/metres,y);
     }
     return y;
   }
@@ -156,18 +152,13 @@ export function terrain(data){
   function node(x,z){
     const y=baseNode(x,z);
     const dx=x-t.x,dz=z-t.z;
-    if(Math.abs(dx)>13||Math.abs(dz)>10)return y;
-    const radial=Math.hypot(dx,dz);
-    const pad=lerp(t.h,y,smoothstep(radial,4,8.4));
-    const road=samples.get(key(x,z));
-    const ground=road?lerp(y,pad,smoothstep(road.d-road.width,.35,2.1)):pad;
-    const ramp=clamp((dx-t.start)/t.run,0,t.steps)*t.rise+t.base-.23;
-    const edge=Math.max(Math.abs(dz-t.offset)-t.width*.5,t.start-dx,dx-t.start-t.steps*t.run);
-    return lerp(Math.min(ground,ramp),ground,smoothstep(edge,0,1.42));
+    if(dx< -16||dx>16||dz< -16||dz>36)return y;
+    return stationGround(t,dx,dz,y,samples.get(key(x,z)),shoreDistance(x*metres,z*metres)/metres);
   }
   function height(x,z){
     const y=interpolate(node,x,z);
     const step=(x-t.x-t.start)/t.run;
+    if(step>=t.steps&&x<t.x-3.4&&Math.abs(z-t.z-t.offset)<t.width*.5+.8)return t.h;
     if(step<0||step>=t.steps||Math.abs(z-t.z-t.offset)>t.width*.5)return y;
     return Math.max(y,t.base+(1+Math.floor(step))*t.rise);
   }
@@ -181,5 +172,5 @@ export function terrain(data){
   const clearance=(x,z)=>distance(x,z)+3.25-width(x,z);
   const cover=(x,z)=>coverAt(x*metres,z*metres);
   const station=(x,z)=>samples.get(key(x,z))?.station??0;
-  return {node,distance,width,cover,station,height,henShore:relief.shore,road:(x,z)=>interpolate(clearance,x,z)};
+  return {node,distance,width,cover,station,height,henShore:relief.shore,dongShore:east.shore,road:(x,z)=>interpolate(clearance,x,z)};
 }

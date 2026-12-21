@@ -1,4 +1,5 @@
 import {coastalLots,coastalTrees,lighthouse} from './coastLife.js';
+import {dongApron,keeper,courtTrees} from './eastCoast.js';
 import {apron} from './henRelief.js';
 import {placeRoadside} from './benHen.js';
 import {beaches,dist,scale,sites,roads,port,terrace} from './island.js';
@@ -35,8 +36,16 @@ export function populate(land){
       const v=(x-b.x)*Math.sin(b.yaw)+(z-b.z)*Math.cos(b.yaw);
       if(u> -168&&u<92&&v>land.henShore(u)-apron(u)-radius&&v<45)return;
     }
+    if(type==='tree'||type==='palm'||type==='shade'||type.startsWith('house')){
+      const s=beaches[0];
+      if(dist({x,z},s)<182){
+        const u=(x-s.x)*Math.cos(s.yaw)-(z-s.z)*Math.sin(s.yaw);
+        const v=(x-s.x)*Math.sin(s.yaw)+(z-s.z)*Math.cos(s.yaw);
+        if(u>-110&&u<153&&v>land.dongShore(u)-(u< -52?9:dongApron(u))-radius)return;
+      }
+    }
     if(type==='tree'&&(dist({x,z},market)<4.5||dist({x,z},cafe)<4.5))return;
-    if(h<(type==='granite'?.12:.82)||land.road(x,z)<radius+3.85)return;
+    if(h<(type==='granite'?-.88:.82)||land.road(x,z)<radius+3.85)return;
     const house=type.startsWith('house');
     // Chừa lối từ bãi đỗ qua cát tới mép nước, kể cả nhánh đi về ca nô.
     for(const b of sites){
@@ -68,6 +77,22 @@ export function populate(land){
   }
   land.tower=add('tower',terrace.x,terrace.z,.84,0,3.91);
   if(!land.tower)throw Error('Kiểm tra lại mặt bằng chân tháp');
+  // Front of the house faces west. The stairs are open between the two balustrades.
+  const t=terrace;
+  function obstacle(type,u,v,width,length){
+    quays.push({type,x:t.x-v,z:t.z+u,yaw:-Math.PI/2,width,length,radius:Math.hypot(width,length)/2});
+  }
+  obstacle('keeper',keeper.centre,(keeper.back+keeper.front)/2,2*keeper.half,keeper.front-keeper.back);
+  for(const [u] of courtTrees)obstacle('planter',u,3.9,.97,.86);
+  obstacle('annex',keeper.right+1.68,3.24,2.56,4.1);
+  obstacle('doorSteps',keeper.centre,2.34,3.12,1.36);
+  obstacle('passage',(3.5+keeper.left)/2,-.54,keeper.left-3.5,2.85);
+  for(const sign of [-1,1]){
+    obstacle('stairRail',t.offset+sign*(t.width/2-.05),keeper.deck+t.steps*t.run/2,.12,t.steps*t.run);
+    const end=sign<0?1:keeper.right+.58;
+    const start=t.offset+sign*t.width/2;
+    obstacle('yardRail',(end+start)/2,keeper.deck-.09,Math.abs(end-start),.14);
+  }
   coastalLots(land,add);
   for(const s of sites){
     if(s.kind==='beach'||s===lighthouse)continue;
@@ -109,7 +134,7 @@ export function populate(land){
       if(home){garden(home);break;}
     }
   }
-  coastalTrees(land,add);
+  coastalTrees(land,add,quays);
   for(const s of beaches){
     for(let i=-6;i<=6;i++){
       if(!i)continue;

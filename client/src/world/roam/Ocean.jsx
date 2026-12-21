@@ -7,6 +7,7 @@ import {tidalMirror} from './reflection';
 import {weather} from '../vangia/weather';
 import {Weather} from '../vangia/Weather.jsx';
 import {shoreField,surfGLSL} from './surf';
+import {beaches} from './island';
 import {Fish} from './Fish';
 const wake=`
 uniform vec4 wakes[24];
@@ -61,6 +62,7 @@ void main(){
   float actual=depth+pos.y-tide;
   float surf=shoal(uv,depth);
   float benHen=henWeight(uv);
+  float dauDong=1.-smoothstep(135.,196.,distance(uv,vec2(${beaches[0].x},${beaches[0].z})));
   float phase=setPhase(uv,depth,seconds);
   vec3 view=normalize(cameraPosition-pos);
   float d=distance(pos,cameraPosition);
@@ -103,6 +105,8 @@ void main(){
   float suspension=benHen*(1.-smoothstep(3.,6.,depth));
   vec3 mineralTint=mix(vec3(.32,.354,.218),vec3(.051,.20,.173),smoothstep(.12,3.84,depth));
   shallow=mix(shallow,mineralTint*(.94+.21*chop.y),.78*suspension);
+  vec3 silt=mix(vec3(.32,.28,.20),vec3(.072,.187,.168),smoothstep(.25,3.62,depth));
+  shallow=mix(shallow,silt*(.86+.32*chop.y),.72*dauDong);
   sea=mix(sea,shallow*light,1.-smoothstep(1.85,5.7,depth));
   vec3 sky=coastalSky(vec3(r.x,abs(r.y),r.z));
   vec3 c=mix(sea,sky,.038+.32*f);
@@ -115,7 +119,7 @@ void main(){
     float film=.14+.41*f;
     c=mix(c,reflected,mirrorWeight*border*film*(1.-smoothstep(84.,196.,d)));
   }
-  c+=glow*(glint*4.6+.62*pow(max(0.,dot(r,sunDir)),63.))*(1.-cloudCover)*(1.-.92*night);
+  c+=glow*(1.-.62*high*dauDong)*(glint*4.6+.62*pow(max(0.,dot(r,sunDir)),63.))*(1.-cloudCover)*(1.-.92*night);
   vec3 distant=mix(deep*vec3(.72,.96,1.53),horizon,.13+.45*cloudCover+.19*dusk);
   c=mix(c,distant,.81*smoothstep(29.,242.,d));
   c=mix(c,horizon,(.24+.54*cloudCover)*smoothstep(230.,490.,d));
@@ -139,7 +143,7 @@ void main(){
   // A broken line of foam trails each decaying crest, toward deeper water.
   float spent=crest(curl-1.07-.41*speckle)*surf;
   float white=broken*(.64+.53*holes)+spent*streaks*(.23+.82*filaments);
-  foam=max(foam,benHen*white);
+  foam=max(foam,max(benHen,.64*dauDong)*white);
   foam+=.37*fringe*smoothstep(.33,.57,lace);
   c+=vec3(.016,.146,.106)*(1.-.75*benHen)*broken*(1.-night)*(1.-cloudCover);
   float patches=smoothstep(.29,.69,texture2D(grain,uv*.058+seconds*.008).g+.17*(speckle-.5));
@@ -189,7 +193,7 @@ export function Ocean({p,u,quality,land}){
     fill.current.color.lerp(u.glow.value,.32*dusk*day);
     fill.current.intensity+=.19*dusk;
     u.zenith.value.multiplyScalar(1-.12*islandSun);
-    target.position.set(Math.round(p.x),p.aerial?1:Math.round(camera.position.y),Math.round(p.z));
+    target.position.set(Math.round(p.x),p.aerial?(p.flightSite?.kind==='lighthouse'?15:1):Math.round(camera.position.y),Math.round(p.z));
     sun.current.position.copy(target.position).addScaledVector(u.sunDir.value,94);
     sun.current.intensity=(.69+day*2.65)*(1-weather.cloud*.81);
     water.current.position.set(p.x,tide,p.z);

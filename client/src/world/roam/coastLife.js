@@ -1,4 +1,5 @@
-import {sites,beaches,dist,closest,port,route} from './island.js';
+import {dongApron,wallInset} from './eastCoast.js';
+import {terrace,sites,beaches,dist,closest,port,route} from './island.js';
 import {pose,end} from './benHen.js';
 import {yard} from './household.js';
 
@@ -14,7 +15,8 @@ export const fleet=[[hen,28,62,.86],[hen,-48,71,-1.07],[hen,47,90,-.74],
 
 // Dò từ bờ ra biển ở độ sâu mong muốn. Tính lại khi triều thay đổi.
 export function profile(land,s,u,level){
-  let a=-14,b=27;
+  const mid=s===dong?land.dongShore(u):0;
+  let a=mid-14,b=mid+27;
   for(let i=0;i<11;i++){
     const t=(a+b)*.5,q=yard(s,u,t);
     if(land.height(q.x,q.z)>level)a=t;else b=t;
@@ -53,7 +55,7 @@ export function coastalLots(land,add){
   for(const s of shores){
     const east=s===dong;
     for(const u of east?[21,33,-27]:[37,-45]){
-      const v=(east?-24:-20)+.13*u;
+      const v=east&&u<0?-30:(east?-24:-20)+.13*u;
       const q=yard(s,u,v);
       const hut=add('house'+(u>26?1:0),q.x,q.z,.96,s.yaw+(u>0?-.14:.24),4.94);
       if(hut)hut.fisher=true;
@@ -80,30 +82,55 @@ export function coastalLots(land,add){
     }
   }
 }
-export function coastalTrees(land,add){
-  for(let i=-18;i<19;i++)for(let j=0;j<3;j++){
-    const u=i*4.1+1.25*j+Math.sin(i*72),v=-13-j*4.4+.25*u+1.37*Math.cos(17*i+j);
+export function coastalTrees(land,add,obstacles){
+  // The first rank follows the treeline rather than a straight row in front of the houses.
+  for(let i=-15;i<50;i++)for(let j=0;j<5;j++){
+    const u=i*3.1+1.18*j+Math.sin(i*72),v=land.dongShore(u)-dongApron(u)-j*3.2+.84*Math.cos(17*i+j);
     const q=yard(dong,u,v);
-    if(Math.abs(u)<6||land.nearby(q).some(o=>dist(o,q)<(o.radius??1)+2.27))continue;
-    add('casuarina',q.x,q.z,.75+.24*Math.cos(i*7+j),i*7.66+j,.21);
+    if(Math.abs(u)<5||land.nearby(q).some(o=>dist(o,q)<(o.radius??1)+1.58))continue;
+    add('casuarina',q.x,q.z,.68+.11*(j%3)+.17*Math.cos(i*7+j),i*7.66+j,.21);
   }
-  // Đặt các khối đá trên bờ cao, tránh luồng tàu.
-  for(const s of [dong,{...lighthouse,yaw:1.05,size:1}]){
-    for(let i=-34;i<=34;i++){
-      if((s===dong&&i>-8&&i<10)||Math.sin(i*.69)<-.68)continue;
-      const u=i*1.82+Math.sin(i*3);
-      const v=profile(land,s,u,.91)+1.5*Math.sin(i*23)-2.6*Math.cos(i*.66);
-      for(let j=0;j<3;j++){
-        const q=yard(s,u+j*1.3*Math.cos(i*17),v+j*1.97*Math.sin(i*7+j));
-        const size=(1.32+.84*Math.sin(i*17+j))/(1+j*.82);
-        // Chừa đường bơi chéo từ ngoài khơi về bãi đỗ Đầu Đông ở cả hai kỳ triều.
-        if(s===dong){
-          const a=yard(s,0,35),b=s.stop;
-          const cross=(q.x-a.x)*(b.z-a.z)-(q.z-a.z)*(b.x-a.x);
-          if(Math.abs(cross)<dist(a,b)*(size+3.3))continue;
-        }
-        add('granite',q.x,q.z,size,2.31*i+j,.76*size);
-      }
+  // Two hauled-out fishing boats, clear of the bathing corridor and the nets.
+  for(const [u,v,a,size] of [[-32,-6.95,.22,1],[-39,-8.7,-.37,.79]]){
+    const q=yard(dong,u,land.dongShore(u)+v);
+    const boat=add('skiff',q.x,q.z,size,dong.yaw+a,2.15*size);
+    if(!boat)continue;
+    const level=(x,z)=>{const p=yard(boat,x,z);return land.height(p.x,p.z);};
+    Object.assign(boat,{width:4.28*size,length:1.38*size,
+      roll:Math.atan2(level(1.5,0)-level(-1.5,0),3*size),
+      pitch:Math.atan2(level(0,-.66)-level(0,.66),1.32*size)});
+  }
+  land.revetment=[];
+  for(let u=-104;u<=-56;u+=2){
+    const q=yard(dong,u,land.dongShore(u)-wallInset(u));
+    const a=land.revetment.at(-1);
+    land.revetment.push({...q,h:land.height(q.x,q.z)});
+    if(a)obstacles.push({type:'revetment',x:(q.x+a.x)/2,z:(q.z+a.z)/2,
+      width:dist(q,a),length:.45,radius:dist(q,a)/2,yaw:Math.atan2(a.z-q.z,q.x-a.x)});
+  }
+  for(let i=0;i<190;i++){
+    const u=-102+i*.29+1.3*Math.sin(i*13),v=land.dongShore(u)-2.46+2.39*Math.cos(i*21);
+    const q=yard(dong,u,v),size=.46+.31*Math.cos(i*17)+.56*(i%5===0);
+    add('granite',q.x,q.z,size,2.31*i,.77*size);
+  }
+  // Low outcrop in the swash. Exposed stones have collision even when the tide retreats.
+  for(let j=0;j<13;j++){
+    const u=-56+.15*j+.47*Math.cos(7*j),q=yard(dong,u,land.dongShore(u)+j*.96);
+    const size=1.07+.25*Math.sin(12*j);
+    add('granite',q.x,q.z,size,j*1.31,.73*size);
+  }
+  // Sample the actual shoreline around the headland, including its landward vegetation.
+  for(let i=0;i<120;i++){
+    const a=i*2.4;
+    for(let j=0;j<3;j++){
+      const d=11+((i*17+j*11)%47);
+      const x=lighthouse.x+d*Math.sin(a),z=lighthouse.z+d*Math.cos(a);
+      const h=land.height(x,z);
+      if(h>.12&&h<1.84){
+        const size=1.56+.85*Math.sin(i*17+j);
+        add('granite',x,z,size,a,.72*size);
+      }else if(h>1.88&&dist({x,z},land.tower)>9.4&&Math.abs(z-lighthouse.z)>6.6)
+        add('tree',x,z,.53+.23*Math.cos(i*5+j),a,.23);
     }
   }
 }
@@ -130,10 +157,41 @@ export function shoreWorker(land,p,i){
   return {...q,yaw:rack.yaw+(walk?Math.sign(Math.cos(t))*Math.PI*.5:Math.PI+.15*Math.sin(t)),
     clip:walk?'Walk':i===0?(Math.sin(t*.45)>.35?'Idle':'Tend'):'Idle',walking:walk};
 }
+const viewpoints=[hen,dong,lighthouse];
+export function flightSite(p){
+  return viewpoints.find(s=>dist(p,s)<97);
+}
 export function startFlight(p){
-  if(!p.scenic||dist(p,hen)>=97)return;
+  const site=flightSite(p);
+  if(!p.scenic||!site)return;
+  p.flightSite=site;
   p.flightStart=p.seconds;
   p.aerial=true;
+}
+export function dronePose(p,seconds,aspect){
+  const time=seconds-p.flightStart;
+  const drift=Math.sin(time*.084);
+  if(p.flightSite===lighthouse){
+    const arc=-.36+.43*Math.sin(time*.066);
+    // Rise from the front elevation to the overhead view of the roof and the cliff.
+    const rise=(.5-.5*Math.cos(time*.125))**2;
+    const distance=Math.max(29,36/aspect);
+    const goal={x:terrace.x,z:terrace.z+9.8,y:terrace.h+9.35-5.4*rise};
+    const eye={x:goal.x-distance*Math.cos(arc),z:goal.z+distance*Math.sin(arc),
+      y:terrace.h+15.9+3*drift+21*rise+Math.max(0,distance-29)*.28};
+    return {eye,goal};
+  }
+  if(p.flightSite===dong){
+    const eye=yard(dong,-93+8*drift,-1.5+2*drift);
+    const goal=yard(dong,48+12*drift,aspect<.86?-18:16);
+    eye.y=25+2*drift;
+    goal.y=aspect<.86?-31:-36;
+    return {eye,goal};
+  }
+  const eye=yard(hen,72-12*drift,35-3.48*drift),goal=yard(hen,-36-12*drift,2);
+  eye.y=aspect<.86?34:37;
+  goal.y=-23;
+  return {eye,goal};
 }
 export function scenicView(p,enable){
   if(enable){
@@ -146,10 +204,24 @@ export function scenicView(p,enable){
     p.scenic=null;
     p.aerial=false;
     p.flightStart=undefined;
+    p.flightSite=undefined;
     p.cameraArm=undefined;
   }
 }
 export function coastView(p,id,land){
+  if(['flycam-dau-dong','bo-cat-dau-dong','flycam-hai-dang','san-hai-dang'].includes(id)){
+    const station=id.endsWith('hai-dang');
+    const s=station?lighthouse:dong;
+    const q=station?{x:terrace.x-15.1,z:terrace.z+16.3}:yard(dong,-45,land.dongShore(-45)-7.6);
+    const target=station?{x:terrace.x,z:terrace.z+9}:yard(dong,21,16);
+    const yaw=Math.atan2(target.x-q.x,target.z-q.z);
+    Object.assign(p.bike,{x:s.stop.x,z:s.stop.z,yaw:s.yaw});
+    Object.assign(p,q,{mode:'foot',yaw,facing:yaw,target:port,line:route(s.stop,port)});
+    scenicView(p,true);
+    p.pitch=station?-.35:.066;
+    if(id.startsWith('flycam-'))startFlight(p);
+    return;
+  }
   if(id==='choi-luoi'){
     const hut=land.sheds?.at(-1);
     if(!hut)return;
@@ -191,8 +263,8 @@ export function coastView(p,id,land){
   const sand=id==='cat-uot';
   const s=sand||id==='lang-chai'?hen:id==='ghenh-da'?dong:null;
   if(s){
-    const start=sand?yard(hen,-5,profile(land,hen,-5,p.clock.tide+.52)):id==='lang-chai'?yard(hen,5.6,1.3):yard(dong,11,profile(land,dong,11,p.clock.tide+.46));
-    const look=sand?yard(hen,10,profile(land,hen,10,p.clock.tide-.9)):id==='lang-chai'?land.racks.find(o=>o.shore===hen):yard(dong,27,8);
+    const start=sand?yard(hen,-5,profile(land,hen,-5,p.clock.tide+.52)):id==='lang-chai'?yard(hen,5.6,1.3):yard(dong,-53,land.dongShore(-53)-5);
+    const look=sand?yard(hen,10,profile(land,hen,10,p.clock.tide-.9)):id==='lang-chai'?land.racks.find(o=>o.shore===hen):yard(dong,-55,land.dongShore(-55)+6);
     if(!look)return;
     const yaw=Math.atan2(look.x-start.x,look.z-start.z);
     Object.assign(p.bike,{x:s.stop.x,z:s.stop.z,yaw:s.yaw});

@@ -88,11 +88,27 @@ mesh=bpy.data.meshes.new('Thap den')
 mesh.from_pydata(verts,[],faces)
 obj=bpy.data.objects.new('SM_VinhThuc_Lantern',mesh)
 bpy.context.collection.objects.link(obj)
-for color in [(.78,.59,.32),(.92,.89,.77),(.64,.34,.10),(.16,.21,.21),(.13,.15,.16),(.026,.098,.14)]:
-    mat=bpy.data.materials.new('Tower')
-    mat.diffuse_color=(*color,1)
+# Keep the painted trim and masonry in one draw call. A corner attribute preserves
+# the hard paint boundary even when coincident vertices are welded below.
+palette=[(.78,.57,.31),(.94,.907,.836),(.54,.28,.084),(.11,.13,.14),(.097,.108,.113),(.044,.142,.194)]
+paint=mesh.color_attributes.new(name='Paint',type='BYTE_COLOR',domain='CORNER')
+for f,index in zip(mesh.polygons,colors):
+    for k in f.loop_indices:
+        paint.data[k].color=(*palette[index],1)
+
+for name,roughness,metallic in [('M_Limewash',.8,0),('M_Lantern',.28,.38)]:
+    mat=bpy.data.materials.new(name)
+    mat.use_nodes=True
+    nodes=mat.node_tree.nodes
+    bsdf=next(n for n in nodes if n.type=='BSDF_PRINCIPLED')
+    colour=nodes.new('ShaderNodeVertexColor')
+    colour.layer_name='Paint'
+    mat.node_tree.links.new(colour.outputs['Color'],bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value=roughness
+    bsdf.inputs['Metallic'].default_value=metallic
     mesh.materials.append(mat)
-for f,color in zip(mesh.polygons,colors):f.material_index=color
+for f,index in zip(mesh.polygons,colors):
+    f.material_index=int(index in (metal,glass))
 bm=bmesh.new()
 bm.from_mesh(mesh)
 bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.000001)
@@ -120,6 +136,7 @@ if '--qa' in sys.argv:
     report=qa_check.run(objects=[obj.name],profile='game')
     print('Tower QA',report['pass'],report['errors'],report['warnings'])
     assert report['pass']
-bpy.ops.export_scene.gltf(filepath=str(target),use_selection=True,export_format='GLB',
+result=bpy.ops.export_scene.gltf(filepath=str(target),use_selection=True,export_format='GLB',
     export_draco_mesh_compression_enable=True,export_draco_mesh_compression_level=6)
+assert result=={'FINISHED'}
 print('Tower exported',obj.dimensions,target.stat().st_size)

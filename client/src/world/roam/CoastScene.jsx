@@ -1,7 +1,9 @@
 import React,{useLayoutEffect,useMemo,useRef,useState,Suspense} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {useGLTF} from '@react-three/drei';
-import {DoubleSide} from 'three';
+import {CanvasTexture,DoubleSide,SRGBColorSpace} from 'three';
+import {stationGeometry,seaWall} from './eastBuildings';
+import {keeper,flash} from './eastCoast';
 import towerUrl from '../../assets/models/dao_hai_dang.glb?url';
 import shortsM from '../../assets/models/swim_male.glb?url';
 import shortsF from '../../assets/models/swim_female.glb?url';
@@ -12,12 +14,70 @@ import {Splashes} from './Splashes';
 import {createAvatarMotion} from '../../player/avatarMotion';
 import {animateWater,shoreGaze} from './beachMotion';
 import {actor} from './swimwear';
-import {fleet,bather,shores,giveWay} from './coastLife';
+import {dong,fleet,bather,shores,giveWay} from './coastLife';
 import {dist,closest,terrace} from './island';
 import {swell} from './surf';
 import {weather} from '../vangia/weather';
 import {detailBuilder} from '../vangia/detailGeometry';
 
+function masonry(shader,u){
+  Object.assign(shader.uniforms,{grain:u.grain,night:u.night,wetness:u.wetness});
+  shader.vertexShader='varying vec3 facePos,faceNorm;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    facePos=position;faceNorm=normal;
+  `);
+  shader.fragmentShader='uniform sampler2D grain;uniform float night,wetness;varying vec3 facePos,faceNorm;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec3 n=abs(faceNorm);
+    vec2 p=n.y>.7?facePos.xz:n.z>n.x?facePos.xy:facePos.zy;
+    float h=facePos.y;
+    float salt=texture2D(grain,p*.83).a;
+    float stain=texture2D(grain,p*vec2(1.6,.37)).b;
+    diffuseColor.rgb*=.69+.33*salt+.24*stain-.13*wetness;
+    if(n.y>.86&&h<.08){
+      vec2 grid=abs(fract(p*2.32)-.5);
+      float aa=min(.52,max(fwidth(p.x),fwidth(p.y))*3.);
+      float joint=smoothstep(.47-aa,.51+aa,max(grid.x,grid.y));
+      diffuseColor.rgb*=1.05-.38*joint*(1.-aa)-.25*smoothstep(.3,.7,stain);
+    }else if(h>6.18&&n.y>.86){
+      diffuseColor.rgb*=.47+.82*texture2D(grain,p*.29).b+.51*salt;
+    }else if(n.y<.12){
+      diffuseColor.rgb*=.68+.32*smoothstep(.24,1.46,h+.42*stain);
+      diffuseColor.rgb*=1.-.22*smoothstep(3.74,4.58,h+.18*salt)*(1.-step(4.57,h));
+    }
+    if(vColor.b>vColor.r*1.8&&h>1.&&h<6.)diffuseColor.rgb+=night*vec3(2.,.97,.34);
+  `);
+}
+function Station({u}){
+  const geo=useMemo(()=>stationGeometry(terrace),[]);
+  const sign=useMemo(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=768;canvas.height=128;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#f5e2bb';ctx.fillRect(0,0,768,128);
+    ctx.fillStyle='#912d19';ctx.font='bold 61px sans-serif';ctx.textAlign='center';
+    ctx.fillText('HẢI ĐĂNG VĨNH THỰC',384,91);
+    const map=new CanvasTexture(canvas);
+    map.colorSpace=SRGBColorSpace;
+    return map;
+  },[]);
+  useLayoutEffect(()=>()=>{geo.dispose();sign.dispose();},[geo,sign]);
+  return <group name="TramHaiDang" position={[terrace.x,terrace.h,terrace.z]} rotation-y={-Math.PI/2}>
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={.83} side={DoubleSide} onBeforeCompile={s=>masonry(s,u)}/>
+    </mesh>
+    <mesh position={[keeper.centre,3.82,1.69]}>
+      <planeGeometry args={[3.08,.52]}/><meshStandardMaterial map={sign}/>
+    </mesh>
+  </group>;
+}
+function Revetment({land}){
+  const geo=useMemo(()=>seaWall(land.revetment),[land]);
+  useLayoutEffect(()=>()=>geo.dispose(),[geo]);
+  return <mesh geometry={geo} castShadow receiveShadow>
+    <meshStandardMaterial vertexColors roughness={.92} side={DoubleSide}/>
+  </mesh>;
+}
 function Approach(){
   const path=useMemo(()=>{
     const {box,rod,finish}=detailBuilder();
@@ -26,38 +86,44 @@ function Approach(){
       const x=(i+.5)*run,y=base+(i+1)*rise;
       box(x,y-.35,0,run,.7,width,i%2?'#b7ac94':'#c3b8a5');
       box(x-run*.46,y-.025,0,.044,.05,width+.018,'#e0d6b9');
-      if(i%3===0)for(const side of [-1,1]){
-        const z=side*(width*.5-.065);
-        rod([x,y-.04,z],[x,y+.86,z],.044,'#396970');
-        if(i<steps-1)rod([x,y+.86,z],[x+run*3,y+.86+rise*3,z],.049,'#70a9ac');
+      for(const side of [-1,1]){
+        const z=side*(width*.5-.05);
+        box(x,y-.17,z,run,.53,.18,'#938977');
+        if(i%5===0)box(x,y+.44,z,.175,.9,.2,'#ebd2a1');
+        else rod([x,y+.08,z],[x,y+.86,z],.077,'#f0e7cc',.044,7);
+        if(i<steps-1)rod([x,y+.86,z],[x+run,y+.86+rise,z],.09,'#eed499',.09,8);
       }
     }
     return finish();
   },[]);
+  useLayoutEffect(()=>()=>path.dispose(),[path]);
   return <mesh geometry={path} position={[terrace.x+terrace.start,0,terrace.z+terrace.offset]} castShadow receiveShadow>
     <meshStandardMaterial vertexColors side={DoubleSide}/>
   </mesh>;
 }
 function Lighthouse({tower:t,p}){
   const {scene}=useGLTF(towerUrl);
-  const model=useMemo(()=>scene.clone(true),[scene]);
-  const beam=useRef(),lamp=useRef();
+  const model=useMemo(()=>{
+    const copy=scene.clone(true);
+    copy.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+    return copy;
+  },[scene]);
+  const beam=useRef(),lamp=useRef(),light=useRef();
   useFrame(()=>{
     const night=1-p.clock.day;
-    const phase=p.seconds*.72;
-    beam.current.rotation.y=phase;
-    beam.current.visible=night>.04;
-    beam.current.children[0].material.uniforms.power.value=night;
-    lamp.current.material.opacity=.18+.81*night;
+    const pulse=night*flash(p.seconds);
+    beam.current.rotation.y=p.seconds*Math.PI/5;
+    beam.current.visible=pulse>.02;
+    beam.current.children[0].material.uniforms.power.value=pulse;
+    lamp.current.material.opacity=.08+.9*pulse;
+    light.current.intensity=pulse*21;
   });
   const beamUniforms=useMemo(()=>({power:{value:0}}),[]);
-  return <group position={[t.x,t.h+.6,t.z]} scale={t.size} name="VinhThucLighthouse">
+  return <group position={[t.x,t.h+.053,t.z]} scale={t.size} name="VinhThucLighthouse">
     <primitive object={model}/>
-    <mesh position-y={-2.7} castShadow receiveShadow>
-      <cylinderGeometry args={[4.52,4.62,5.43,32]}/><meshStandardMaterial color="#787466"/>
-    </mesh>
+    <pointLight ref={light} position-y={21.1} color="#fff9ea" distance={7} intensity={0}/>
     <mesh ref={lamp} position-y={21.1}>
-      <cylinderGeometry args={[.98,.98,1.32,32]}/><meshBasicMaterial color="#ffed99" transparent toneMapped={false}/>
+      <cylinderGeometry args={[.98,.98,1.32,32]}/><meshBasicMaterial color="#fffbea" transparent toneMapped={false}/>
     </mesh>
     <group ref={beam} position-y={21.1}>
       <mesh position-z={30} rotation-x={-Math.PI/2}>
@@ -76,7 +142,7 @@ function Lighthouse({tower:t,p}){
             varying float fade;
             uniform float power;
             void main(){
-              gl_FragColor=vec4(1.,.89,.58,.2*power*fade);
+              gl_FragColor=vec4(1.,.97,.89,.26*power*fade);
               #include <colorspace_fragment>
             }
           `}/>
@@ -259,16 +325,17 @@ function Strand({land,site,quality}){
 export function CoastScene({p,land,quality,u}){
   const [zone,setZone]=useState(0);
   useFrame(()=>{
-    const next=dist(p,land.tower)<270?2:dist(p,closest(p,shores))<110?1:0;
+    const next=dist(p,land.tower)<270?2:dist(p,dong)<172?3:dist(p,closest(p,shores))<110?1:0;
     if(next!==zone)setZone(next);
   });
   return <>
     <Anchorage p={p} land={land} u={u}/>
-    {zone===1&&<Strand land={land} site={closest(p,shores)} quality={quality}/>}
+    {zone===3&&<Revetment land={land}/>}
+    {(zone===1||zone===3)&&<Strand land={land} site={closest(p,shores)} quality={quality}/>}
     <Splashes p={p} land={land} quality={quality}/>
     <Suspense fallback={null}>
-      {zone===2&&<><Approach/><Lighthouse tower={land.tower} p={p}/></>}
-      {zone===1&&<Guests p={p} land={land} quality={quality}/>}
+      {zone===2&&<><Approach/><Station u={u}/><Lighthouse tower={land.tower} p={p}/></>}
+      {(zone===1||zone===3)&&<Guests p={p} land={land} quality={quality}/>}
     </Suspense>
   </>;
 }

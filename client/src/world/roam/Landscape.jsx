@@ -13,7 +13,8 @@ import {SlidingDoors} from './Boardwalk';
 import {yard} from './household';
 import {Foliage,Understory,DuneBelt} from './Foliage';
 import {relief,stucco} from './surfaces';
-import {beaches} from './island';
+import {wallInset,courtTrees} from './eastCoast';
+import {beaches,terrace} from './island';
 const beach=beaches[1],east=beaches[0];
 import {BeachGrove,DirectionSigns,Quay} from './Roadside';
 import {villageHome,furnish} from './village';
@@ -60,6 +61,14 @@ function groundMaterial(shader,u){
     sand=max(sand,hen*(1.-smoothstep(1.86,2.52,backshore)));
     sand*=1.-.87*hen*inland*smoothstep(.92,1.85,loc.y);
     grass=mix(grass,vec3(.108,.164,.062)*(.55+moss+.33*n),.48*hen*inland);
+    vec2 eastDelta=loc.xz-eastWalk.zw;
+    float alongEast=dot(eastDelta,vec2(.515,-.857));
+    float bay=(1.-smoothstep(143.,171.,length(eastDelta)))*smoothstep(-55.,-41.,alongEast);
+    float rocks=(1.-smoothstep(99.,123.,length(eastDelta)))*(1.-smoothstep(-56.,-45.,alongEast));
+    float cliffs=1.-smoothstep(24.,54.,distance(loc.xz,vec2(${terrace.x},${terrace.z})));
+    sand=max(sand,bay*(1.-smoothstep(1.69,2.23,backshore)));
+    sand*=1.-max(rocks,cliffs);
+    grass=mix(grass,vec3(.117,.21,.047)*(.28+.97*moss+.42*n),cliffs);
     float fine=texture2D(grain,loc.xz*1.64).g;
     float ribs=sin(loc.y*55.+moss*5.+n*.43);
     vec3 beach=mix(vec3(.78,.587,.34),vec3(.93,.803,.569),moss)*(.62+.42*n+.29*fine+.046*ribs);
@@ -69,7 +78,7 @@ function groundMaterial(shader,u){
     vec2 crossAxis=vec2(-axis.y,axis.x);
     vec2 beachUV=vec2(dot(loc.xz,axis),dot(loc.xz,crossAxis))/8.6;
     beachUV+=.09*vec2(moss,n);
-    float photo=max(coast,hen)*sand*sandReady;
+    float photo=max(bay,max(coast,hen))*sand*sandReady;
     vec3 dry=texture2D(sandColor,beachUV).rgb;
     vec2 slope=texture2D(sandSlope,beachUV).rg*2.-1.;
     vec2 packedSand=texture2D(sandArm,beachUV).rg;
@@ -81,7 +90,11 @@ function groundMaterial(shader,u){
     float slopeMark=smoothstep(.69,1.24,loc.y+.24*(n-.5));
     float golden=hen*(.78+.22*slopeMark);
     beach*=mix(vec3(1.),vec3(1.035,.852,.642)*(.93+.13*moss),golden);
+    beach*=mix(vec3(1.),vec3(.93,.96,1.02),bay);
     vec3 soil=mix(grass,beach,sand);
+    float exposed=max(rocks,cliffs)*(1.-smoothstep(1.27,3.22,loc.y+.92*(moss-.5)));
+    vec3 redStone=mix(vec3(.138,.076,.063),vec3(.35,.239,.206),n)*(.44+.81*fine+.42*stone.a);
+    soil=mix(soil,redStone,exposed);
     float wash=runUp(loc.xz,seconds)+.092*(n-.5);
     float residue=runUp(loc.xz,seconds-1.32);
     float film=sand*smoothstep(-.92,-.06,submerged+max(wash,residue*.88)+.16*(moss-.5));
@@ -214,7 +227,8 @@ function rockSurface(shader,u){
     vec2 p=rock.xz+vec2(.71,.54)*rock.y;
     vec4 grit=texture2D(grain,p*1.33);
     float damp=1.-smoothstep(.18,.96,rock.y-tide+.22*grit.a);
-    diffuseColor.rgb*=.55+.52*grit.a+.37*texture2D(grain,p*.34).b;
+    float vein=smoothstep(.83,.97,sin(rock.y*14.+p.x*2.6+grit.a*2.));
+    diffuseColor.rgb*=vec3(.93,.79,.78)*(.53+.47*grit.a+.33*texture2D(grain,p*.34).b+.17*vein);
     diffuseColor.rgb*=mix(vec3(1.),vec3(.36,.47,.4),damp);
   `);
 }
@@ -290,6 +304,45 @@ export function Landscape({land,p,u,quality}){
         }else if(o.type==='tree'){
           if(d<3.9)items[d<2.23?'canopy':'tree'].push(o);
         }else if((o.type!=='banana'&&o.type!=='bamboo')||d<2.96)items[o.type].push(o);
+      }
+    }
+    if(Math.abs(cx-cell(east.x))<=2&&Math.abs(cz-cell(east.z))<=2){
+      // Gravel is visual only. Larger blocks on the same shelf live in the collision grid.
+      const site={...east,size:1};
+      const count=quality==='low'?460:1260;
+      for(let i=0;i<count;i++){
+        const a=i*2.4;
+        const toe=i%6===0;
+        const w=toe?-12*(i%67)/67:wallInset(-103+56*(i%109)/109)*(.45+.55*Math.sin(i*33));
+        const u=toe?-56-.15*w+1.15*Math.cos(i*67):-103+56*(i%109)/109;
+        const q=yard(site,u,land.dongShore(u)-w+.77*Math.cos(i*8));
+        const size=(toe?.18:.043)+.26*((i*19)%89/89)**3;
+        items.granite.push({...q,h:land.height(q.x,q.z)-.11*size,size,yaw:a,roll:Math.sin(i)*.4});
+      }
+      for(let i=0;i<194;i++){
+        const u=-103+(i*3.74)%54+.81*Math.sin(5*i);
+        const q=yard(site,u,land.dongShore(u)-wallInset(u)-2.65-6.7*(.5+.5*Math.sin(23.87*i+.25*i*i)));
+        plant(i%4===0?'canopy':'shrubs',q.x,q.z,i%4===0?.39+.14*Math.sin(i):.87+.23*Math.sin(i),i*2.4);
+      }
+    }
+    if(Math.abs(cx-cell(terrace.x))<2&&Math.abs(cz-cell(terrace.z))<2){
+      // A low canopy on the exposed headland. Leave the stairs, tower and apron clear.
+      for(let i=0;i<330;i++){
+        const a=i*2.4,d=6.35+Math.sqrt((i*43)%91)*1.74;
+        const u=d*Math.sin(a)+4,v=d*Math.cos(a)-1.32;
+        if((u> -1&&u<26&&v> -6.7&&v<6.96)||Math.hypot(u,v)<6.2)continue;
+        if(u>11&&u<21&&v>0)continue;
+        const x=terrace.x-v,z=terrace.z+u;
+        if(land.height(x,z)<1.5||land.road(x,z)<4.75)continue;
+        plant('canopy',x,z,.4+.18*Math.cos(i*3.2),a);
+      }
+      for(let i=0;i<(quality==='low'?170:395);i++){
+        const u=(i*13.115)%31-4,v=6.17+4.91*(.5+.5*Math.sin(i*7.113+.012*i*i));
+        if(Math.abs(u-terrace.offset)<1.57)continue;
+        plant(i%7?'grass':'shrubs',terrace.x-v,terrace.z+u,.68+.33*Math.sin(i*53),i*2.4);
+      }
+      for(const [u,size] of courtTrees){
+        items.canopy.push({x:terrace.x-3.9,z:terrace.z+u,h:terrace.h+.15,yaw:u,size});
       }
     }
     return {tiles,items,palms,nearPalms};

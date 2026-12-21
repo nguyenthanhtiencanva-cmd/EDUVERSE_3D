@@ -40,3 +40,7 @@ Mở `?cang=vangia&den=dao&diem=flycam-ben-hen&tiet=quang`. Trong chế độ ng
 - [Phim của Công dân và Khuyến học](https://congdankhuyenhoc.vn/kham-pha-dao-vinh-thuc-hoang-so-nhung-an-chua-nhieu-dieu-thu-vi-179260905112222202.htm) từ 43,35 đến 47,30 giây chưa xác nhận địa danh. Năm mẫu khung hình cho tỉ lệ sáng biểu kiến giữa cát ướt và bọt khoảng 0,70. Chỉ dùng để chỉnh độ tương phản. Không gán tọa độ theo phim.
 - [Ảnh đường vào của Báo Quảng Ninh](https://baoquangninh.vn/du-lich-vinh-thuc-vinh-trung-cho-duoc-danh-thuc-post2364122.html) và [ảnh bãi của Thanh Niên](https://thanhnien.vn/kham-pha-dao-nang-tho-cua-vung-bien-dong-bac-check-in-hai-dang-vinh-thuc-1851442764.htm) làm căn cứ bố trí hàng cây, gốc quét vôi và khoảng cát thoáng. Số cây, cột điện, chòi tre và mành hiên là lựa chọn tạo cảnh. Cần ảnh mặt đứng và các mốc định vị để xác nhận từng công trình.
 - Từ thư mục `client`, khi có bộ tư liệu cục bộ và môi trường capture, chạy `../.capture/venv/bin/python scripts/measure-ben-hen.py` để tạo lại [số liệu đo](../../../../client/src/education/ben-hen-observations.json). Bản web sử dụng số liệu và hình học tạo bằng mã. Không đóng gói ảnh báo hay video nguồn. Kiểm tra bằng `npm run check`.
+
+## Khám phá tiếp
+
+[Xem Bãi Đầu Đông và Hải đăng Vĩnh Thực](dau-dong-hai-dang.md)
