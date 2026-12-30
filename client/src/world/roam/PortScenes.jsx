@@ -2,15 +2,16 @@ import React,{Suspense,useLayoutEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {DoubleSide,Object3D} from 'three';
 import {Board} from './Roadside';
+import {releaseScene} from '../vangia/Crossing';
 import {QuayPeople} from './QuayPeople';
 import {cell} from './settlement';
 import {port,dist} from './island';
 import {berth,muiNgoc,quayY,plazaY,floatY} from './harbors';
-import {terminals,harborBoats,serviceDock,coasters} from './harborTrip';
+import {terminals,harborBoats,serviceDock,coasters,ferryBerth,vesselPose} from './harborTrip';
 import {vanGiaWaterfront,coveredSkiff} from './vanGiaGeometry';
 import {hall,board} from './vanGia';
 import {waterfront} from './muiNgocGeometry';
-import {floatingDeck,workboat,coaster,expressBoat,gangway,islandJetty,mainlandApron,waitingRoom} from './harborGeometry';
+import {floatingDeck,workboat,coaster,expressBoat,passengerFerry,gangway,islandJetty,mainlandApron,waitingRoom} from './harborGeometry';
 import {fishingSkiff,hullPaint} from './CoastScene';
 import {swell} from './surf';
 import {relief} from './surfaces';
@@ -111,29 +112,42 @@ function Moored({site,land,p,u,index}){
     <meshStandardMaterial side={DoubleSide} vertexColors roughness={.67} onBeforeCompile={s=>hullPaint(s,u)}/>
   </instancedMesh>;
 }
-function PassengerLaunch({p,land}){
+function PassengerVessel({p,land,kind}){
   const ref=useRef();
-  const geo=useMemo(expressBoat,[]);
-  const docks=useMemo(()=>terminals.map(serviceDock),[]);
+  const ferry=kind==='ferry';
+  const geo=useMemo(ferry?passengerFerry:expressBoat,[ferry]);
+  const docks=useMemo(()=>terminals.map(ferry?ferryBerth:serviceDock),[ferry]);
   useLayoutEffect(()=>()=>geo.dispose(),[geo]);
   useFrame(()=>{
-    const active=p.mode==='passenger';
+    const active=p.mode==='passenger'&&p.passage.kind===kind;
     const dock=active?p:docks.find(q=>dist(q,p)<200);
     ref.current.visible=!!dock;
     if(!dock)return;
+    const site=active?null:terminals[docks.indexOf(dock)];
+    const moored=p.moored?.site===site&&p.moored?.kind===kind;
+    const yaw=active?p.yaw:moored?p.moored.yaw:site===port?Math.PI:ferry?-Math.PI/2:0;
     const y=p.clock.tide+.64*swell(dock.x,dock.z,p,land);
+    const {pitch,roll}=vesselPose(kind,p.seconds,y,active?p.speed:0);
     ref.current.position.set(dock.x,y,dock.z);
-    ref.current.rotation.set(.018*Math.cos(p.seconds*1.4)-(active ? .002*p.speed : 0),
-      active?p.yaw:p.mooredYaw??(dock===docks[0]?Math.PI:0),.026*Math.sin(p.seconds),'YXZ');
+    ref.current.rotation.set(pitch,yaw,roll,'YXZ');
   });
-  return <mesh ref={ref} name="CaNoTuyen" geometry={geo} castShadow receiveShadow>
+  return <mesh ref={ref} name={ferry?'PhaTuyen':'CaNoTuyen'} geometry={geo} castShadow receiveShadow>
     <meshStandardMaterial side={DoubleSide} vertexColors roughness={.36}/>
   </mesh>;
 }
 export function PortScenes({p,land,u,cx,cz}){
   const site=terminals.find(s=>Math.hypot(cell(s.x)-cx,cell(s.z)-cz)<3.75);
+  // A skipped crossing can jump beyond the loaded terrain in one frame.
+  useFrame(()=>{
+    if(!p.revealPort||site!==p.revealPort.site)return;
+    if(--p.revealPort.frames===0){
+      p.revealPort=null;
+      releaseScene();
+    }
+  });
   return <>
-    <PassengerLaunch p={p} land={land}/>
+    <PassengerVessel p={p} land={land} kind="cano"/>
+    <PassengerVessel p={p} land={land} kind="ferry"/>
     {site&&<>
       <Landing {...{site,p,u,land}}/>
       {site===port&&<Suspense fallback={null}><QuayPeople p={p} land={land}/></Suspense>}

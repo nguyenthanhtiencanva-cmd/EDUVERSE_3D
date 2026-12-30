@@ -82,7 +82,7 @@ export function cameraArm(land,x,z,yaw,reach){
   if(!nearby.length)return reach;
   const dx=Math.sin(yaw),dz=Math.cos(yaw);
   for(let t=.12;t<reach+.12;t+=.18){
-    for(const o of nearby)if(overlap(x-t*dx,z-t*dz,.21,o))return Math.max(0,t-.18);
+    for(const o of nearby)if(!o.low&&overlap(x-t*dx,z-t*dz,.21,o))return Math.max(0,t-.18);
   }
   return reach;
 }

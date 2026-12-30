@@ -1,11 +1,28 @@
 # Minh, nhân vật điều khiển trên đảo Vĩnh Thực
 
-Mở **Chọn nhân vật** trên bản đồ hoặc dùng `?nhanvat=trainghiem&avatar=minh`. Kéo để xoay, xem cận mặt và thử đi bộ hoặc chạy. Chọn cảng hoặc bãi biển để lưu nhân vật trên trình duyệt. Người đã chọn nam hoặc nữ ở bản trước vẫn giữ lựa chọn của mình.
+Mở **Chọn nhân vật** trên bản đồ hoặc dùng `?nhanvat=trainghiem&avatar=minh`. Kéo để xoay, xem cận mặt và thử đi bộ hoặc chạy. Bấm **Đến bến Mũi Ngọc** để lưu nhân vật trên trình duyệt và bắt đầu ở bến. Người đã chọn nam hoặc nữ ở bản trước vẫn giữ lựa chọn của mình.
 
 ![Màn hình chọn nhân vật](minh-studio.jpg)
 
+## Từ Mũi Ngọc ra Vạn Gia
+
+![Chọn chuyến ở Mũi Ngọc](mui-ngoc-chon-chuyen.jpg)
+
+Chọn **Ca nô** (phím **1**) hoặc **Phà** (phím **2**). Nếu muốn xem bến trước, chọn **Đi dạo ở bến** rồi mở lại bảng chọn ở lối ra cầu tàu. Nhân vật tự đi dọc cầu tàu và bước qua cầu dẫn theo mực triều. Cảnh chuyển thẳng từ lối lên tàu tới ghế ca nô hoặc boong phà. Dùng **Lên tàu ngay** để bỏ qua đoạn đi bộ.
+
+Chặng đi biển kéo dài 42 giây bằng ca nô và 72 giây bằng phà trong game. Đây là tuyến và thời gian mô phỏng. Khi tàu chạy, **V** đổi giữa góc toàn cảnh và góc trên tàu, **Esc** tạm dừng hoặc tiếp tục. Bấm **Đến bến ngay** để bỏ qua chặng vượt biển. Khi cập Vạn Gia, người chơi có thể tự đi bộ vào cảng hoặc chọn chuyến về Mũi Ngọc.
+
+| Lên phà tại Mũi Ngọc | Đi qua cầu dẫn khi cập Vạn Gia |
+| --- | --- |
+| ![Lên phà](mui-ngoc-len-pha.jpg) | ![Rời phà](van-gia-roi-pha.jpg) |
+
+![Phà trên đường ra đảo](mui-ngoc-pha.jpg)
+
+## Mở trực tiếp các cảnh
+
 | Điểm vào | Phần truy vấn sau địa chỉ ứng dụng |
 | --- | --- |
+| Chọn chuyến ở Mũi Ngọc | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=khoi-hanh-mui-ngoc` |
 | Đi bộ trên kè Vạn Gia | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=di-bo-van-gia` |
 | Bãi Bến Hèn | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=bai-ben-hen` |
 | Bơi gần bờ | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=boi-ben-hen` |

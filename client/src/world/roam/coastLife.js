@@ -3,6 +3,7 @@ import {dongApron,wallInset} from './eastCoast.js';
 import {terrace,sites,beaches,dist,closest,port,route} from './island.js';
 import {pose,end} from './benHen.js';
 import {yard} from './household.js';
+import {berth,muiNgoc} from './harbors.js';
 
 export const lighthouse=sites.find(s=>s.kind==='lighthouse');
 export const shores=beaches.map(s=>({...s,size:1}));
@@ -218,6 +219,12 @@ export function scenicView(p,enable){
   }
 }
 export function coastView(p,id,land){
+  if(id==='khoi-hanh-mui-ngoc'){
+    pierStart(p,'ben-mui-ngoc');
+    // Leave enough room between the camera and the waiting room.
+    Object.assign(p,berth(muiNgoc,.14,-5.58),{boarding:true,view:false,pitch:.075});
+    return;
+  }
   if(id==='di-bo-van-gia'){
     pierStart(p,'ke-van-gia');
     return;

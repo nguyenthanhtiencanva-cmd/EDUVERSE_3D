@@ -11,7 +11,8 @@ import {overlap,cameraArm} from '../src/world/roam/contact.js';
 import {coastView,dronePose,scenicView,startFlight} from '../src/world/roam/coastLife.js';
 import {muiNgoc,berth,harborDeck,pierFloor,quayY,plazaY,floatY,fenders,waitingPassenger} from '../src/world/roam/harbors.js';
 import {departure,sail,landing,serviceDock,terminals,otherPort,harborBoats,coasters,ferryPosition,
-  rideSeconds,crossingView,finishPassage} from '../src/world/roam/harborTrip.js';
+  rideSeconds,crossingView,finishPassage,ferryBerth,ferryGate,crossings,boardPassage,
+  gangwayPose,vesselPose,stepPassage} from '../src/world/roam/harborTrip.js';
 import {blocks,edge,shore,ramp,slope,mooringPosts,portCast} from '../src/world/roam/vanGia.js';
 import {vanGiaWaterfront,coveredSkiff} from '../src/world/roam/vanGiaGeometry.js';
 import vanGia from '../src/education/van-gia-profile.json' with {type:'json'};
@@ -316,4 +317,141 @@ test('Ramp slab covers terrain and the fish handlers remain on the sorting yard'
   for(const name of ['normal','position','color'])assert.ok(geo.attributes[name].array.every(Number.isFinite));
   assert.ok(geo.attributes.position.count/3<40000);
   geo.dispose();
+});
+
+test('Chọn nhân vật bắt đầu ở Mũi Ngọc và đi bộ tới đúng tàu',()=>{
+  for(const kind of ['cano','ferry']){
+    const p=player('khoi-hanh-mui-ngoc',8);
+    assert.equal(departure(p),muiNgoc);
+    assert.ok(p.boarding&&!p.view&&!p.scenic&&p.mode==='foot');
+    const start={x:p.x,z:p.z};
+    advance(p,land,new Set(['KeyW']),.5);
+    near(dist(p,start),0);
+    assert.equal(sail(p,'missing'),false);
+    assert.ok(sail(p,kind));
+    assert.equal(p.boarding,false);
+    assert.equal(p.passage.kind,kind);
+    assert.equal(sail(p,kind),false);
+    const gate=kind==='ferry'?ferryGate(muiNgoc):landing(muiNgoc);
+    near(dist(p.passage.path.at(-1),gate),0);
+    for(let i=0;i<400&&p.mode==='foot';i++){
+      assert.ok(harborDeck(port,p.x,p.z,p.clock.tide)>p.clock.tide);
+      assert.ok(!land.nearby(p).some(o=>overlap(p.x,p.z,.31,o)));
+      advance(p,land,keys,1/30);
+    }
+    assert.equal(p.mode,'passenger');
+    const berthAt=kind==='ferry'?ferryBerth:serviceDock;
+    near(dist(p,berthAt(muiNgoc)),0);
+    finishPassage(p);
+    assert.equal(departure(p),port);
+    assert.equal(p.mode,'foot');
+    assert.ok(!p.passage&&!p.view&&!p.paused);
+    assert.ok(cameraArm(land,p.x,p.z,p.yaw,3.7)>3.4);
+    assert.equal(p.moored.kind,kind);
+    assert.ok(sail(p,kind));
+    boardPassage(p);
+    assert.equal(p.mode,'passenger');
+    near(dist(p,berthAt(port)),0);
+    finishPassage(p);
+    assert.equal(departure(p),muiNgoc);
+  }
+});
+
+for(const kind of ['ferry','cano'])test('Luồng '+crossings[kind].label+' tránh bãi cạn và các tàu đang neo',()=>{
+  const ferry=kind==='ferry';
+  const [halfBeam,halfLength]=ferry?[2.35,6.8]:[1.25,4.3];
+  const fleet=[...flotilla(),...harborBoats,...coasters,
+    ...terminals.map(site=>ferry
+      ? {...serviceDock(site),width:2.5,length:8.6,yaw:0}
+      : {...ferryBerth(site),width:4.7,length:13.6,yaw:site.yaw})];
+  const angle=q=>[Math.sin(q.yaw),Math.cos(q.yaw)];
+  for(let i=0;i<=1500;i++){
+    const t=i/1500,q=ferryPosition(port,t,kind);
+    inside(q);
+    near(dist(q,ferryPosition(muiNgoc,1-t,kind)),0);
+    const [s,c]=angle(q);
+    for(const x of [-halfBeam,0,halfBeam])for(const z of [-halfLength,0,halfLength]){
+      assert.ok(land.height(q.x+x*c+z*s,q.z+z*c-x*s)<-3.5);
+    }
+    for(const boat of fleet){
+      const dx=boat.x-q.x,dz=boat.z-q.z;
+      // A separating axis must exist between the two oriented hulls.
+      const [a,b]=angle(boat);
+      const clear=[[s,c],[c,-s],[a,b],[b,-a]].some(([x,z])=>{
+        const hull=halfBeam*Math.abs(x*c-z*s)+halfLength*Math.abs(x*s+z*c);
+        const other=.5*(boat.width*Math.abs(x*b-z*a)+boat.length*Math.abs(x*a+z*b));
+        return Math.abs(x*dx+z*dz)>hull+other+.1;
+      });
+      assert.ok(clear,'vị trí '+i+' gần '+boat.x+', '+boat.z);
+    }
+  }
+  for(const site of terminals)assert.ok(clearance({...ferryBerth(site),yaw:site.yaw},land,[])<0);
+});
+
+test('Cầu dẫn khớp mặt bến, chuyển động của tàu và vị trí chân ở cả hai mức triều',()=>{
+  for(const site of terminals)for(const kind of ['cano','ferry'])for(const tide of [-.62,.62]){
+    const p=player('khoi-hanh-mui-ngoc',8);
+    Object.assign(p,landing(site));
+    assert.ok(sail(p,kind));
+    boardPassage(p);
+    const {seconds,walk}=crossings[kind];
+    p.clock.tide=tide;
+    for(const boarding of [true,false]){
+      const gate=boarding?site:otherPort(site);
+      const q=kind==='ferry'?ferryGate(gate):landing(gate);
+      for(const f of [.01,.5,.99]){
+        p.seconds=p.passage.started+(boarding?-walk*(1-f):seconds+walk*f);
+        stepPassage(p,0);
+        const g=p.passage.gangway;
+        assert.equal(g.site,gate);
+        assert.equal(g.boarding,boarding);
+        near(p.speed,0);
+        const pose=vesselPose(kind,p.seconds,tide+.06,0);
+        const {feet,shore,end,length}=gangwayPose(p,pose);
+        near(shore.y,land.walkingHeight(q.x,q.z,tide)+.035);
+        near(feet.distanceTo(shore),length*(boarding?f:1-f));
+        near(feet.distanceTo(end),length*(boarding?1-f:f));
+        assert.ok(length>1.5&&length<4.7);
+        assert.ok(feet.y>tide);
+      }
+    }
+  }
+});
+
+test('Phà hai chiều có thể tạm dừng, ngắm cảnh trên boong và đi bộ rời tàu',()=>{
+  assert.ok(crossings.ferry.seconds>crossings.cano.seconds);
+  const p=player('khoi-hanh-mui-ngoc',11),bike={...p.bike};
+  for(const from of [muiNgoc,port]){
+    assert.equal(departure(p),from);
+    assert.ok(sail(p,'ferry'));
+    boardPassage(p);
+    const start=p.seconds;
+    let ashore=false;
+    for(let i=0;i<(crossings.ferry.seconds+6)*30&&p.passage;i++){
+      if(i===400){
+        const snapshot={...p};
+        p.paused=true;
+        advance(p,land,keys,1);
+        near(p.seconds,snapshot.seconds);
+        near(dist(p,snapshot),0);
+        p.paused=false;
+      }
+      if(p.mode==='passenger'){
+        p.passage.deck=i%2===0;
+        const {eye,goal}=crossingView(p,i%4 < 2 ? .46 : 1.6);
+        assert.ok(eye.y>land.height(eye.x,eye.z)&&Number.isFinite(goal.y));
+      }else{
+        ashore=true;
+        assert.ok(p.passage.ashore);
+        assert.ok(land.walkingHeight(p.x,p.z,p.clock.tide)>p.clock.tide);
+        assert.ok(!land.nearby(p).some(o=>overlap(p.x,p.z,.31,o)));
+      }
+      advance(p,land,keys,1/30);
+    }
+    assert.ok(ashore&&p.seconds-start>=crossings.ferry.seconds);
+    assert.equal(departure(p),otherPort(from));
+    near(dist(p,landing(otherPort(from))),0);
+    assert.deepEqual(p.bike,bike);
+    assert.equal(p.mode,'foot');
+  }
 });

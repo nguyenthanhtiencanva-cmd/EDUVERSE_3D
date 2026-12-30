@@ -144,11 +144,11 @@
   font-size: clamp(16px,1.4vw,22px);
   font-weight: 700;
   border-radius: 14px;
-  border: 1px solid #c9eded80;
-  background: #133d42c7;
+  color: var(--deep);
+  background: var(--sun);
   transition: transform .2s;
 }
-.ps-start a:first-of-type {color: #102f33; background: var(--sun); border-color: transparent}
+.ps-start span {display:block; margin-top:14px; font-size:14px; color:#e3efec; line-height:1.55; text-wrap:balance}
 .ps-start svg {width: 21px}
 .ps-start svg:last-child {margin-left: auto}
 .ps-start a:hover {transform: translateX(5px)}
@@ -163,6 +163,7 @@
   .ps-start {width: 31vw}
   .ps-start a {height: clamp(37px,9vh,46px); margin-top: 6px; padding: 0 13px; font-size: 14px; gap: 8px}
   .ps-start p {display: none}
+  .ps-start span {font-size:12px; margin-top:6px}
   .ps-motion {margin: 0}
   .ps-motion span {display: none}
   .ps-motion button {height: 32px; min-width: 70px; font-size: 13px}
@@ -188,6 +189,7 @@
   .ps-people i {width: 18px; height: 18px}
   .ps-motion {grid-area: 3/1; margin: 0}
   .ps-start {grid-area: 5/1; width: auto; margin: 0 var(--side); display: grid; gap: 10px}
+  .ps-start span {font-size:13px; text-align:center; margin-top:0}
   .ps-start a {height: 49px; margin: 0; font-size: 16px}
   .player-studio header > * {font-size: 12px; height: 38px}
 }

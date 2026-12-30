@@ -1,4 +1,4 @@
-import {CatmullRomCurve3,MathUtils,Vector3} from 'three';
+import {CatmullRomCurve3,Euler,MathUtils,Vector3} from 'three';
 import {ramp,mooringPosts} from './vanGia.js';
 import {port,dist} from './island.js';
 import {berth,muiNgoc,harborDeck} from './harbors.js';
@@ -15,18 +15,33 @@ const course=new CatmullRomCurve3([
   {x:343,z:-497},{x:548,z:-768},{x:646,z:-933},{x:north.x,z:north.z+21},north,
 ].map(({x,z})=>new Vector3(x,0,z)));
 export const channel=course.getSpacedPoints(96);
-export const rideSeconds=42;
+// Passenger ferry at the far end of the same pontoon. The wider hull needs
+// its own approach past the fishing boats, away from the drivable launch.
+export const ferryBerth=site=>site===port?berth(site,-5.46,19.44):berth(site,5.87,16.89);
+export const ferryGate=site=>site===port?berth(site,-4.22,9.62):berth(site,4.42,7.46);
+const ferryLane=new CatmullRomCurve3([
+  ferryBerth(port),berth(port,-5.46,39),{x:275,z:-249},{x:272,z:-355},{x:327,z:-503},
+  {x:536,z:-770},{x:561,z:-910},berth(muiNgoc,-49,82),berth(muiNgoc,-32,64),
+  berth(muiNgoc,-19.5,45.3),berth(muiNgoc,-4.44,33.1),berth(muiNgoc,3.68,25.75),berth(muiNgoc,5.87,21.34),ferryBerth(muiNgoc),
+].map(({x,z})=>new Vector3(x,0,z)));
+// Durations are game time, not a timetable.
+export const crossings={
+  cano:{label:'Ca nô',seconds:42,curve:course,walk:1.55},
+  ferry:{label:'Phà',seconds:72,curve:ferryLane,walk:2.05},
+};
+export const rideSeconds=crossings.cano.seconds;
 const {smoothstep,lerp}=MathUtils;
-export function ferryPosition(from,t){
+export function ferryPosition(from,t,kind='cano'){
+  const {curve,seconds}=crossings[kind];
   const f=smoothstep(t,0,1);
   const sign=from===port?1:-1;
   const u=sign===1?f:1-f;
-  const point=course.getPointAt(u),dir=course.getTangentAt(u);
+  const point=curve.getPointAt(u),dir=curve.getTangentAt(u);
   return {x:point.x,z:point.z,yaw:Math.atan2(dir.x*sign,dir.z*sign),
-    speed:6*t*(1-t)*course.getLength()/rideSeconds};
+    speed:6*t*(1-t)*curve.getLength()/seconds};
 }
 function onPier(p){
-  return terminals.find(s=>dist(p,landing(s))<3.1);
+  return terminals.find(s=>dist(p,landing(s))<3.1||dist(p,ferryGate(s))<2.8);
 }
 export function departure(p){
   if(p.mode!=='foot'||p.passage||p.paused||p.transfer||p.chat||p.cast||p.trip||p.meal)return;
@@ -36,14 +51,19 @@ export function departure(p){
   if(dist(p,berth(port,2.62,1.56))<1.22)return port;
   if(dist(p,berth(muiNgoc,1.15,-6.45))<2.2)return muiNgoc;
 }
-export function sail(p){
+export function sail(p,kind='cano'){
   const from=departure(p);
-  if(!from||p.scenic)return false;
-  const path=onPier(p)?[]:from===muiNgoc?[berth(from,0,-5.37),berth(from,0,7.52)]:[berth(from,2.8,8.96)];
-  path.push(landing(from));
-  p.mooredYaw=undefined;
-  p.passage={from,to:otherPort(from),path,started:null,progress:0};
-  Object.assign(p,{auto:false,dive:false,immersion:0,fast:false,view:false});
+  if(!from||p.scenic||!Object.hasOwn(crossings,kind))return false;
+  p.moored=null;
+  const path=[];
+  if(!onPier(p)){
+    if(from===muiNgoc)path.push(berth(from,0,-5.37),berth(from,0,7.28));
+    else path.push(berth(from,2.72,9.63));
+  }else if(from===port&&p.z>port.z-9.2)path.push(berth(from,2.72,9.63));
+  else if(from===muiNgoc&&p.x>from.x-6.46)path.push(berth(from,0,7.28));
+  path.push(kind==='ferry'?ferryGate(from):landing(from));
+  p.passage={from,to:otherPort(from),path,kind,started:null,progress:0,deck:false};
+  Object.assign(p,{boarding:false,auto:false,dive:false,immersion:0,fast:false,view:false,speed:0,suit:false,blend:0});
   return true;
 }
 export function stepPassage(p,dt){
@@ -56,31 +76,109 @@ export function stepPassage(p,dt){
     p.speed=2.12;p.pitch=.135;
     if(d<.045)trip.path.shift();
     if(trip.path.length)return;
-    trip.started=p.seconds;
+    if(trip.ashore){leavePier(p);return;}
+    trip.started=p.seconds+crossings[trip.kind].walk;
     p.mode='passenger';
   }
-  const t=Math.min(1,(p.seconds-trip.started)/rideSeconds);
+  const {seconds,walk}=crossings[trip.kind];
+  const elapsed=p.seconds-trip.started;
+  const t=MathUtils.clamp(elapsed/seconds,0,1);
   trip.progress=t;
-  Object.assign(p,ferryPosition(trip.from,t));
-  if(t<1)return;
-  const to=trip.to,exit=landing(to);
+  Object.assign(p,ferryPosition(trip.from,t,trip.kind));
+  if(elapsed<0){
+    trip.gangway={site:trip.from,boarding:true,fraction:1+elapsed/walk};
+    return;
+  }
+  if(elapsed<seconds){
+    trip.gangway=null;
+    return;
+  }
+  if(elapsed<seconds+walk){
+    trip.gangway={site:trip.to,boarding:false,fraction:1-(elapsed-seconds)/walk};
+    return;
+  }
+  trip.gangway=null;
+  const {to,kind}=trip;
+  p.moored={site:to,kind,yaw:p.yaw};
+  if(kind==='ferry'){
+    const exit=ferryGate(to),goal=landing(to);
+    const yaw=Math.atan2(goal.x-exit.x,goal.z-exit.z);
+    trip.ashore=true;
+    trip.path.push(goal);
+    Object.assign(p,exit,{mode:'foot',speed:0,yaw,facing:yaw,pitch:.09,cameraArm:undefined});
+  }else leavePier(p);
+}
+function leavePier(p){
+  const {to}=p.passage,exit=landing(to);
   const target=to===muiNgoc?berth(to,0,-6.2):berth(to,2.62,0);
   const yaw=Math.atan2(target.x-exit.x,target.z-exit.z);
   Object.assign(p,exit,{mode:'foot',speed:0,yaw,facing:yaw,pitch:.09,
-    passage:null,notice:'Đã cập '+to.name,mooredYaw:p.yaw,noticeUntil:p.seconds+3,cameraArm:undefined});
+    passage:null,notice:'Đã cập '+to.name,noticeUntil:p.seconds+4,cameraArm:undefined,
+    suit:false,view:false,paused:false});
 }
-export function finishPassage(p){
-  if(!p.passage)return;
+export function boardPassage(p){
+  if(!p.passage||p.passage.ashore||(!p.passage.path.length&&!p.passage.gangway?.boarding))return;
   p.passage.path.length=0;
-  p.passage.started=p.seconds-rideSeconds-1;
+  p.passage.started=p.seconds;
+  p.mode='passenger';
   p.paused=false;
   stepPassage(p,0);
 }
-export function crossingView(p){
-  const a=1.05*Math.cos(p.passage.progress*Math.PI*2.5);
-  const yaw=p.yaw+a;
-  const eye={x:p.x-13*Math.sin(yaw),z:p.z-13*Math.cos(yaw),y:p.clock.tide+6.2};
-  const goal={x:p.x+4*Math.sin(p.yaw),z:p.z+4*Math.cos(p.yaw),y:p.clock.tide+1.1};
+export function finishPassage(p){
+  if(!p.passage)return;
+  const {from,to,kind}=p.passage;
+  p.moored={site:to,kind,yaw:ferryPosition(from,1,kind).yaw};
+  leavePier(p);
+}
+// Shared by the hull and the player to keep the passenger on the deck.
+export function vesselPose(kind,t,y,speed){
+  const ferry=kind==='ferry';
+  return {y,pitch:(ferry?.009:.018)*Math.cos(t*1.4)-(ferry?.00035:.002)*speed,
+    roll:(ferry?.012:.026)*Math.sin(t)};
+}
+// One pair of endpoints drives both the hinged boarding bridge and the feet.
+// Its shore end follows the pontoon at Mũi Ngọc and the fixed quay at Vạn Gia.
+export function gangwayPose(p,hull){
+  const {site,boarding,fraction}=p.passage.gangway;
+  const island=site===port,ferry=p.passage.kind==='ferry';
+  const gate=ferry?ferryGate(site):landing(site);
+  const shore=new Vector3(gate.x,harborDeck(port,gate.x,gate.z,p.clock.tide)+.035,gate.z);
+  const end=ferry
+    ? new Vector3(0,.964,boarding?-6.19:6.19)
+    : island?new Vector3(boarding?.6:-.6,.97,boarding?-3.09:3.09)
+      :new Vector3(boarding?1.31:-1.31,.88,boarding?-1.08:.71);
+  end.applyEuler(new Euler(hull.pitch,p.yaw,hull.roll,'YXZ'));
+  end.add(new Vector3(p.x,hull.y,p.z));
+  const delta=end.clone().sub(shore);
+  const heading=Math.atan2(delta.x,delta.z);
+  const feet=shore.clone().lerp(end,MathUtils.clamp(fraction,0,1));
+  return {shore,end,feet,heading,yaw:heading+(boarding?0:Math.PI),
+    slope:-Math.atan2(delta.y,Math.hypot(delta.x,delta.z)),length:delta.length()};
+}
+
+export function crossingView(p,aspect=1){
+  const {progress,kind,deck}=p.passage;
+  const ferry=kind==='ferry',tide=p.clock.tide;
+  if(p.passage.gangway){
+    const {site}=p.passage.gangway;
+    const gate=ferry?ferryGate(site):landing(site);
+    const d=Math.max(1,.8/aspect);
+    const goal={x:lerp(gate.x,p.x,ferry?.17:.32),y:1.57+tide*.63,z:lerp(gate.z,p.z,ferry?.17:.32)};
+    const eye={x:goal.x+d*(site===port?(ferry?5:-4.45):3.9),y:goal.y+2.05*d,
+      z:goal.z+d*(site===port?(ferry?1.6:2.6):(ferry?3.42:-3.53))};
+    return {eye,goal};
+  }
+  const yaw=p.yaw+(deck?0:1.05*Math.cos(progress*Math.PI*2.5));
+  const reach=deck?(ferry?7.9:5.93):(ferry?21:13)*Math.max(1,.68/aspect);
+  const ahead=deck?(ferry?-.55:-1.52):Math.min(2,aspect*1.42);
+  const h=deck?(ferry?6.4:2.72):(ferry?10:6.2)*Math.max(1,.68/aspect);
+  const eye={x:p.x-reach*Math.sin(yaw),z:p.z-reach*Math.cos(yaw),y:tide+h};
+  const goal={x:p.x+ahead*Math.sin(p.yaw),z:p.z+ahead*Math.cos(p.yaw),y:tide+(ferry?(deck?4.27:2.1):1.1)};
+  if(deck&&!ferry){
+    // Look through the open stern toward the player's seat.
+    for(const q of [goal,eye]){q.x+=.51*Math.cos(yaw);q.z-=.51*Math.sin(yaw);}
+    eye.y=tide+2.47;
+  }
   return {eye,goal};
 }
 // Approximate the seaward compositions in the two captioned photographs.
@@ -177,6 +275,7 @@ export const coasters=[
   [-152,110,1.47],[-109,102,-1.39],[-69,134,1.1],[-35,120,1.47],[61,105,1.79],
 ].map(([u,w,yaw])=>({...berth(port,u,w),yaw,width:4.65,length:22.3}));
 const postObstacles=mooringPosts.map(({u,z})=>({...berth(port,u,-z),width:2.76,length:2.8,post:true,yaw:0}));
-export const pierVessels=harborBoats.concat(coasters,postObstacles,terminals.map(s=>({
-  ...serviceDock(s),width:2.5,length:8.6,yaw:0,
-})));
+export const pierVessels=harborBoats.concat(coasters,postObstacles,terminals.flatMap(s=>[
+  {...serviceDock(s),width:2.5,length:8.6,yaw:0},
+  {...ferryBerth(s),width:4.7,length:13.6,yaw:s.yaw},
+]));

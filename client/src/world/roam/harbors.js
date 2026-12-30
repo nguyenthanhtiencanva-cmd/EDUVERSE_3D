@@ -64,7 +64,7 @@ export function portFixtures(port,land){
     wall(muiNgoc,sign*4.28,-4.13,5.98,.11,'rail');
   }
   wall(port,12.76,-1.29,1.77,.75,'cargo');
-  wall(port,2.7,11.49,3.24,.12,'rail');
+  wall(port,2.7,11.49,3.24,.12,'rail').low=true;
   wall(muiNgoc,-5.7,8.9,4.4,.11,'pontoonEdge');
   wall(muiNgoc,3.02,8.9,5.74,.11,'pontoonEdge');
   wall(muiNgoc,-10.53,-4.52,.12,6.96,'rail');
@@ -87,7 +87,7 @@ export function waitingPassenger(site,i,seconds,tide){
     return {...berth(site,u,-z),y:yardY-.011,yaw,walking,
       clip:walking?'Walk':i<9&&Math.sin(angle)>.04?'Tend':'Idle'};
   }
-  const stop=mainland?[[-4.9,7.85],[3.8,6.8],[4.92,7.93],[-3.6,-5.8],[3.18,-8.1]]:
+  const stop=mainland?[[-4.9,7.85],[2.28,6.8],[3.22,7.93],[-3.6,-5.8],[3.18,-8.1]]:
     [[1.63,10.42],[3.77,5.6],[1.61,4.27],[2.37,-4.94],[3.82,-5.24]];
   let [u,w]=stop[i]||[mainland?-.59:1.75,mainland?.93:2.2];
   if(i===stop.length)w+=(mainland?4.1:1.3)*Math.sin(angle);

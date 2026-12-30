@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, useGLTF } from '@react-three/drei';
 import { AnimationMixer, MathUtils } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { Anchor, ArrowRight, Check, ChevronLeft, MoveHorizontal, Scan, ScanFace, Waves } from 'lucide-react';
+import { Anchor, ArrowRight, Check, ChevronLeft, MoveHorizontal, Scan, ScanFace } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { AVATARS } from '../player/avatars';
 import { avatarUrl } from '../world/models';
@@ -73,7 +73,7 @@ export default function PlayerStudio() {
   const [move, setMove] = useState('Idle');
   const [close, setClose] = useState(false);
   const person = AVATARS.find(a => a.id === id);
-  const island = `?cang=vangia&avatar=${id}&tiet=quang&den=dao&diem=`;
+  const start = `?cang=vangia&avatar=${id}&tiet=quang&den=dao&diem=khoi-hanh-mui-ngoc`;
   const enter = () => setAvatar(id);
   return <section className={'player-studio'+(close?' portrait':'')} aria-label="Chọn nhân vật trải nghiệm">
     <header>
@@ -117,9 +117,9 @@ export default function PlayerStudio() {
       <span><MoveHorizontal size={16}/> Kéo để xoay nhân vật</span>
     </div>
     <nav className="ps-start" aria-label="Điểm xuất phát">
-      <p>Bắt đầu tại</p>
-      <a onClick={enter} href={island+'di-bo-van-gia'}><Anchor/> Cảng Vạn Gia <ArrowRight/></a>
-      <a onClick={enter} href={island+'bai-ben-hen'}><Waves/> Bãi Bến Hèn <ArrowRight/></a>
+      <p>Hành trình ra đảo</p>
+      <a onClick={enter} href={start}><Anchor/> Đến bến Mũi Ngọc <ArrowRight/></a>
+      <span>Đi ca nô hoặc phà từ Mũi Ngọc ra Cảng Vạn Gia.</span>
     </nav>
   </section>;
 }

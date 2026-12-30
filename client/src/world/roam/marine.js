@@ -109,7 +109,7 @@ export function disturb(p,depth){
   const gap=last?p.seconds-last.time:10;
   const speed=Math.abs(p.speed);
   if((craft&&speed<.6)||gap<(craft?.125:.21)||(!craft&&speed<.2&&gap<.73))return;
-  const q=p.mode==='passenger'?shift(p,-4.36):craft?shift(p,p.speed>=0?-2.68:2.54):p;
+  const q=p.mode==='passenger'?shift(p,p.passage?.kind==='ferry'?-6.86:-4.36):craft?shift(p,p.speed>=0?-2.68:2.54):p;
   p.wakes.push({x:q.x,z:q.z,time:p.seconds,strength:craft?.11+Math.min(1,speed/18):.038+.036*speed});
   if(p.wakes.length>24)p.wakes.shift();
 }

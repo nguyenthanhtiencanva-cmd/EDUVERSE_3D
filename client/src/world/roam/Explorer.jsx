@@ -21,8 +21,22 @@ import {detailBuilder} from '../vangia/detailGeometry';
 import {offset,advance} from './journey';
 import {weather} from '../vangia/weather';
 import {swell} from './surf';
-import {crossingView} from './harborTrip';
+import {crossingView,gangwayPose,vesselPose} from './harborTrip';
+import {seatPassenger} from '../vangia/passengers';
 import {dronePose} from './coastLife';
+
+// A single draw call for the gangway. Local Z runs from pier to ship.
+function boardingBridge(){
+  const {box,finish}=detailBuilder();
+  box(0,-.047,.5,.96,.085,1,'#8d9fa4');
+  for(let i=0;i<14;i++)box(0,.003,(i+.5)/14,.83,.014,.059,i%2?'#b7c2c4':'#d5d8cd');
+  for(const sign of [-1,1]){
+    box(.46*sign,.034,.5,.05,.07,1,'#ffb739');
+    for(const z of [.06,.5,.94])box(.47*sign,.46,z,.036,.9,.014,'#dbe3db');
+    for(const y of [.51,.91])box(.47*sign,y,.5,.036,.036,.91,'#ffb739');
+  }
+  return finish();
+}
 
 function frame(){
   const {rod,box,finish}=detailBuilder();
@@ -82,11 +96,14 @@ export function Explorer({p,land,keys}){
   const bike=useRef(),human=useRef(),light=useRef(),pose=useRef(),helmet=useRef();
   const aim=useMemo(()=>new Vector3(),[]),target=useMemo(()=>new Object3D(),[]);
   const geo=useMemo(frame,[]);
+  const bridge=useRef(),bridgeGeo=useMemo(boardingBridge,[]);
+  useLayoutEffect(()=>()=>bridgeGeo.dispose(),[bridgeGeo]);
   const dry=useMemo(()=>actor(female?visitor:rig,rig,null,female),[rig,visitor,female]);
   const wet=useMemo(()=>actor(visitor,rig,garment,female),[rig,visitor,garment,female]);
   useLayoutEffect(()=>{
     if(minh)return outfit(dry.body,'pack');
   },[dry,minh]);
+  const sit=useMemo(()=>wet.actions.Sit?null:seatPassenger(wet.body),[wet]);
   const gaze=useMemo(()=>shoreGaze(wet.body),[wet]);
   const feet=useMemo(()=>createAvatarMotion(wet.body),[wet]);
   const diningRig=useMemo(()=>reachRig(dry.body),[dry]);
@@ -107,12 +124,14 @@ export function Explorer({p,land,keys}){
     const {x,z,yaw,facing}=motion||p;
     const {bike:b,mode,clock,seconds,speed}=p;
     const room=p.room=mode==='foot'&&!motion?doorstep(p,land):null;
-    let view=mode==='passenger'||p.view||room?.inside||room?.porch||!!p.cast||!!p.chat;
+    const passenger=mode==='passenger',boardingWalk=p.passage?.gangway;
+    const launch=passenger&&p.passage.kind==='cano'&&!boardingWalk;
+    let view=passenger||p.view||room?.inside||room?.porch||!!p.cast||!!p.chat;
     const mounted=mode==='bike',swim=mode==='swim',depth=p.immersion;
     const boat=mode==='boat',seated=boat||mounted;
     const bob=boat?flotation(p.craft,p):null;
     const ride=motion?.ride??+seated;
-    const suited=!!p.trip||(!p.meal&&(motion?.boat||((p.suit||boat||swim)&&!mounted)));
+    const suited=launch||!!p.trip||(!p.meal&&(motion?.boat||((p.suit||boat||swim)&&!mounted)));
     dry.body.visible=!suited;wet.body.visible=suited;
     const {actions,mixer}=suited?wet:dry;
     const pitchBike=grade(land,b,b.yaw);
@@ -134,20 +153,23 @@ export function Explorer({p,land,keys}){
     }
     human.current.userData.swimming=swim;
     helmet.current.visible=ride>.48&&!motion?.boat&&!boat;
-    if(vest.current)vest.current.visible=!!p.trip||(boat||!!motion?.boat)&&ride>.36;
+    if(vest.current)vest.current.visible=launch||!!p.trip||(boat||!!motion?.boat)&&ride>.36;
     const wading=mode==='foot'&&!motion&&!room?MathUtils.smoothstep(tide-floor,.06,.87):0;
     animateWater(wet,pose.current,f,Math.abs(speed),boat?-1:tide-floor,depth,seconds,delta,tide,ride);
     p.swimmer=suited&&!motion&&!seated&&!view&&(swim||wading>0)&&depth<.4?wet:null;
-    const moving=motion?.walking??MathUtils.smoothstep(speed,.01,1.4),running=MathUtils.smoothstep(speed,2.63,4.64)*(1-wading);
+    const moving=boardingWalk?1:passenger?0:motion?.walking??MathUtils.smoothstep(speed,.01,1.4);
+    const running=passenger?0:MathUtils.smoothstep(speed,2.63,4.64)*(1-wading);
     const age=p.meal?.age??0;
     const eat=MathUtils.smoothstep(age,0,.97)*(1-MathUtils.smoothstep(age,6.28,7.3));
     actions.Eat.paused=true;
     actions.Eat.time=actions.Eat.getClip().duration*(age/2.64%1);
     actions.Eat.setEffectiveWeight(eat);
-    const walk=Math.max(0,1-ride-f-eat);
+    const seatedWeight=launch&&actions.Sit?1:0;
+    actions.Sit?.setEffectiveWeight(seatedWeight);
+    const walk=Math.max(0,1-ride-f-eat-seatedWeight);
     actions.Ride.setEffectiveWeight(ride);
     actions.Idle.setEffectiveWeight(walk*(1-moving));
-    actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(1.27-.26*wading);
+    actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(boardingWalk?1:1.27-.26*wading);
     actions.Run.setEffectiveWeight(walk*running);
     if(knee.current){
       const {thigh,shin,arc}=knee.current;
@@ -157,6 +179,7 @@ export function Explorer({p,land,keys}){
     gaze.restore();
     feet?.restore();
     mixer.update(delta);
+    if(launch)sit?.();
     const onSand=suited&&mode==='foot'&&!room&&!motion&&!p.meal&&!p.trip&&f<.015&&floor<2.3;
     if(onSand)feet?.update({dt:delta,groundAt:land.height,moving:speed>.12,runWeight:running,planted:speed<.12});
     else feet?.reset();
@@ -221,11 +244,31 @@ export function Explorer({p,land,keys}){
     for(const rope of ropes.current)rope.visible=false;
     if(p.meal)supper(p,land,human.current,dry.body,spoon.current,camera,aim,diningRig);
     if(p.trip)crewView(p,human.current,camera,aim,workRig,ropes.current);
-    if(mode==='passenger'||(p.scenic&&p.aerial)){
-      const {eye,goal}=mode==='passenger'?crossingView(p):dronePose(p,seconds,camera.aspect);
+    bridge.current.visible=!!boardingWalk;
+    if(passenger){
+      // The back row of the launch and the open deck move with the hull.
+      const hull=vesselPose(p.passage.kind,seconds,clock.tide+.64*(tide-clock.tide),speed);
+      human.current.visible=true;
+      if(boardingWalk){
+        const link=gangwayPose(p,hull);
+        bridge.current.position.copy(link.shore);
+        bridge.current.rotation.set(link.slope,link.heading,0,'YXZ');
+        bridge.current.scale.z=link.length;
+        human.current.position.copy(link.feet);
+        human.current.rotation.set(0,link.yaw,0,'YXZ');
+        pose.current.position.set(0,minh?.018:.124,0);
+      }else{
+        human.current.position.set(x,hull.y,z);
+        human.current.rotation.set(hull.pitch,yaw,hull.roll,'YXZ');
+        pose.current.position.set(launch?.564:-.4,launch?.287:3.257,launch?-2.16:-2.7);
+      }
+    }
+    if(passenger||(p.scenic&&p.aerial)){
+      const {eye,goal}=passenger?crossingView(p,camera.aspect):dronePose(p,seconds,camera.aspect);
       camera.position.set(eye.x,eye.y,eye.z);
       aim.set(goal.x,goal.y,goal.z);
     }
+    if(p.boarding)aim.y-=camera.aspect>1?.97:.65;
     camera.lookAt(aim);
   },-1);
   return <>
@@ -246,6 +289,9 @@ export function Explorer({p,land,keys}){
         <circleGeometry args={[1,24]}/><meshBasicMaterial transparent opacity={.26} color="#121918" depthWrite={false}/>
       </mesh>
     </group>
+    <mesh name="CauDanHanhKhach" ref={bridge} geometry={bridgeGeo} visible={false} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={.57}/>
+    </mesh>
     <group ref={human} name="BeachVisitor">
       <group ref={pose}>
         <primitive object={dry.body}/><primitive object={wet.body}/>

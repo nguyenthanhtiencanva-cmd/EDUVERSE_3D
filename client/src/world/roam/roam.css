@@ -123,3 +123,45 @@
 
 .isle .pier-action{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);width:max-content}
 .isle .pier-action button{padding:10px 17px;box-shadow:0 3px 16px #06172475}
+
+/* Embarkation keeps the player and the two vessels in the same 3D scene. */
+.isle.boarding{padding:clamp(14px,3vw,36px);background:linear-gradient(0deg,#05242ba8,transparent 36%)}
+.boarding .strip .panel{pointer-events:auto;display:flex;align-items:center;gap:9px;color:#fff9ee;padding:11px 17px;border-radius:24px;background:#052830ed}
+.boarding .origin{font-weight:700}
+.boarding .origin svg{color:#ffc56f}
+.boarding a:hover{color:#ffd47a}
+.sail-picker{position:absolute;pointer-events:auto;bottom:max(18px,4vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(636px,calc(100% - 28px));border-radius:24px;background:linear-gradient(112deg,#062a32fa,#0c3439f2);box-shadow:0 14px 32px #00181b42;border:1px solid #ebfcff33;padding:16px 24px 17px}
+.sail-heading,.sail-options{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.sail-heading h2{font-size:clamp(19px,2.1vw,26px);font-weight:700;letter-spacing:-.035em}
+.isle .sail-heading button{color:#d3efeb;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.sail-options{margin:12px 0}
+.isle .sail-options button{border:1px solid #c1f0ea69;background:#1a4950;justify-content:flex-start;gap:13px;text-align:left;border-radius:15px;flex:1;padding:15px 18px;transition:transform .15s}
+.isle .sail-options button:first-child{color:#082e35;background:#ffc16b;border-color:transparent}
+.isle .sail-options button:hover{transform:translateY(-3px);border-color:white}
+.sail-options button span{display:block;font-weight:500;font-size:13px}
+.sail-options b{display:block;font-size:19px}
+.sail-options svg:last-child{margin-left:auto}
+.sail-picker p{text-align:center;color:#cae4e1;font-size:12px}
+.sail-progress{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#143036b3;width:min(394px,80vw);height:5px;border-radius:6px;overflow:hidden}
+.sail-progress i{display:block;height:100%;background:#ffc16b;transition:width .12s linear}
+@media(max-width:580px){
+  .boarding .strip .panel{padding:9px 12px;font-size:12px;gap:6px}
+  .sail-picker{padding:9px 14px 13px;bottom:max(12px,env(safe-area-inset-bottom));border-radius:20px}
+  .sail-options{gap:9px;margin:7px 0 10px}
+  .isle .sail-options button{padding:9px 13px;position:relative;min-height:87px}
+  .sail-options b{font-size:18px;margin-bottom:4px}
+  .sail-options button span{font-size:12px}
+  .sail-options svg:first-child{position:absolute;right:12px;top:14px;width:19px}
+  .sail-options svg:last-child{display:none}
+  .sail-picker p{font-size:11px}
+  .isle .sail-heading button{padding-inline:2px;font-size:12px}
+  .crossing .tools{max-width:170px}
+}
+@media(max-height:535px){
+  .isle.boarding{padding:10px}
+  .sail-picker{bottom:10px;padding:4px 16px 9px;max-width:490px;border-radius:16px}
+  .sail-options{margin:0 0 5px}
+  .isle .sail-options button{padding:5px 12px}
+  .sail-options b{font-size:16px}
+  .sail-picker p,.sail-options button span{font-size:11px}
+}

@@ -93,7 +93,7 @@ export function advance(p,land,keys,dt,wet=0){
     if(p.mode==='passenger')disturb(p,10);
     return;
   }
-  if(tickTransfer(p)||stepLife(p,dt,land,keys))return;
+  if(p.boarding||tickTransfer(p)||stepLife(p,dt,land,keys))return;
   const gas=+keys.has('KeyW')-keys.has('KeyS'),right=+keys.has('KeyD')-keys.has('KeyA');
   const brake=keys.has('Space');
   const {bike}=p;

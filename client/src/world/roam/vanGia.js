@@ -96,9 +96,10 @@ export function islandFixtures(add,land){
   for(const {a,b,c,d,distance,angle} of parapets)
     add((a+c)/2,-(b+d)/2-.14,distance,.21,'rail').yaw+=angle;
   for(const [x,z] of planters)add(x,-z,1.03,1.03,'planter');
-  add(-5.28,10.08,.13,2.9,'rail');
-  add(-2.17,11.49,6.29,.13,'rail');
-  add(-2.17,8.72,6.29,.13,'rail');
+  // The shoulder camera looks over the waist-high guard rails at the T-head.
+  add(-5.28,10.08,.13,2.9,'rail').low=true;
+  add(-2.17,11.49,6.29,.13,'rail').low=true;
+  add(-2.17,8.72,6.29,.13,'rail').low=true;
   for(const side of [-1,1]){
     add(board.u+1.22*side,-board.z,.16,.16,'rail');
     add(ramp.u+side*ramp.width/2,-ramp.z-.26,.19,.19,'rail');
