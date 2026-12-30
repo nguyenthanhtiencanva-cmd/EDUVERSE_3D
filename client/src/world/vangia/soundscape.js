@@ -93,6 +93,14 @@ export function harborAudio(ctx,destination=ctx.destination) {
   const outboard=oscillator(marine,48,.105,'triangle');
   wash(marine,220,.73,.48,.46);
   wash(marine,1540,.83,.21,.74);
+  // Mount the passenger engine aft. The lower ferry rumble and launch propellers
+  // follow the actual velocity through departure, cruise and mooring.
+  const stern=source(0,0,0,10),diesel=gain(stern,0),wind=gain(main,0);
+  const fundamental=oscillator(diesel,42,.128,'triangle');
+  const firing=oscillator(diesel,88,.051);
+  wash(diesel,318,1.14,.54,.37);
+  wash(diesel,2090,.68,.25,.84);
+  wash(wind,876,.61,.41,2.4);
   const knock=gain(main,0);
   wash(knock,145,.8,.55,.17);
   let lastImpact=null;
@@ -159,13 +167,27 @@ export function harborAudio(ctx,destination=ctx.destination) {
     piston.frequency.setTargetAtTime(47+(island?.speed||0)*5.1,t,.07);
     marine.gain.setTargetAtTime(island?.mode==='boat'?.34+island.speed*.024:0,t,.095);
     outboard.frequency.setTargetAtTime(53+(island?.speed||0)*5.67,t,.115);
+    const ferry=island?.crossing==='ferry';
+    const running=island?.crossing&&!island.paused;
+    const vessel=running&&world.getObjectByName(ferry?'PhaTuyen':'CaNoTuyen');
+    const thrust=running?Math.min(1,island.speed/(ferry?19:32)):0;
+    if(vessel){
+      const d=ferry?5.94:4.14;
+      xyz(stern,'position',vessel.position.x-d*Math.sin(vessel.rotation.y),vessel.position.y+.51,
+        vessel.position.z-d*Math.cos(vessel.rotation.y),t);
+    }
+    const rpm=ferry?34+thrust*21:56+thrust*76;
+    fundamental.frequency.setTargetAtTime(rpm,t,.18);
+    firing.frequency.setTargetAtTime(rpm*(ferry?2.02:2.96),t,.14);
+    diesel.gain.setTargetAtTime(vessel?.31+.57*thrust:0,t,.13);
+    wind.gain.setTargetAtTime(thrust*(ferry?.43:.66),t,.37);
     if(island?.impact && island.impact!==lastImpact){
       lastImpact=island.impact;
       knock.gain.setValueAtTime(lastImpact.power,t);
       knock.gain.setTargetAtTime(0,t+.028,.046);
     }
     splash.gain.setTargetAtTime(island?.mode==='swim'?.67:0,t,.09);
-    if(island){night=island.night;walking=island.mode==='foot';}
+    if(island){night=island.night;walking=(island.mode==='foot'||island.steps)&&!island.paused;}
     const drive=!island&&x>1200?world.getObjectByName('ElectricDrive'):null;
     const speed=drive?.userData.speed??0;
     motor.gain.setTargetAtTime(Math.min(.84,speed*.09),t,.16);
@@ -214,11 +236,11 @@ export function harborAudio(ctx,destination=ctx.destination) {
     if(!player)return;
     const pos=player.position;
     const distance=Math.hypot(pos.x-previous.x,pos.z-previous.z);
-    if(walking && !speaking && distance<.8 && Math.abs(pos.y-previous.y)<.083){
+    if(walking && !speaking && distance<.8 && Math.abs(pos.y-previous.y)<(island?.steps?.41:.083)){
       stride+=distance;
-      if(stride>.86){
+      if(stride>(island?.steps?.46:.86)){
         xyz(stepPan,'position',pos.x+foot*.12,pos.y,pos.z,t);
-        step(t+.02,pos.z<0,player.name==='BeachVisitor');
+        step(t+.02,pos.z<0,player.name==='BeachVisitor'&&!island?.steps);
         stride=0;
       }
     } else stride=0;

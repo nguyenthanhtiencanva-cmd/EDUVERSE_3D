@@ -177,7 +177,7 @@ async function loadModel(name) {
   doc.materials = doc.materials.map(({ name }) => ({ name }));
   delete doc.images;
   delete doc.textures;
-  doc.extensionsRequired = doc.extensionsRequired.filter((ext) => ext !== 'EXT_texture_webp');
+  doc.extensionsRequired = (doc.extensionsRequired??[]).filter((ext) => ext !== 'EXT_texture_webp');
   globalThis.ProgressEvent ??= class { constructor(type, options) { Object.assign(this, { type }, options); } };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   return loader.parseAsync(JSON.stringify(doc), '');
@@ -808,4 +808,24 @@ test('Minh có đủ chuyển động, tiếp đất, chạm tay lái và quạt
   assert.ok(at('RightHand').y-at('LeftHand').y>.75);
   play('Tread');
   assert.ok(at('LeftHand').x-at('RightHand').x>.8);
+});
+
+test('Hành khách, lái tàu và người chơi ngồi cùng cao độ dù khung xương khác tỉ lệ',async()=>{
+  for(const name of ['player_minh','tourist_female','island_rider','resident_male','resident_female']){
+    const {scene,animations}=await loadModel(name);
+    const mixer=new AnimationMixer(scene);
+    const clip=animations.find(c=>c.name==='Sit');
+    const pose=seatPassenger(scene);
+    mixer.clipAction(clip??animations.find(c=>c.name==='Idle')).play();
+    const at=id=>scene.getObjectByName(id).getWorldPosition(new Vector3());
+    for(let j=0;j<16;j++){
+      mixer.update(1/24);
+      if(!clip)pose(1);
+      assert.ok(Math.abs(at('Hips').y-.605)<.036,name);
+      for(const side of ['Left','Right']){
+        assert.ok(at(side+'Leg').z-at(side+'UpLeg').z>.256,name);
+        assert.ok(at(side+'Foot').y>-.01&&at(side+'Foot').y<.24,name);
+      }
+    }
+  }
 });

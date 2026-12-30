@@ -19,7 +19,7 @@ const beach=beaches[1],east=beaches[0];
 import {BeachGrove,DirectionSigns} from './Roadside';
 import {PortScenes} from './PortScenes';
 import {muiNgoc} from './harbors';
-import {buildings,face} from './muiNgoc';
+import {buildings,face,groves,overLot,streetAt} from './muiNgoc';
 import {blocks,planters,mast,ramp,finish as portPaint} from './vanGia';
 import {terminals} from './harborTrip';
 import {villageHome,furnish} from './village';
@@ -365,17 +365,32 @@ export function Landscape({land,p,u,quality}){
       if(Math.abs(cx-cell(site.x))>2||Math.abs(cz-cell(site.z))>2)continue;
       // Interleaved low trees and taller crowns on the shoulders behind the docks.
       if(site===muiNgoc){
-        for(let i=0;i<670;i++){
-          const u=111*((i*.618034)%1)-45,z=22+((i*71)%1049)*.058;
-          if(z<face(u)+4||buildings.some(([x,b,w,d])=>Math.abs(x-u)<w/2+1.16&&Math.abs(b-z)<d/2+1.2))continue;
-          if(z<41&&u>0&&z<32)continue;
+        // Dense wooded hillside east of the road. Use a stable pattern so crowns
+        // do not change position as new terrain cells load.
+        for(let i=0;i<(quality==='low'?1150:1930);i++){
+          const u=202*((i*.618034)%1)-95,z=36+((i*71)%1999)*.085;
+          const setback=z-streetAt(u);
+          if(setback<6.6||z<face(u)+6)continue;
+          if(setback<29&&buildings.some(lot=>overLot(u,z,lot,1.61)))continue;
           const x=site.x+z,t=site.z-u;
-          if(land.height(x,t)>1.84)plant(i%6===0?'shrubs':i%4?'tree':'canopy',x,t,.91+.23*Math.sin(i*43),2.4*i);
+          const size=1.38+.41*Math.sin(i*43);
+          plant(i%9===0?'shrubs':i%8?'tree':'canopy',x,t,size,2.4*i);
         }
-        for(const [u,z] of [[9.9,30],[14.2,31.3],[21.9,29.8],[28.6,30.6],[1,30.4],[-4,29.7],[-6.6,21.4],[-15.5,23.9],[-30,28.5]])
-          plant('canopy',site.x+z,site.z-u,.78+.15*Math.sin(z*3),u);
-        for(const [u,z] of [[-23.2,27.5],[-22.8,30.1],[-7.6,14.1],[7.3,12],[21.9,8.1],[28.1,8.8],[-25.2,31.3],[14,20.74],[36,21]])
-          plant('canopy',site.x+z,site.z-u,.69+.13*Math.sin(z*2),u);
+        // Taper the forest around the ends of the built frontage, past the two
+        // road exits. Leave the open concrete yard and the shore path unobstructed.
+        for(let i=0;i<140;i++){
+          const north=i%2===0,angle=2.4*i;
+          const u=north?94+13*((i*.618034)%1):-74-14*((i*.618034)%1);
+          const z=face(u)+4+((i*31)%79);
+          if(z>streetAt(u)-10||buildings.some(lot=>overLot(u,z,lot,2)))continue;
+          plant(i%5?'tree':'canopy',site.x+z,site.z-u,1.18+.36*Math.sin(i*5.7),angle);
+        }
+        for(const [u,z,k] of groves)plant('canopy',site.x+z,site.z-u,k,u);
+        for(let j=0;j<96;j++){
+          const u=-68+j*1.67,z=streetAt(u)-(8.1+Math.sin(j*31)*1.03);
+          if(u> -26&&u<26||z<face(u)+2||buildings.some(lot=>overLot(u,z,lot,1.58)))continue;
+          plant(j%3?'shrubs':'canopy',site.x+z,site.z-u,1.09+.19*Math.sin(j),2*j);
+        }
         continue;
       }
       for(const [u,b] of planters){

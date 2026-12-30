@@ -20,8 +20,10 @@ import {flotation} from './marine';
 import {detailBuilder} from '../vangia/detailGeometry';
 import {offset,advance} from './journey';
 import {weather} from '../vangia/weather';
+import {muiNgoc,plazaY,berth} from './harbors';
 import {swell} from './surf';
-import {crossingView,gangwayPose,vesselPose} from './harborTrip';
+import {aboardPose} from './cabinMotion';
+import {crossings,crossingView,gangwayPose,vesselPose,scanTime} from './harborTrip';
 import {seatPassenger} from '../vangia/passengers';
 import {dronePose} from './coastLife';
 
@@ -103,7 +105,18 @@ export function Explorer({p,land,keys}){
   useLayoutEffect(()=>{
     if(minh)return outfit(dry.body,'pack');
   },[dry,minh]);
-  const sit=useMemo(()=>wet.actions.Sit?null:seatPassenger(wet.body),[wet]);
+  const sit=useMemo(()=>dry.actions.Sit?null:seatPassenger(dry.body),[dry]);
+  const cruiseGaze=useMemo(()=>shoreGaze(dry.body),[dry]);
+  const ticket=useRef(),gear=useRef(),bags=useRef([]);
+  useLayoutEffect(()=>{
+    const remove=outfit(dry.body,'vest');
+    gear.current=dry.body.getObjectByName('VanGia_vest');
+    bags.current=[];
+    dry.body.traverse(o=>{
+      if(o.visible&&/^(Bag_|VanGia_pack)/.test(o.name))bags.current.push(o);
+    });
+    return remove;
+  },[dry]);
   const gaze=useMemo(()=>shoreGaze(wet.body),[wet]);
   const feet=useMemo(()=>createAvatarMotion(wet.body),[wet]);
   const diningRig=useMemo(()=>reachRig(dry.body),[dry]);
@@ -118,29 +131,34 @@ export function Explorer({p,land,keys}){
   },[wet]);
   useLayoutEffect(()=>()=>geo.dispose(),[geo]);
   useFrame(({camera},elapsed)=>{
-    const delta=p.paused?0:Math.min(.18,elapsed);
+    const delta=p.paused||p.revealPort?0:Math.min(.18,elapsed);
     for(let t=delta;t>0;t-=1/60)advance(p,land,keys,Math.min(1/60,t),weather.wet);
     const motion=transferPose(p);
     const {x,z,yaw,facing}=motion||p;
     const {bike:b,mode,clock,seconds,speed}=p;
     const room=p.room=mode==='foot'&&!motion?doorstep(p,land):null;
     const passenger=mode==='passenger',boardingWalk=p.passage?.gangway;
-    const launch=passenger&&p.passage.kind==='cano'&&!boardingWalk;
+    const trip=p.passage,inside=trip?.inside;
+    const launch=passenger&&trip.kind==='cano';
+    const tide=clock.tide+swell(x,z,p,land);
+    const hull=passenger&&vesselPose(trip.kind,seconds,clock.tide+.64*(tide-clock.tide),speed);
+    const aboard=passenger&&!boardingWalk?aboardPose(trip,hull,p):null;
+    const link=(boardingWalk||inside)&&gangwayPose(p,hull,boardingWalk||{site:inside.route.site,boarding:inside.route.boarding,fraction:1});
     let view=passenger||p.view||room?.inside||room?.porch||!!p.cast||!!p.chat;
     const mounted=mode==='bike',swim=mode==='swim',depth=p.immersion;
     const boat=mode==='boat',seated=boat||mounted;
     const bob=boat?flotation(p.craft,p):null;
     const ride=motion?.ride??+seated;
-    const suited=launch||!!p.trip||(!p.meal&&(motion?.boat||((p.suit||boat||swim)&&!mounted)));
+    const suited=!!p.trip||(!p.meal&&(motion?.boat||((p.suit||boat||swim)&&!mounted)));
     dry.body.visible=!suited;wet.body.visible=suited;
     const {actions,mixer}=suited?wet:dry;
     const pitchBike=grade(land,b,b.yaw);
     bike.current.position.set(b.x,land.height(b.x,b.z)+.016,b.z);
     bike.current.rotation.set(pitchBike,b.yaw,b.lean,'YXZ');
-    Object.assign(bike.current.userData,{impact:p.impact,speed:p.trip?.speed??(seated&&!p.paused?Math.abs(speed):0),
+    Object.assign(bike.current.userData,{impact:p.impact,speed:p.paused?0:p.trip?.speed??(seated||passenger?Math.abs(speed):0),
+      crossing:passenger?trip.kind:null,steps:!!boardingWalk||!!aboard?.pace,paused:p.paused,
       night:clock.day<.3,shore:Math.max(0,(land.height(x,z)-clock.tide)*8),mode:p.trip?'boat':mode,submerged:p.immersion>.6});
     light.current.intensity=mounted?(1-clock.day)*135:0;
-    const tide=clock.tide+swell(x,z,p,land);
     const floor=room?floorAt(room.h,p,land):land.walkingHeight(x,z,clock.tide);
     const f=motion?.afloat??MathUtils.damp(p.blend??(swim?1:0),swim?1:0,8,delta);
     p.blend=f;
@@ -153,33 +171,43 @@ export function Explorer({p,land,keys}){
     }
     human.current.userData.swimming=swim;
     helmet.current.visible=ride>.48&&!motion?.boat&&!boat;
-    if(vest.current)vest.current.visible=launch||!!p.trip||(boat||!!motion?.boat)&&ride>.36;
+    if(gear.current)gear.current.visible=launch;
+    for(const bag of bags.current)bag.visible=!launch;
+    if(vest.current)vest.current.visible=!!p.trip||(boat||!!motion?.boat)&&ride>.36;
     const wading=mode==='foot'&&!motion&&!room?MathUtils.smoothstep(tide-floor,.06,.87):0;
     animateWater(wet,pose.current,f,Math.abs(speed),boat?-1:tide-floor,depth,seconds,delta,tide,ride);
     p.swimmer=suited&&!motion&&!seated&&!view&&(swim||wading>0)&&depth<.4?wet:null;
-    const moving=boardingWalk?1:passenger?0:motion?.walking??MathUtils.smoothstep(speed,.01,1.4);
+    const pace=boardingWalk?link.length/crossings[trip.kind].walk:aboard?.pace??0;
+    const moving=passenger?MathUtils.smoothstep(pace,0,.74):motion?.walking??MathUtils.smoothstep(speed,.01,1.4);
     const running=passenger?0:MathUtils.smoothstep(speed,2.63,4.64)*(1-wading);
     const age=p.meal?.age??0;
     const eat=MathUtils.smoothstep(age,0,.97)*(1-MathUtils.smoothstep(age,6.28,7.3));
     actions.Eat.paused=true;
     actions.Eat.time=actions.Eat.getClip().duration*(age/2.64%1);
     actions.Eat.setEffectiveWeight(eat);
-    const seatedWeight=launch&&actions.Sit?1:0;
+    const seatedWeight=actions.Sit?(aboard?.sit??0):0;
     actions.Sit?.setEffectiveWeight(seatedWeight);
     const walk=Math.max(0,1-ride-f-eat-seatedWeight);
     actions.Ride.setEffectiveWeight(ride);
     actions.Idle.setEffectiveWeight(walk*(1-moving));
-    actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(boardingWalk?1:1.27-.26*wading);
+    actions.Walk.setEffectiveWeight(walk*moving*(1-running)).setEffectiveTimeScale(passenger?MathUtils.clamp(pace/1.46,.74,1.63):1.27-.26*wading);
+    if(aboard?.stairs){
+      const clip=actions.Walk;
+      clip.time=(aboard.step*.5%1)*clip.getClip().duration;
+      clip.setEffectiveTimeScale(0);
+    }
     actions.Run.setEffectiveWeight(walk*running);
     if(knee.current){
       const {thigh,shin,arc}=knee.current;
       thigh.rotateX(arc*.65);shin.rotateX(-arc*.82);knee.current=null;
     }
     diningRig.restore();workRig.restore();
-    gaze.restore();
+    gaze.restore();cruiseGaze.restore();
     feet?.restore();
     mixer.update(delta);
-    if(launch)sit?.();
+    if(launch)sit?.(aboard?.sit??0);
+    if(passenger||trip?.check!=null||p.boarding)
+      cruiseGaze.look(seconds,delta,1-moving*.68,boardingWalk?-.24:passenger?.93*Math.sin(.48*seconds):-.49);
     const onSand=suited&&mode==='foot'&&!room&&!motion&&!p.meal&&!p.trip&&f<.015&&floor<2.3;
     if(onSand)feet?.update({dt:delta,groundAt:land.height,moving:speed>.12,runWeight:running,planted:speed<.12});
     else feet?.reset();
@@ -244,37 +272,91 @@ export function Explorer({p,land,keys}){
     for(const rope of ropes.current)rope.visible=false;
     if(p.meal)supper(p,land,human.current,dry.body,spoon.current,camera,aim,diningRig);
     if(p.trip)crewView(p,human.current,camera,aim,workRig,ropes.current);
-    bridge.current.visible=!!boardingWalk;
-    if(passenger){
-      // The back row of the launch and the open deck move with the hull.
-      const hull=vesselPose(p.passage.kind,seconds,clock.tide+.64*(tide-clock.tide),speed);
-      human.current.visible=true;
-      if(boardingWalk){
-        const link=gangwayPose(p,hull);
-        bridge.current.position.copy(link.shore);
-        bridge.current.rotation.set(link.slope,link.heading,0,'YXZ');
-        bridge.current.scale.z=link.length;
-        human.current.position.copy(link.feet);
-        human.current.rotation.set(0,link.yaw,0,'YXZ');
-        pose.current.position.set(0,minh?.018:.124,0);
-      }else{
-        human.current.position.set(x,hull.y,z);
-        human.current.rotation.set(hull.pitch,yaw,hull.roll,'YXZ');
-        pose.current.position.set(launch?.564:-.4,launch?.287:3.257,launch?-2.16:-2.7);
-      }
+    ticket.current.visible=trip?.check!=null;
+    if(ticket.current.visible){
+      const t=(seconds-trip.check)/scanTime;
+      const offer=Math.sin(t*Math.PI);
+      const target=ticket.current.position;
+      const {right,ahead}=trip.reader;
+      target.set(-.23-(right-.325)*offer,.93+offer*.235,.146+(ahead-.154)*offer);
+      human.current.localToWorld(target);
+      diningRig.reach(1,target);
+      ticket.current.rotation.set(-1.36*offer,facing,.14,'YXZ');
+      ticket.current.translateX(-.089);
+      // A short over-the-shoulder cut shows the paper touching the reader.
+      camera.position.set(x-1.31*cos-1.32*sin,floor+1.88,z+1.31*sin-1.32*cos);
+      aim.set(x-.24*cos+.27*sin,floor+1.21,z+.24*sin+.27*cos);
     }
+    bridge.current.visible=!!link;
+    if(link){
+      bridge.current.position.copy(link.shore);
+      bridge.current.rotation.set(link.slope,link.heading,0,'YXZ');
+      bridge.current.scale.z=link.length;
+    }
+    if(passenger){
+      human.current.visible=true;
+      human.current.position.copy(boardingWalk?link.feet:aboard.feet);
+      if(boardingWalk)human.current.rotation.set(0,link.yaw,0,'YXZ');
+      else{
+        const balance=1-.52*MathUtils.smoothstep(speed,1,11);
+        human.current.rotation.set(hull.pitch*balance,yaw,hull.roll*balance,'YXZ');
+        human.current.rotateY(aboard.yaw);
+      }
+      pose.current.position.set(0,moving*(minh?.018:female?.092:.124),0);
+      if(aboard?.sit&&!minh)for(let j=0;j<2;j++){
+        const wrist=dry.body.getObjectByName((j?'Right':'Left')+'Hand');
+        const rest=human.current.localToWorld(new Vector3(j?-.138:.138,female?.713:.664,.29));
+        const hand=wrist.getWorldPosition(new Vector3()).lerp(rest,aboard.sit);
+        diningRig.reach(j,hand);
+      }
+      if(aboard?.stairs){
+        const f=aboard.step%1;
+        const arc=(female?-.71:.71)*Math.sin(Math.PI*f);
+        const limb=Math.floor(aboard.step)%2?'Right':'Left';
+        const thigh=dry.body.getObjectByName(limb+'UpLeg'),shin=dry.body.getObjectByName(limb+'Leg');
+        thigh.rotateX(-arc*.65);shin.rotateX(arc*.82);
+        knee.current={thigh,shin,arc};
+        pose.current.rotation.x=inside.route.boarding?.12:.038;
+      }
+      if(boardingWalk||aboard?.stairs){
+        const point=new Vector3(-.45,.97,.22);
+        human.current.localToWorld(point);
+        diningRig.reach(1,point);
+      }
+    }else if(trip&&moving&&!minh)pose.current.position.y+=moving*(female?.092:.124);
     if(passenger||(p.scenic&&p.aerial)){
       const {eye,goal}=passenger?crossingView(p,camera.aspect):dronePose(p,seconds,camera.aspect);
       camera.position.set(eye.x,eye.y,eye.z);
       aim.set(goal.x,goal.y,goal.z);
     }
-    if(p.boarding)aim.y-=camera.aspect>1?.97:.65;
+    if(p.boarding&&(p.ticket||p.selection)&&Math.hypot(x-muiNgoc.x,z-muiNgoc.z)<9){
+      const narrow=camera.aspect<.85;
+      const eye=berth(muiNgoc,narrow?-1.46:-.74,narrow?-9.03:-7.99);
+      const goal=berth(muiNgoc,-2.66,-5.07);
+      camera.position.set(eye.x,plazaY+1.64,eye.z);
+      aim.set(goal.x,plazaY+(narrow?1.11:1.15),goal.z);
+      human.current.visible=false;
+    }else if(p.boarding)aim.y-=camera.aspect>1?.97:.65;
+    // Near-vertical views need enough depth precision to separate road paint,
+    // concrete and the terrain a few centimetres underneath it.
+    const clip=p.overview==='plan'?5:.08;
+    if(camera.near!==clip){
+      camera.near=clip;
+      camera.updateProjectionMatrix();
+    }
     camera.lookAt(aim);
   },-1);
   return <>
     {[0,1].map(i=><group key={i} ref={el=>ropes.current[i]=el}>
       <mesh position-z={.5}><boxGeometry args={[.023,.023,1]}/><meshStandardMaterial color="#e4a74d"/></mesh>
     </group>)}
+    <group ref={ticket} visible={false}>
+      <mesh><boxGeometry args={[.193,.092,.006]}/><meshStandardMaterial color="#fff1cf"/></mesh>
+      <mesh position-x={.061}><boxGeometry args={[.041,.094,.008]}/><meshStandardMaterial color="#05807d"/></mesh>
+      {[-.019,.016].map(y=><mesh key={y} position={[-.027,y,0]}>
+        <boxGeometry args={[.096,.012,.009]}/><meshStandardMaterial color="#265669"/>
+      </mesh>)}
+    </group>
     <group ref={spoon} visible={false}>
       <mesh position-z={.54}><boxGeometry args={[.014,.009,.86]}/><meshStandardMaterial color="#bd925a"/></mesh>
       <mesh position-z={1} scale={[.031,.014,.098]}><sphereGeometry args={[1,12,8]}/><meshStandardMaterial color="#ebe5ca"/></mesh>

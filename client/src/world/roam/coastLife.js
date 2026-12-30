@@ -1,4 +1,4 @@
-import {terminals,pierStart,harborView,photoView,quayView,peopleView} from './harborTrip.js';
+import {terminals,pierPlan,pierStart,harborView,photoView,quayView,peopleView} from './harborTrip.js';
 import {dongApron,wallInset} from './eastCoast.js';
 import {terrace,sites,beaches,dist,closest,port,route} from './island.js';
 import {pose,end} from './benHen.js';
@@ -167,7 +167,7 @@ export function startFlight(p,photo=false,overview=false){
   const site=flightSite(p);
   if(!p.scenic||!site)return;
   p.photoView=photo&&terminals.includes(site);
-  p.overview=!photo&&site===port?overview:false;
+  p.overview=!photo&&(site===port||site===muiNgoc&&overview==='plan')?overview:false;
   p.flightSite=site;
   p.flightStart=p.seconds;
   p.aerial=true;
@@ -175,6 +175,7 @@ export function startFlight(p,photo=false,overview=false){
 export function dronePose(p,seconds,aspect){
   if(p.photoView)return photoView(p.flightSite,aspect);
   const time=seconds-p.flightStart;
+  if(p.overview==='plan')return pierPlan(aspect);
   if(p.overview==='people')return peopleView(time,aspect);
   if(p.overview==='quay')return quayView(time,aspect);
   const drift=Math.sin(time*.084);
@@ -221,7 +222,7 @@ export function scenicView(p,enable){
 export function coastView(p,id,land){
   if(id==='khoi-hanh-mui-ngoc'){
     pierStart(p,'ben-mui-ngoc');
-    // Leave enough room between the camera and the waiting room.
+    // Start just inside the rail, with the ticket desk to the left.
     Object.assign(p,berth(muiNgoc,.14,-5.58),{boarding:true,view:false,pitch:.075});
     return;
   }
@@ -232,7 +233,8 @@ export function coastView(p,id,land){
   if(pierStart(p,id)){
     scenicView(p,true);
     p.pitch=.119;
-    if(id==='nguoi-van-gia')startFlight(p,false,'people');
+    if(id==='mat-bang-mui-ngoc')startFlight(p,false,'plan');
+    else if(id==='nguoi-van-gia')startFlight(p,false,'people');
     else if(id==='toan-canh-van-gia')startFlight(p,false,'quay');
     else if(id.startsWith('flycam-')||id.startsWith('anh-'))startFlight(p,id.startsWith('anh-'));
     return;

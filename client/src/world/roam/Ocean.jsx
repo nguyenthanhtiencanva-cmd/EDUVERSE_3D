@@ -17,9 +17,33 @@ const dawn=measured(harborColors.dawn);
 const rgbGLSL=rgb=>measured(rgb).toArray().map(v=>v.toFixed(5)).join(',');
 const wake=`
 uniform vec4 wakes[24];
+// Water coordinates in the moving hull's frame. z and w are velocity, not heading.
+uniform vec4 vessel;
+uniform float beam;
+vec3 bowWave(vec2 uv){
+  float speed=length(vessel.zw);
+  if(speed<.3)return vec3(0.);
+  vec2 local=uv-vessel.xy;
+  vec2 dir=vessel.zw/speed;
+  float trail=-dot(local,dir);
+  float across=abs(dot(local,vec2(dir.y,-dir.x)));
+  float bow=trail+beam*2.62;
+  if(bow<0.||trail>62.||across>25.)return vec3(0.);
+  float power=smoothstep(.3,beam>2.?12.:20.,speed);
+  float fade=power*(1.-smoothstep(7.,min(58.,11.+speed*1.7),bow));
+  float edge=across-beam*.71-bow*.286;
+  float width=.31+.036*bow;
+  float ridge=exp(-abs(edge)/width)*smoothstep(.0,1.45,bow);
+  float curl=sin(5.*edge-.63*bow+seconds*2.9);
+  float stern=trail-2.51*beam;
+  float prop=smoothstep(-1.,.6,stern)*(1.-smoothstep(.27,.96,across/(beam+max(0.,stern)*.094)));
+  float hollow=exp(-abs(edge+width*1.84)/width);
+  return vec3(.19*ridge-.074*hollow+.036*curl*prop,
+    ridge*(1.38+.42*curl)+1.41*prop+.32*hollow, .68*curl*(ridge+prop))*fade;
+}
 vec3 rippleField(vec2 x){
-  vec3 field=vec3(0.);
-  if(distance(cameraPosition.xz,x)>60.)return field;
+  if(distance(cameraPosition.xz,x)>79.)return vec3(0.);
+  vec3 field=bowWave(x);
   for(int i=0;i<24;i++){
     vec4 source=wakes[i];
     float age=seconds-source.z;
@@ -139,6 +163,11 @@ void main(){
   // Haze and unresolved ripples at aerial viewing distances.
   c=mix(c,vec3(.123,.185,.19)*light+sky*.13,.53*high*(1.-dusk));
   c=mix(c,coastalSky(normalize(vec3(view.x,.001,view.z))),high*smoothstep(116.,335.,d));
+  // Slower, greyer water along the west-facing quay at Mũi Ngọc.
+  float mainland=1.-smoothstep(123.,206.,distance(uv,vec2(${muiNgoc.x},${muiNgoc.z})));
+  float glitter=smoothstep(.42,.61,chop.x*.43+chop.y*.21+.17*n.x+.15);
+  vec3 bay=vec3(.086,.145,.131)*(.82+.28*chop.y+.29*glitter)*light;
+  c=mix(c,bay,mainland*(.17+.61*high)*(1.-.66*f));
   vec2 flow=uv+shoreDir*(.25*sin(phase)-.15*cos(phase));
   float lace=texture2D(grain,flow*.37+seconds*.036).b;
   float speckle=texture2D(grain,uv*.14-seconds*.077).a;
@@ -182,6 +211,7 @@ export function Ocean({p,u,quality,land}){
   const shore=useMemo(()=>shoreField(land),[land]);
   useLayoutEffect(()=>()=>shore.dispose(),[shore]);
   const fields=useMemo(()=>({ ...u,...shore.uniforms,...mirror.uniforms,
+    vessel:{value:new Vector4()},beam:{value:0},
     guestCount:{value:0},guests:{value:Array.from({length:5},()=>new Vector4())},
     wakes:{value:Array.from({length:24},()=>new Vector4(0,0,0,0))}}),[u,mirror,shore]);
   const sun=useRef(),sky=useRef(),water=useRef(),fill=useRef(),rain=useRef();
@@ -192,6 +222,9 @@ export function Ocean({p,u,quality,land}){
     shore.update(p);
     const {day,dusk,tide,phase}=p.clock;
     const below=camera.position.y<tide-.06;
+    const speed=p.mode==='passenger'?p.speed:0;
+    fields.vessel.value.set(p.x,p.z,speed*Math.sin(p.yaw),speed*Math.cos(p.yaw));
+    fields.beam.value=p.passage?.kind==='ferry'?2.28:1.15;
     fields.guestCount.value=p.bathers?.length??0;
     p.bathers?.forEach((g,i)=>fields.guests.value[i].set(g.x,g.z,.32+.6*g.speed,g.swim?1.41:.81));
     p.wakes.forEach((w,i)=>fields.wakes.value[i].set(w.x,w.z,w.time,w.strength));
@@ -212,8 +245,19 @@ export function Ocean({p,u,quality,land}){
     fill.current.color.lerp(u.glow.value,.32*dusk*day);
     fill.current.intensity+=.19*dusk;
     u.zenith.value.multiplyScalar(1-.12*islandSun);
-    target.position.set(Math.round(p.x),p.aerial?(p.flightSite?.kind==='lighthouse'?15:1):Math.round(camera.position.y),Math.round(p.z));
-    sun.current.position.copy(target.position).addScaledVector(u.sunDir.value,94);
+    // Frame the whole quay in the shadow map while the drone is above Mũi Ngọc.
+    // On foot the smaller shadow frustum preserves detail on faces and railings.
+    const across=p.aerial&&!p.photoView&&p.flightSite===muiNgoc;
+    const shadow=sun.current.shadow.camera,extent=across?106:21;
+    if(shadow.right!==extent){
+      Object.assign(shadow,{left:-extent,right:extent,bottom:-extent,top:extent,far:across?336:170});
+      sun.current.shadow.bias=across?-.00084:-.00014;
+      sun.current.shadow.normalBias=across?.055:.018;
+      shadow.updateProjectionMatrix();
+    }
+    if(across)target.position.set(muiNgoc.x+41,2,muiNgoc.z);
+    else target.position.set(Math.round(p.x),p.aerial?(p.flightSite?.kind==='lighthouse'?15:1):Math.round(camera.position.y),Math.round(p.z));
+    sun.current.position.copy(target.position).addScaledVector(u.sunDir.value,across?164:94);
     sun.current.intensity=(.69+day*2.65)*(1-weather.cloud*.81);
     water.current.position.set(p.x,tide,p.z);
     sky.current.visible=!below;rain.current.visible=!below&&!p.room?.inside&&!p.room?.porch;
@@ -221,8 +265,9 @@ export function Ocean({p,u,quality,land}){
     scene.background.copy(color);
     if(below)scene.background.multiplyScalar(.32+.68*day);
     scene.fog.color.copy(scene.background);
-    scene.fog.near=below?.9:41;
-    scene.fog.far=below?18:310-weather.cloud*118;
+    const plan=p.overview==='plan';
+    scene.fog.near=below?.9:plan?188:41;
+    scene.fog.far=below?18:plan?464:310-weather.cloud*118;
   });
   return <>
     <color attach="background" args={['#accce1']}/><fog attach="fog" args={['#accce1',45,300]}/>

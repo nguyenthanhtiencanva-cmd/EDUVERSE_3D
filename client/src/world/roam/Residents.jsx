@@ -14,7 +14,8 @@ import {lipMotion} from '../vangia/PortAudio';
 import {market,cafe,nightMarket,nightOpen} from './islandLife';
 import {dist} from './island';
 import {terminals} from './harborTrip';
-import {waitingPassenger,muiNgoc} from './harbors';
+import {forecourtWalks} from './muiNgoc';
+import {berth,waitingPassenger,muiNgoc} from './harbors';
 import {yard,routine,floorAt} from './household';
 import {identityFor,portraits,templeLocks} from './portrait';
 import {flotation} from './marine';
@@ -103,10 +104,23 @@ export function Residents({land,p,quality}){
       const actor=refs.current[i],shop=[market,cafe,nightMarket][i];
       const h=shop?(dist(p,shop)<68&&(shop!==nightMarket||nightOpen(p))?shop:null):batch[i%2][Math.floor(i/2)-2]?.h;
       const sorting=dock===muiNgoc&&p.clock.hour>=4.5&&p.clock.hour<18.5&&weather.rain<.74;
+      if(dock===muiNgoc&&i<forecourtWalks.length){
+        const [u,z,v,b]=forecourtWalks[i];
+        const phase=p.seconds*(.091+i*.007)+2.24*i;
+        const f=.5-.5*Math.cos(phase);
+        const q=berth(dock,u+(v-u)*f,-z-(b-z)*f);
+        const walking=Math.abs(Math.sin(phase))>.18;
+        const yaw=Math.atan2(b-z,u-v)+(Math.sin(phase)<0?Math.PI:0);
+        actor.visible=dist(p,q)>.78;
+        actor.position.set(q.x,land.walkingHeight(q.x,q.z,p.clock.tide)+.019,q.z);
+        actor.rotation.set(0,actor.rotation.y+turn(actor.rotation.y,yaw)*(1-Math.exp(-dt*5)),0);
+        pose({clip:walking?'Walk':'Idle',walking,pace:.67+.33*Math.abs(Math.sin(phase))},dt,false,dist(p,q)<5,null,elapsed.current);
+        return;
+      }
       if(dock&&i>=4&&i<(sorting?14:10)){
         const id=sorting&&pool.length===10&&i<7?i+2:i-4;
         const guest=waitingPassenger(dock,id,p.seconds,p.clock.tide);
-        actor.visible=dist(guest,p)>.72;
+        actor.visible=dist(guest,p)>.72||dock===muiNgoc&&id===4;
         actor.position.set(guest.x,guest.y+.02,guest.z);
         actor.rotation.set(0,actor.rotation.y+turn(actor.rotation.y,guest.yaw)*(1-Math.exp(-dt*5)),0);
         pose(guest,dt,false,dist(guest,p)<4,null,elapsed.current);

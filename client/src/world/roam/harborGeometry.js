@@ -1,6 +1,7 @@
 import paint2026 from '../../education/mui-ngoc-observations.json' with {type:'json'};
 import {Color} from 'three';
 import {detailBuilder} from '../vangia/detailGeometry.js';
+import {staircase} from './cabinMotion.js';
 import {quayY,plazaY,colors,fenders} from './harbors.js';
 
 const paint=(rgb,k=1)=>new Color(...rgb.map(v=>Math.min(1,k*v/255))).convertSRGBToLinear();
@@ -164,6 +165,21 @@ export function mainlandApron(ground=()=>0){
       if(i<2)for(let k=1;k<4;k++)rod([x,plazaY+.46*k,4.8],[x+d*.64,plazaY+.46*k,4.8],.018,iron);
     }
   }
+  // Ticket window on the tiled apron. Leave the centre clear to the gangway.
+  const desk=-2.68;
+  box(desk,plazaY+.48,5.59,1.92,.94,.5,green);
+  for(let i=0;i<16;i++)box(desk-.9+i*.12,plazaY+.49,5.849,.103,.78,.033,'#287570');
+  box(desk,plazaY+.996,5.59,2,.076,.61,'#c59663');
+  box(desk-.54,plazaY+1.092,5.58,.47,.14,.31,'#dadbd3');
+  box(desk-.54,plazaY+1.159,5.69,.31,.025,.069,tar);
+  for(let i=0;i<4;i++)box(desk+.47,plazaY+1.05+i*.024,5.71,.24,.016,.14,i%2?lime:'#ecb43a');
+  for(const x of [desk-.91,desk+.91])rod([x,plazaY,5.5],[x,plazaY+2.54,5.5],.046,green);
+  for(let j=0;j<13;j++){
+    const x=desk+(j-6)*.182,c=j%2?'#f7e7bf':'#cd5d31';
+    box(x,plazaY+2.59,5.11,.182,.068,2.05,c);
+    box(x,plazaY+2.511,6.11,.182,.136,.061,c);
+  }
+  box(desk,plazaY+2.16,5.55,1.68,.63,.08,green);
   return g.finish();
 }
 
@@ -191,12 +207,12 @@ export function floatingDeck(){
     rod([x,0,-8.75],[x,2.77,-8.75],.042,rust);
     cleat(g,x,0,-6.32);
   }
-  for(const x of [-7.44,-5,-3.4,.28,3.8,5.56]){
+  for(const x of [-7.44,-5,-3.4,.29,3.54,5.56]){
     tire(g,x,-.29,-9.084,Math.PI,.314);
     cleat(g,x,0,-8.87);
   }
   mooringLine(g,-6.84,0,-6.64);
-  for(const [x,dx] of [[-7.9,-3.5],[.17,4.44]])rail(g,x,-8.9,dx,-8.9,0);
+  for(const [x,dx] of [[-7.9,-3.5],[.23,3.56]])rail(g,x,-8.9,dx,-8.9,0);
   return g.finish();
 }
 
@@ -223,10 +239,10 @@ export function waitingRoom(mainland){
   }
   for(const z of [-2.73,2.31]){
     const d=w+.48;
-    quad([-d,eave,z],[d,eave,z],[d,eave+1.12,.13],[-d,eave+1.12,.13],mainland?'#326a86':red);
+    quad([-d,eave,z],[d,eave,z],[d,eave+1.12,.13],[-d,eave+1.12,.13],mainland?'#8da58a':red);
     for(let i=0;i<=64;i++){
       const x=(i/32-1)*d;
-      rod([x,eave,z],[x,eave+1.12,.13],.022,mainland?'#508798':'#c4724f',.022,4);
+      rod([x,eave,z],[x,eave+1.12,.13],.022,mainland?'#a8b999':'#c4724f',.022,4);
     }
   }
   box(0,3.03,-.11,w*2+.98,.26,5.09,lime);
@@ -269,27 +285,27 @@ export function coaster(){
 
 // Enclosed GRP launch with rear boarding, lifejackets on the seats and twin outboards.
 export function expressBoat(){
-  const {quad,box,rod,finish}=detailBuilder();
+  const {quad,box,rod,tri,finish}=detailBuilder();
   const ribs=[[-3.83,1.09,0],[-2.8,1.21,0],[.8,1.23,.033],[2.19,1.12,.12],[3.4,.67,.29],[4.18,.045,.49]];
   for(const sign of [-1,1]){
     function ring([z,w,r]){
       const x=sign*w;
       return [[0,-.61+r,z],[x*.86,-.22+r,z],[x,.12+r,z],[x,.59+r,z],[x,.66+r,z],
-        [x,.77+r,z],[x*.93,.83+r,z],[x*.88,.44+r,z],[0,.44+r,z]];
+        [x,.77+r,z],[x*.93,.83+r,z],[x*.88,.44+r*.18,z],[0,.44+r*.18,z]];
     }
     for(let i=1;i<ribs.length;i++){
       const a=ring(ribs[i-1]),b=ring(ribs[i]);
       [iron,red,new Color(paint2026.launch).lerp(new Color('#ffc347'),.84),blue,tar,lime,lime,'#aba89b'].forEach((t,j)=>quad(a[j],a[j+1],b[j+1],b[j],t));
     }
-    const pt=(y,z)=>[sign*(1.13-.141*(y-.82)),y,z];
+    const pt=(y,z)=>[sign*(1.13-.095*(y-.82)),y,z];
     // Offset doorways line up with the pontoon in either direction.
     const frames=[[-2.81,-2.66],[-1.61,-1.52],[-.49,-.45],[.28,.28],[1.72,1.04]];
     const door=sign>0?1:3;
     for(const [i,[z,top]] of frames.entries()){
-      rod(pt(.78,z),pt(2.1,top),.069,lime);
+      rod(pt(.78,z),pt(2.46,top),.069,lime);
       if(i===door||i===frames.length-1)continue;
       const [next,roof]=frames[i+1];
-      quad(pt(.81,z),pt(.81,next),pt(2.05,roof),pt(2.05,top),glass);
+      quad(pt(.81,z),pt(.81,next),pt(2.43,roof),pt(2.43,top),glass);
       rod(pt(1,z),pt(1,next),.033,steel);
     }
     box(sign*1.19,.811,sign>0?-1.08:.71,.4,.097,.92,tar);
@@ -298,9 +314,9 @@ export function expressBoat(){
     for(let i=0;i<4;i++){
       if(sign>0&&i===1||sign<0&&i===3)continue;
       const z=-2.22+i*.83;
-      box(sign*.564,.69,z,.69,.19,.53,'#ce7532');
-      box(sign*.564,1.02,z-.22,.674,.64,.146,'#f17627');
-      box(sign*.564,1.02,z-.14,.68,.082,.026,'#643922');
+      box(sign*.585,.69,z,.607,.19,.53,'#ce7532');
+      box(sign*.585,1.02,z-.22,.607,.64,.146,'#f17627');
+      box(sign*.585,1.02,z-.14,.612,.082,.026,'#643922');
     }
     buoy({rod},sign*1.196,1.48,-2.19,sign);
     for(const z of [1.91,2.44,2.94,3.44]){
@@ -313,17 +329,44 @@ export function expressBoat(){
     rod([sign*.99,.72,-3.7],[sign*.96,1.03,-3.32],.027,steel);
   }
   box(0,.21,-3.8,2.17,1.02,.09,lime);
-  quad([-1.1,.79,1.76],[1.1,.79,1.76],[.98,2.06,1.09],[-.98,2.06,1.09],glass);
-  for(const x of [-1,0,1])rod([x*1.11,.76,1.76],[x*.99,2.1,1.09],.056,lime);
-  box(0,2.13,-.82,2.16,.166,4.28,'#f6c151');
-  box(0,2.22,-.82,1.91,.064,4.02,'#f8f6ec');
-  for(const x of [-.93,.93]){
-    rod([x,2.24,-2.84],[x,2.24,.95],.039,steel);
-    rod([x,2.23,.9],[x,2.41,1.46],.03,steel);
+  // Non-slip aisle, a centre opening in the windscreen and two transom steps.
+  box(0,.453,-.61,.526,.026,3.32,'#697775');
+  for(const s of [-1,1]){
+    for(let i=0;i<2;i++){
+      const y=.597+i*.17,z=s*(2.42+i*.476);
+      box(0,y,z,1.64,.33,.49,'#859394');
+      box(0,y+.174,z,1.63,.026,.45,tar);
+      box(0,y+.19,z-.194*s,1.58,.014,.038,'#efa633');
+    }
+    const z=s===1?-1.08:.71;
+    box(s*.799,.565,z,.45,.205,.73,steel);
+    box(s*.799,.673,z,.44,.016,.71,tar);
+    quad([s*1.1,.79,1.76],[s*.36,.79,1.76],[s*.36,2.44,1.09],[s*.98,2.44,1.09],glass);
+    for(const x of [.36,1])rod([s*x*1.11,.76,1.76],[s*x*.99,2.45,1.09],.045,lime);
+    rod([s*.93,2.6,-2.84],[s*.93,2.6,.95],.039,steel);
+    rod([s*.93,2.58,.9],[s*.93,2.76,1.46],.03,steel);
+    for(const post of [-2.7,-.55,1])rod([s*.84,2.34,post],[s*.84,2.4,post],.021,steel);
+    rod([s*.84,2.34,-2.7],[s*.84,2.34,1],.021,steel);
+    box(s*.97,2.54,.83,.14,.115,.18,s>0?'#e7372b':'#36a879');
   }
-  box(0,2.31,.74,.71,.13,.49,lime);
-  rod([0,2.34,.74],[0,2.94,.74],.036,steel,.019);
-  box(.18,2.77,.74,.37,.22,.023,'#cd2821');
+  for(let j=0;j<14;j++){
+    const spoke=i=>[.585+.157*Math.sin(i*Math.PI/7),1.172+.157*Math.cos(i*Math.PI/7),.712];
+    rod(spoke(j),spoke(j+1),.016,tar);
+    if(j%5===0)rod(spoke(j),[.585,1.172,.758],.013,steel);
+  }
+  rod([.585,1.172,.75],[.677,1.141,1.05],.041,tar);
+  box(.71,1.014,1.12,.56,.85,.36,'#345660');
+  box(.71,1.458,1.13,.56,.054,.4,'#233136');
+  box(.71,1.49,1.11,.24,.03,.17,'#8cc6cc');
+  box(0,2.49,-.82,2.16,.166,4.28,'#f6c151');
+  box(0,2.58,-.82,1.91,.064,4.02,'#f8f6ec');
+  box(0,2.67,.74,.71,.13,.49,lime);
+  rod([0,2.7,.74],[0,3.3,.74],.036,steel,.019);
+  box(.18,3.13,.74,.37,.22,.023,'#cd2821');
+  for(let i=0;i<10;i++){
+    const star=j=>[.18+(j%2?.025:.074)*Math.sin(j*Math.PI/5),3.13+(j%2?.025:.074)*Math.cos(j*Math.PI/5),.754];
+    tri([.18,3.13,.754],star(i),star(i+1),'#ffdc4c');
+  }
   return finish();
 }
 
@@ -354,45 +397,49 @@ export function passengerFerry(){
       box(side*1.063,1.48,s*6.51,.92,1.12,.12,hull);
       for(let i=0;i<4;i++)box(side*(.72+i*.222),1.51,s*6.58,.078,1.04,.045,i%2?orange:iron);
     }
-    // Ventilated lower salon and staircase to the aft observation deck.
-    for(let i=0;i<8;i++){
-      const z=-3.81+i*.96;
-      box(s*1.803,2.27,z,.036,.94,.84,glass);
+    // Lower saloon, and a continuous passage to port of the wheelhouse.
+    for(let i=0;i<6;i++){
+      const z=-2.5+i;
+      box(s*1.804,2.27,z,.036,.94,.86,glass);
       box(s*1.831,2.26,z,.021,.051,.88,steel);
-      box(s*1.89,1.62,z,.09,.086,.98,hull);
+      box(s*1.89,1.62,z,.09,.086,1.02,hull);
     }
-    rail(g,s*2,-4.68,s*2,3.63,3.24);
-    buoy(g,s*2.08,3.76,-3.12,s);
-    buoy(g,s*2.08,3.76,1.47,s);
+    rail(g,s*2,-3.19,s*2,3.19,3.24);
+    for(const z of [-2.72,2.72])buoy(g,s*2.08,3.76,z,s);
     for(const z of [-2.23,-1.55,-.87,-.19]){
       box(s*1.53,3.64,z,.65,.13,.62,deck);
       box(s*1.83,3.89,z,.094,.53,.62,hull);
       box(s*1.46,3.44,z,.085,.42,.074,steel);
     }
-    // Bridge windows, navigation lamps and roof supports.
-    box(s*1.548,4.52,2.1,.03,.83,1.91,glass);
-    box(s*1.57,4.51,2.12,.05,.94,.075,white);
-    box(s*1.6,5.21,2.94,.21,.17,.29,s>0?'#ce3828':'#219f63');
-    for(const z of [-3.73,-2.25,-.84]){
-      rod([s*1.94,1,z],[s*1.94,3.17,z],.047,white);
+    for(const z of [-2.87,-.84,2.87])rod([s*1.94,1,z],[s*1.94,3.17,z],.047,white);
+    const {low,high,count,start,end}=staircase;
+    const dz=(start-end)/count;
+    for(let i=0;i<count;i++){
+      const y=low+(high-low)*(i+1)/count,z=s*(start-dz*(i+.5));
+      box(0,y-.114,z,1.1,.228,dz+.006,white);
+      box(0,y-.023,z,1.11,.047,dz+.008,steel);
+      box(0,y+.003,z+s*dz*.4,1.11,.012,.039,'#ffbc43');
     }
+    for(const sign of [-1,1]){
+      const x=sign*.57;
+      rail(g,x,s*start,x,s*end,low+.06,high);
+      rail(g,x,s*end,sign*2,s*end,high);
+      rod([x,low+.99,s*start],[x,high+.93,s*end],.045,orange);
+      box(sign*1.15,2.19,s*3.095,.86,.88,.04,glass);
+    }
+    const cx=.855;
+    box(cx+s*.875,4.52,1.82,.04,.83,1.98,glass);
+    box(cx+s*.9,4.51,1.82,.05,.94,.075,white);
+    box(cx+s*.91,5.21,2.66,.21,.17,.29,s>0?'#ce3828':'#219f63');
+    for(const x of [-.4,.4])box(cx+x,4.5,1.82+s*1.09,.71,.83,.045,glass);
   }
-  box(0,2.03,-.48,3.59,2.19,7.88,white);
-  for(const s of [-1,1]){
-    const z=-.48+s*3.95;
-    for(const x of [-1.24,1.24])box(x,2.24,z,.84,.88,.036,glass);
-    box(0,1.92,z,1.03,1.94,.043,hull);
-    box(0,2.33,z+s*.031,.73,.72,.036,glass);
-    for(const x of [-1,.12,1.24])box(x,4.5,2.11+s*1.18,.83,.83,.045,glass);
-  }
-  for(let i=0;i<11;i++)box(-1.89,1.02+i*.205,-6.03+i*.213,.53,.12,.255,steel);
-  box(0,3.13,-.5,4.35,.205,8.7,hull);
-  box(0,3.24,-.5,4.19,.026,8.58,deck);
-  rail(g,-1.52,-4.65,1.98,-4.65,3.24);
-  rail(g,-1.99,3.65,1.99,3.65,3.24);
-  box(0,4.17,2.11,3.08,1.84,2.34,white);
-  box(0,5.14,2.11,3.48,.17,2.73,hull);
-  box(0,5.24,2.11,3.37,.052,2.66,white);
+  box(0,2.03,0,3.59,2.19,6.15,white);
+  box(0,3.13,0,4.35,.205,6.5,hull);
+  box(0,3.24,0,4.19,.026,6.5,deck);
+  for(let i=-15;i<=15;i++)box(0,3.254,i*.21,4.16,.003,.009,'#896749');
+  box(.855,4.17,1.82,1.73,1.84,2.16,white);
+  box(.855,5.14,1.82,2,.17,2.42,hull);
+  box(.855,5.24,1.82,1.94,.052,2.36,white);
   rod([0,5.24,2],[0,6.98,2],.067,steel,.036);
   rod([-.68,6.02,2],[.68,6.02,2],.048,steel);
   box(0,5.62,2.74,1.1,.16,.28,white);

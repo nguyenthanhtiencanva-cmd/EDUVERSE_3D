@@ -1,6 +1,7 @@
 import {Color} from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {detailBuilder} from '../vangia/detailGeometry.js';
-import {buildings,loads,walls,yardY as y,face,slipHeight} from './muiNgoc.js';
+import {buildings,loads,walls,yardY as y,face,slipHeight,rim,street,streetAt,roadScale,dividers} from './muiNgoc.js';
 import swatch from '../../education/mui-ngoc-observations.json' with {type:'json'};
 
 const lime='#e6e1d0',smoke='#30454b',dark='#232c2c',iron='#87918f',ruby='#b63629';
@@ -29,18 +30,19 @@ function promenade({box,rod,quad}){
       rod(point(j/n,-.04),p,.025,'#525c58',.028,4);
     }
   }
-  // Fill from the top edge of the quay to the road, leaving the passenger stairs clear.
+  // The passenger forecourt opens into a second apron to the south-east.
+  // Cut the strips at every corner so they follow the same curve as the wall.
   const start=u=>u>=-10.6&&u< -7.2?11:u>=-7.2&&u<7.2?13.4:
     u>=35&&u<48?face(u)+1.45:face(u)+.35;
-  for(let i=-22;i<53;i++){
-    const split=[i,...[-10.6,-7.2,7.2].filter(k=>k>i&&k<i+1),i+1];
-    for(let k=1;k<split.length;k++){
-      const a=split[k-1],b=split[k],d=start(a+.0001),e=start(b-.0001);
-      const back=Math.max(i<0?30.5:21.2,d+2.9,e+2.9);
-      const tone=i>=35&&i<48?tint(swatch.sand,iron,.34):'#baafa0';
-      quad([a,y-.011,d],[a,y-.011,back],[b,y-.011,back],[b,y-.011,e],tone);
-      if(i%4===0)rod([a,y-.012,d],[a,y-.012,back],.012,'#796f66',.012,4);
-    }
+  const cuts=[...new Set([-84,-10.6,-7.2,7.2,35,48,92,...rim.map(([x])=>x),
+    ...Array.from({length:45},(_,i)=>4*i-84)])].filter(v=>v>=-84&&v<=92).sort((a,b)=>a-b);
+  const back=u=>streetAt(u)+6;
+  for(let i=1;i<cuts.length;i++){
+    const a=cuts[i-1],b=cuts[i],d=start(a+.0001),e=start(b-.0001);
+    const tone=a>=35&&a<48?tint(swatch.sand,iron,.34):a<-52?'#c7b287':
+      a>=34?'#a09d90':tint('#c6b8a6','#b7b19f',.47+.21*Math.sin(i*2));
+    quad([a,y-.011,d],[a,y-.011,back(a)],[b,y-.011,back(b)],[b,y-.011,e],tone);
+    if(a<32)quad([a,y-.009,d],[a,y-.009,back(a)],[a+.019,y-.009,back(a)],[a+.019,y-.009,d],'#95897c');
   }
   // Slipway under the unloading area.
   for(const [u,v] of [[35,41],[41,48]]){
@@ -60,20 +62,31 @@ function promenade({box,rod,quad}){
     rod([x,y,z],[x,y+.36,z],.097,dark,.093,8);
     rod([x-.15,y+.27,z],[x+.15,y+.27,z],.064,iron);
   }
-  box(22,y-.043,17.8,56,.088,4.86,'#9d9e96');
-  for(const z of [15.38,20.22])box(22,y+.02,z,56,.092,.19,lime);
-  for(let i=-5;i<50;i+=5){
-    box(i,y+.003,17.8,.03,.022,4.7,'#666960');
-    for(const z of [16,19.6])box(i+.43,y+.007,z,.71,.019,.06,'#d2ccb4');
-  }
-  for(const u of [-7.1,7.94,22.1,34.56,49.7]){
-    const h=y+5.64;
-    rod([u,y,15],[u,h,15],.092,iron,.048);
-    for(const side of [-1,1]){
-      rod([u,h-.58,15],[u,h+.09,15+side*.58],.042,iron);
-      box(u,h+.09,15+side*.86,.29,.16,.75,'#787e7d');
-      box(u,h,15+side*.86,.235,.044,.62,'#fff5ca');
+  // A concrete road with a narrow shoulder, curved through the opening in the trees.
+  const edge=(u,z,d,h)=>[u,y+h,z+d*roadScale(u)];
+  for(let i=1;i<street.length;i++){
+    const [a,b]=street[i-1],[c,d]=street[i];
+    const line=(lo,hi,height,paint)=>quad(edge(a,b,lo,height),edge(c,d,lo,height),
+      edge(c,d,hi,height),edge(a,b,hi,height),paint);
+    line(-4.84,4.84,.002,'#a49784');
+    line(-3.72,3.72,.016,'#88877e');
+    line(3.53,3.72,.028,'#b8b6ad');
+    if(a>18||c< -12)line(-3.72,-3.52,.028,'#c0beb3');
+    if(i%2===0){
+      const [u,,z]=edge(a,b,4.48,0);
+      rod([u,y,z],[u,y+6.31,z],.124,iron,.061);
+      rod([u,y+5.91,z],[u,y+6.54,z-1.46],.041,iron);
+      box(u,y+6.54,z-1.64,.38,.165,.87,'#596363');
+      box(u,y+6.46,z-1.64,.31,.038,.71,'#fff3c1');
     }
+  }
+  // Low boundary of the second court, broken at the entrance and pedestrian paths.
+  for(const [[a,b],[c,d]] of dividers){
+    for(let i=0;i<6;i++){
+      const t=i/6;
+      box(a+(c-a)*t,y+.49,b+(d-b)*t,.25,1,.25,lime);
+    }
+    for(const h of [.18,.81])rod([a,y+h,b],[c,y+h,d],h>.5?.062:.18,iron,undefined,4);
   }
 }
 
@@ -84,7 +97,8 @@ function streetHouse({quad,box,rod,tri},[x,z,w,d,floors,finish],i){
   box(x,(y+h)/2-.49,z,w,h-y+.98,d,wall);
   box(x,y+.09,z,w+.06,.48,d+.06,'#7e8983');
   box(x,h-.021,z,w+.43,.2,d+.41,lime);
-  const paint=tile?i%2?'#b34737':'#923d36':i%3?roof:tint(swatch.tin,iron,.59);
+  const paint=tile?i%2?'#af5844':'#9e4c38':finish==='green'?'#8faca0':finish==='flat'?'#a6a398':
+    ['#546671','#637c86','#637884','#465968','#698a91'][i%5];
   if(station){
     // Two-storey landmark on the edge of the paved yard, not the passenger shelter.
     box(x,h+.32,z,w+.04,.54,d,'#d9c495');
@@ -108,7 +122,42 @@ function streetHouse({quad,box,rod,tri},[x,z,w,d,floors,finish],i){
     quad([x,h+3.4,z],[x-1.43,h+3.13,z+.19],[x-1.43,h+2.26,z+.19],[x,h+2.54,z],ruby);
     return;
   }
-  const peak=h+(tile?1.47:.67);
+  const peak=h+(tile?1.47:finish==='flat'?.14:.67);
+  if(i>6&&i<buildings.length-6){
+    // Secondary frontages share a lighter mesh with hipped, flat or corrugated roofs.
+    const inset=tile?1.82:0;
+    for(const side of [-1,1]){
+      const edge=z+side*(d/2+.28),end=x+side*(w/2+.16);
+      quad([a-.16,h+.11,edge],[b+.16,h+.11,edge],[b+.16-inset,peak,z],[a-.16+inset,peak,z],paint);
+      tri([end,h+.11,f-.28],[end,h+.11,z+d/2+.28],[end-side*inset,peak,z],paint);
+      for(let k=0;k<floors;k++)box(x+side*w*.276,y+k*2.94+1.64,f-.031,1.4,1.37,.065,smoke);
+      box(end-side*.14,h-1.47,z,.06,1.3,1.5,smoke);
+    }
+    box(x,y+1.22,f-.03,1.79,2.48,.085,'#43636a');
+    if(floors>1){
+      box(x,y+2.97,f-.49,w,.17,1.07,lime);
+      box(x,y+3.36,f-1,w,.62,.072,iron);
+    }else quad([a,y+2.67,f],[b,y+2.67,f],[b,y+2.41,f-1.29],[a,y+2.41,f-1.29],paint);
+    if(finish==='flat'){
+      // Shallow parapets, stair enclosure and cylindrical rooftop water storage.
+      for(const s of [-1,1]){
+        box(x+s*(w/2-.02),peak+.18,z,.15,.36,d+.21,lime);
+        box(x,peak+.18,z+s*(d/2-.02),w,.36,.15,lime);
+      }
+      box(x+1.17,peak+.86,z+2.01,2.92,1.72,2.77,wall);
+      box(x+1.17,peak+1.75,z+2.01,3.26,.13,3.04,paint);
+      rod([x-1.55,peak,z+2],[x-1.55,peak+1.56,z+2],.68,'#aab8ba',.68,10);
+      box(x-1.55,peak+1.56,z+2,.99,.07,.99,iron);
+    }else{
+      box(x,peak+.021,z,w-2*inset,.05,.135,tint(paint,lime,.21));
+      if(!tile)for(let k=1;k<10;k++){
+        const u=a+k*w/10;
+        for(const s of [-1,1])quad([u,peak+.009,z],[u+.058,peak+.009,z],
+          [u+.058,h+.12,z+s*d*.5],[u,h+.12,z+s*d*.5],tint(paint,lime,.13));
+      }
+    }
+    return;
+  }
   if(i%3===1){
     const u=x+1.13;
     for(const side of [-1,1]){
@@ -224,10 +273,10 @@ function workyard(g){
       }
     }
   }
-  // Parking strips visible in the oblique flyover, next to the van.
-  for(let i=0;i<5;i++){
-    const x=-13.24+2.42*i;
-    box(x,y,i<1?17.9:17.42,.043,.017,i<1?3.25:4.23,'#ede6d5');
+  // White parking bay ends, aligned with the south wall.
+  for(let i=0;i<=6;i++){
+    const a=-4.39-i*2.78,b=15.32+i*1.36;
+    quad([a+.98,y+.004,b-2.15],[a-1.03,y+.004,b+2.31],[a-.96,y+.004,b+2.34],[a+1.05,y+.004,b-2.12],'#e1dac6');
   }
   for(let i=0;i<67;i++){
     const v=11.1+.54*Math.sin(i*.18);
@@ -244,10 +293,47 @@ function workyard(g){
   }
 }
 
+// Sedans and crossovers share a wheelbase with the shuttle vans.
+export function parkedCar(paint,tall){
+  const {box,rod,quad,finish}=detailBuilder();
+  const glass='#1b343e',trim='#263339',top=tall?1.72:1.46;
+  const rear=tall?-2.09:-1.54;
+  const cabin=tall?-1.62:-1.05;
+  box(0,.397,0,1.77,.286,4.4,trim);
+  box(0,.699,0,1.809,.473,4.42,paint);
+  box(0,.937,0,1.76,.085,4.25,paint);
+  box(0,top,(cabin+.56)*.5,1.49,.087,.61-cabin,paint);
+  for(const sign of [-1,1]){
+    const z=sign<0?rear:1.39,t=sign<0?cabin:.56;
+    quad([-.862,.978,z],[.862,.978,z],[.718,top,t],[-.718,top,t],glass);
+    const x=.87*sign;
+    quad([x,.977,rear],[x,.977,1.39],[sign*.73,top,.56],[sign*.73,top,cabin],glass);
+    for(const [a,b] of [[1.39,.56],[-.46,-.46],[rear,cabin]])
+      rod([x,.977,a],[sign*.734,top,b],.049,paint,.053,5);
+    box(sign*.948,1.066,.803,.232,.109,.18,paint);
+    for(const v of [-1.02,-.06])box(sign*.915,.854,v,.021,.035,.237,iron);
+    box(sign*.626,.817,2.216,.44,.118,.043,'#ecf4ef');
+    box(sign*.684,.797,-2.216,.382,.176,.047,'#ac2a24');
+    box(0,.486,sign*2.219,1.68,.106,.064,paint);
+    box(0,.61,sign*2.25,.395,.112,.023,lime);
+    if(tall)rod([sign*.651,top+.064,-1.59],[sign*.651,top+.064,.49],.032,iron);
+  }
+  box(0,.75,2.211,.78,.224,.039,trim);
+  for(let j=0;j<3;j++)box(0,.69+.068*j,2.24,.7,.015,.01,iron);
+  return finish();
+}
+
 export function waterfront(){
   const g=detailBuilder();
   promenade(g);
-  buildings.forEach((b,i)=>streetHouse(g,b,i));
   workyard(g);
-  return g.finish();
+  const meshes=buildings.map(([u,z,w,d,floors,finish,yaw],i)=>{
+    const local=detailBuilder();
+    streetHouse(local,[0,0,w,d,floors,finish],i);
+    return local.finish().rotateY(yaw).translate(u,0,z);
+  });
+  meshes.push(g.finish());
+  const result=mergeGeometries(meshes);
+  meshes.forEach(m=>m.dispose());
+  return result;
 }

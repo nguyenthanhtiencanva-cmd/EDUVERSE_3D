@@ -10,7 +10,9 @@ import {clearance,flotilla} from '../src/world/roam/marine.js';
 import {overlap,cameraArm} from '../src/world/roam/contact.js';
 import {coastView,dronePose,scenicView,startFlight} from '../src/world/roam/coastLife.js';
 import {muiNgoc,berth,harborDeck,pierFloor,quayY,plazaY,floatY,fenders,waitingPassenger} from '../src/world/roam/harbors.js';
-import {departure,sail,landing,serviceDock,terminals,otherPort,harborBoats,coasters,ferryPosition,
+import {passingFleet,vesselAt} from '../src/world/roam/channelLife.js';
+import {cabinPose,threshold,aboardPose} from '../src/world/roam/cabinMotion.js';
+import {orbitPassage,departure,sail as present,buyTicket,refundTicket,balance,refill,dockPassage,atSea,landing,serviceDock,terminals,otherPort,harborBoats,coasters,ferryPosition,
   rideSeconds,crossingView,finishPassage,ferryBerth,ferryGate,crossings,boardPassage,
   gangwayPose,vesselPose,stepPassage} from '../src/world/roam/harborTrip.js';
 import {blocks,edge,shore,ramp,slope,mooringPosts,portCast} from '../src/world/roam/vanGia.js';
@@ -29,6 +31,9 @@ function player(id,hour){
   coastView(p,id,land);
   return p;
 }
+function sail(p,kind='cano'){
+  return buyTicket(p,kind)&&present(p,kind);
+}
 function inside(q){
   assert.ok(q.x>bounds[0]&&q.z>bounds[1]&&q.x<bounds[2]&&q.z<bounds[3]);
   assert.ok(Number.isFinite(land.height(q.x,q.z)));
@@ -45,7 +50,8 @@ test('Two port shortcuts open on their own walkable side of the channel',()=>{
       if(p.aerial)for(const aspect of [.46,1.66])for(const t of [0,12,28,59]){
         const {eye,goal}=dronePose(p,t,aspect);
         assert.ok(eye.y>land.height(eye.x,eye.z)+(p.photoView?1.48:3));
-        assert.ok(dist(goal,site)<7);
+        const focus=site===muiNgoc&&kind==='flycam-'?berth(site,6,aspect>1?-26:-12):site;
+        assert.ok(dist(goal,focus)<7);
       }
       scenicView(p,false);
       for(const mode of ['bike','boat','swim','passenger'])assert.ok(!departure({...p,mode}));
@@ -100,7 +106,8 @@ test('Both crossings clear terrain and the moored fleet, with a slow approach',(
   }
 });
 test('Free boating respects fishing boats and both passenger berths',()=>{
-  assert.equal(harborBoats.length,42);
+  assert.equal(harborBoats.filter(b=>b.site===port).length,12);
+  assert.equal(harborBoats.filter(b=>b.site===muiNgoc).length,9);
   for(const b of [...harborBoats,...coasters,...terminals.map(serviceDock)]){
     inside(b);
     assert.ok(clearance({yaw:0,...b},land,[])<0);
@@ -117,7 +124,7 @@ test('Walk to the launch, pause mid-channel and walk ashore at both destinations
       assert.equal(departure(p),from);
       assert.ok(sail(p));
       let frames=0,paused=false;
-      for(;p.passage&&frames<30*(rideSeconds+12);frames++){
+      for(;p.passage&&frames<30*(rideSeconds+28);frames++){
         advance(p,land,keys,1/30);
         if(p.mode==='passenger'){
           const {eye,goal}=crossingView(p);
@@ -166,7 +173,7 @@ test('Port geometry is finite, colored, and merged by structure',()=>{
   }
 });
 
-import {face,buildings,loads,slipHeight,walls} from '../src/world/roam/muiNgoc.js';
+import {face,buildings,loads,slipHeight,walls,forecourtWalks,streetAt,parking,groves,overLot,shelter,pavingY,yardY} from '../src/world/roam/muiNgoc.js';
 import {waterfront} from '../src/world/roam/muiNgocGeometry.js';
 import profile from '../src/education/mui-ngoc-profile.json' with {type:'json'};
 
@@ -272,9 +279,13 @@ test('Các nhân vật Meshy đứng trên mặt bến Vạn Gia, chừa lối �
   }
 });
 
-test('Mũi Ngọc follows the registered seawall, preserving the two gaps and a walkable promenade',()=>{
+test('Mũi Ngọc retains the surveyed north wall and fits the supplied southern shore, with both gaps clear',()=>{
   for(const [u,z] of profile.profile){
-    if(u< -10.6||u>7.2)assert.ok(Math.abs(face(u)-4-z)<.1);
+    if(u>7.2)assert.ok(Math.abs(face(u)-4-z)<.1);
+  }
+  // Independent checkpoints between the south wall anchors in the supplied aerial views.
+  for(const [x,y] of [[1181,1296],[1253,1424],[1393,1585],[1519,1716],[1069,439]]){
+    assert.ok(Math.abs(1015+8.8*face((1050-y)/8.8)-x)<13);
   }
   for(const {x,z,a,b} of walls){
     const p=berth(muiNgoc,(x+a)/2,-(z+b)/2-.19);
@@ -299,6 +310,42 @@ test('Mũi Ngọc follows the registered seawall, preserving the two gaps and a 
       assert.ok(land.walkingHeight(x,z,.62)>1.28);
       assert.ok(!land.nearby({x,z}).some(o=>overlap(x,z,.31,o)));
     }
+  }
+});
+
+test('Mặt bằng Mũi Ngọc nhìn về bắc, đường ôm sân đón và lối đi từ khu dân cư không bị chắn',()=>{
+  const p=player('mat-bang-mui-ngoc',8);
+  assert.ok(p.scenic&&p.aerial&&p.overview==='plan');
+  for(const aspect of [.46,1.65]){
+    const {eye,goal}=dronePose(p,p.seconds,aspect);
+    assert.ok(eye.z>goal.z&&eye.y>goal.y+140);
+    near(eye.x,goal.x);
+  }
+  const wide=dronePose(p,p.seconds,844/390);
+  const halfWidth=(wide.eye.y-wide.goal.y)*Math.tan(28*Math.PI/180)*844/390;
+  assert.ok(wide.goal.x+halfWidth<muiNgoc.x+209);
+  const yard=player('san-mui-ngoc',8);
+  near(land.walkingHeight(yard.x,yard.z,0),pavingY);
+  assert.ok(yard.scenic&&!yard.aerial&&!departure(yard));
+  const clear=(u,z)=>{
+    const q=berth(muiNgoc,u,-z);
+    assert.ok(land.walkingHeight(q.x,q.z,.62)>1.35);
+    assert.ok(!land.nearby(q).some(o=>overlap(q.x,q.z,.31,o)),'blocked at '+u+', '+z);
+  };
+  assert.ok(streetAt(10)<streetAt(-23)-31&&streetAt(10)<streetAt(50)-20);
+  for(let u=-78;u<88;u+=.25){
+    const centre=berth(muiNgoc,u,-streetAt(u));
+    near(land.walkingHeight(centre.x,centre.z,0),yardY+.016);
+    const a=Math.atan(streetAt(u+.5)-streetAt(u-.5));
+    for(const side of [-3,0,3])clear(u-side*Math.sin(a),streetAt(u)+side*Math.cos(a));
+  }
+  for(const [u,z,v,b] of [...forecourtWalks,[5,43,1,6]])
+    for(let i=0;i<=100;i++)clear(u+(v-u)*i/100,z+(b-z)*i/100);
+  assert.ok(shelter.u< -20&&shelter.z>30);
+  for(const [u,z] of [...parking,...groves]){
+    assert.ok([...buildings,...loads].every(lot=>!overLot(u,z,lot,1)));
+    const q=berth(muiNgoc,u,-z);
+    assert.ok(land.nearby(q).some(o=>overlap(q.x,q.z,.3,o)));
   }
 });
 
@@ -334,7 +381,7 @@ test('Chọn nhân vật bắt đầu ở Mũi Ngọc và đi bộ tới đúng 
     assert.equal(sail(p,kind),false);
     const gate=kind==='ferry'?ferryGate(muiNgoc):landing(muiNgoc);
     near(dist(p.passage.path.at(-1),gate),0);
-    for(let i=0;i<400&&p.mode==='foot';i++){
+    for(let i=0;i<460&&p.mode==='foot';i++){
       assert.ok(harborDeck(port,p.x,p.z,p.clock.tide)>p.clock.tide);
       assert.ok(!land.nearby(p).some(o=>overlap(p.x,p.z,.31,o)));
       advance(p,land,keys,1/30);
@@ -400,7 +447,7 @@ test('Cầu dẫn khớp mặt bến, chuyển động của tàu và vị trí 
       const gate=boarding?site:otherPort(site);
       const q=kind==='ferry'?ferryGate(gate):landing(gate);
       for(const f of [.01,.5,.99]){
-        p.seconds=p.passage.started+(boarding?-walk*(1-f):seconds+walk*f);
+        p.seconds=p.passage.started+(boarding?-p.passage.entry.total-walk*(1-f):seconds+p.passage.exit.total+walk*f);
         stepPassage(p,0);
         const g=p.passage.gangway;
         assert.equal(g.site,gate);
@@ -427,7 +474,7 @@ test('Phà hai chiều có thể tạm dừng, ngắm cảnh trên boong và đi
     boardPassage(p);
     const start=p.seconds;
     let ashore=false;
-    for(let i=0;i<(crossings.ferry.seconds+6)*30&&p.passage;i++){
+    for(let i=0;i<(crossings.ferry.seconds+16)*30&&p.passage;i++){
       if(i===400){
         const snapshot={...p};
         p.paused=true;
@@ -453,5 +500,108 @@ test('Phà hai chiều có thể tạm dừng, ngắm cảnh trên boong và đi
     near(dist(p,landing(otherPort(from))),0);
     assert.deepEqual(p.bike,bike);
     assert.equal(p.mode,'foot');
+  }
+});
+
+test('Vé một lượt khóa đúng bến và tàu, hoàn đúng một lần, không dùng vỏ sò',()=>{
+  const p=player('khoi-hanh-mui-ngoc',10);
+  const book=JSON.stringify(p.book);
+  assert.equal(balance(p),60);
+  assert.ok(!present(p,'cano')&&!buyTicket(p,'bad')&&!refill(p));
+  assert.ok(buyTicket(p,'ferry'));
+  assert.equal(balance(p),50);
+  const first=p.ticket.code;
+  assert.ok(!buyTicket(p,'ferry')&&!present(p,'cano'));
+  assert.ok(!present({...p,...landing(port)},'ferry'));
+  assert.ok(refundTicket(p));
+  assert.ok(!refundTicket(p));
+  assert.equal(balance(p),60);
+  for(let i=0;i<3;i++){
+    assert.ok(buyTicket(p,'cano'));
+    assert.notEqual(p.ticket.code,first);
+    assert.ok(present(p,'cano'));
+    assert.ok(!refundTicket(p)&&!buyTicket(p,'ferry')&&!p.ticket);
+    finishPassage(p);
+    assert.ok(!present(p,'cano'));
+  }
+  assert.equal(balance(p),0);
+  assert.ok(!buyTicket(p,'ferry'));
+  assert.ok(refill(p)&&!refill(p));
+  assert.equal(balance(p),60);
+  assert.equal(JSON.stringify(p.book),book);
+});
+
+test('Các lối đi trong tàu nối với hai cầu dẫn và cùng vị trí khi ngồi hoặc đứng trên boong',()=>{
+  for(const kind of ['ferry','cano'])for(const from of terminals){
+    const p=player('khoi-hanh-mui-ngoc',7);
+    Object.assign(p,landing(from));
+    assert.ok(sail(p,kind));
+    boardPassage(p);
+    const trip=p.passage,hull=vesselPose(kind,3,.43,0);
+    const spot=aboardPose(trip,hull,p);
+    for(const route of [trip.entry,trip.exit]){
+      const entry=route.boarding;
+      Object.assign(p,ferryPosition(from,entry?0:1,kind));
+      const start=entry?0:route.total;
+      const end=entry?route.total:0;
+      const door=cabinPose(route,start);
+      threshold(route.site,kind,entry).forEach((v,j)=>near(door.feet.getComponent(j),v));
+      const endpoint=gangwayPose(p,hull,{...route,fraction:1});
+      const atDoor=aboardPose({...trip,inside:{route,time:start}},hull,p);
+      near(endpoint.end.distanceTo(atDoor.feet),0);
+      const fixed=aboardPose(trip,hull,p);
+      const atPlace=aboardPose({...trip,inside:{route,time:end}},hull,p);
+      near(atPlace.feet.distanceTo(fixed.feet),0);
+      near(atPlace.sit,kind==='cano'?1:0);
+      near(atPlace.yaw,0);
+      let previous=cabinPose(route,0);
+      for(let i=1;i<=480;i++){
+        const pose=cabinPose(route,route.total*i/480);
+        assert.ok(previous.feet.distanceTo(pose.feet)<.065);
+        assert.ok(Number.isFinite(pose.yaw)&&pose.sit>=0&&pose.sit<=1);
+        if(pose.stairs)assert.ok(Math.abs(pose.feet.x)<.52);
+        previous=pose;
+      }
+    }
+    assert.equal(spot.sit,kind==='cano'?1:0);
+  }
+});
+
+test('Bỏ qua chặng biển vẫn đi xuống tàu, không bỏ qua cầu dẫn hoặc trừ vé lần hai',()=>{
+  for(const kind of ['cano','ferry']){
+    const p=player('khoi-hanh-mui-ngoc',9);
+    assert.ok(sail(p,kind));
+    assert.ok(!dockPassage(p));
+    for(let i=0;i<375&&p.passage.check==null;i++)advance(p,land,keys,1/30);
+    assert.ok(p.passage.check!=null);
+    const before=p.seconds;
+    p.paused=true;advance(p,land,keys,1);near(p.seconds,before);
+    p.paused=false;
+    boardPassage(p);
+    assert.ok(atSea(p));
+    orbitPassage(p,75,1500);
+    assert.ok(Number.isFinite(p.passage.orbit));
+    near(p.passage.elevation,7);
+    assert.ok(dockPassage(p));
+    assert.ok(!atSea(p)&&!dockPassage(p));
+    assert.equal(p.passage.inside.route.boarding,false);
+    let across=false;
+    for(let i=0;p.passage&&i<600;i++){
+      if(p.passage.gangway?.boarding===false)across=true;
+      advance(p,land,keys,1/30);
+    }
+    assert.ok(across);
+    assert.equal(departure(p),port);
+    assert.equal(balance(p),60-crossings[kind].fare);
+  }
+});
+
+test('Tàu cá và tàu hàng ngoài biển tránh cả hai luồng hành khách',()=>{
+  const path=Object.values(crossings).flatMap(o=>o.curve.getSpacedPoints(620));
+  for(const lane of passingFleet)for(let i=0;i<=128;i++){
+    const q=vesselAt(lane,i*Math.PI*2/(128*lane.rate));
+    assert.ok(land.height(q.x,q.z)<-3.5);
+    const radius=lane.large?12:5.4;
+    assert.ok(path.every(other=>dist(q,other)>radius+7.4));
   }
 });

@@ -1,16 +1,21 @@
 import React,{Suspense,useLayoutEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {DoubleSide,Object3D} from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {van,wheels} from '../vangia/IslandTraffic';
+import {parking,shelter,yardY} from './muiNgoc';
 import {Board} from './Roadside';
 import {releaseScene} from '../vangia/Crossing';
+import {ChannelScene} from './ChannelScene';
+import {FellowTravelers} from './FellowTravelers';
 import {QuayPeople} from './QuayPeople';
 import {cell} from './settlement';
 import {port,dist} from './island';
 import {berth,muiNgoc,quayY,plazaY,floatY} from './harbors';
-import {terminals,harborBoats,serviceDock,coasters,ferryBerth,vesselPose} from './harborTrip';
+import {terminals,readers,passedGate,crossings,harborBoats,serviceDock,coasters,ferryBerth,vesselPose} from './harborTrip';
 import {vanGiaWaterfront,coveredSkiff} from './vanGiaGeometry';
 import {hall,board} from './vanGia';
-import {waterfront} from './muiNgocGeometry';
+import {waterfront,parkedCar} from './muiNgocGeometry';
 import {floatingDeck,workboat,coaster,expressBoat,passengerFerry,gangway,islandJetty,mainlandApron,waitingRoom} from './harborGeometry';
 import {fishingSkiff,hullPaint} from './CoastScene';
 import {swell} from './surf';
@@ -35,6 +40,19 @@ function saltFinish(shader,u){
     diffuseColor.rgb*=.71+.34*stone.a+.27*dirt;
     diffuseColor.rgb*=mix(vec3(.36,.46,.37),vec3(1.),dry)*(1.-.19*wetness);
     vec2 yard=vec2(${muiNgoc.z}-quayPos.z,quayPos.x-${muiNgoc.x});
+    if(n.y>.91&&abs(quayPos.y-1.634)<.009&&abs(yard.x)<96.){
+      // Old brushed concrete with tyre arcs, slab seams and rain-darkened patches.
+      float grit=texture2D(grain,yard*.083).g;
+      float stain=texture2D(grain,yard*.029).r;
+      vec2 gap=abs(fract(yard*vec2(.25,.172)+vec2(0.,.13))-.5);
+      float seam=smoothstep(.493,.5,max(gap.x,gap.y));
+      float track=abs(abs(length(yard-vec2(3.,32.)) - 17.)-.79);
+      float rubber=(1.-smoothstep(.08,.29,track))*smoothstep(.17,.69,grit);
+      float spots=smoothstep(.58,.85,grit*.58+stain*.42);
+      float wear=.78+.39*grit+.17*stain-.18*seam-.19*rubber-.28*spots;
+      diffuseColor.rgb*=wear*vec3(.92,.877,.838);
+      dry*=1.-wetness*spots*.77;
+    }
     if(n.y>.91&&abs(quayPos.y-1.634)<.01&&yard.x>35.&&yard.x<48.){
       float wet=smoothstep(.31,.63,dirt+.39*(stone.a-.5)+.15*sin(yard.x*.85));
       diffuseColor.rgb*=mix(vec3(1.02,.96,.9),vec3(.42,.48,.51),wet);
@@ -51,6 +69,21 @@ function saltFinish(shader,u){
   relief(shader,u,'.32*masonry','.41+.32*dry-.24*wetness');
 }
 
+// Parked vehicles share the same dimensions and rotations as shoreFixtures.
+function carPark(){
+  const parts=[];
+  const colors=['#e3e2d9','#344049','#8c4537','#a8b2ac'];
+  const models=colors.map((color,i)=>i===3?van(color,true):parkedCar(color,i===1)),tyres=wheels();
+  for(const [u,z,yaw,i] of parking){
+    const place=mesh=>parts.push(mesh.rotateY(yaw).translate(u,yardY,z));
+    place(models[i].clone());
+    for(const side of [-1,1])place(tyres.clone().translate(0,.317,1.43*side));
+  }
+  const geometry=mergeGeometries(parts);
+  for(const m of [...models,tyres,...parts])m.dispose();
+  return geometry;
+}
+
 function Landing({site,u,p,land}){
   const mainland=site===muiNgoc;
   const geo=useMemo(()=>{
@@ -58,7 +91,7 @@ function Landing({site,u,p,land}){
       const q=berth(site,u,-z);
       return land.height(q.x,q.z);
     };
-    return mainland?{base:mainlandApron(ground),house:waitingRoom(true),
+    return mainland?{base:mainlandApron(ground),house:waitingRoom(true),cars:carPark(),
       float:floatingDeck(),ramp:gangway(),street:waterfront()}:
       {base:islandJetty(ground),street:vanGiaWaterfront(ground)};
   },[mainland,site,land]);
@@ -80,15 +113,51 @@ function Landing({site,u,p,land}){
       <Board name="BẾN PHÀ VẠN GIA" caption="DỐC XUỐNG NƯỚC" width={3.36}/>
     </group>)}
     {mainland&&<>
-      <mesh ref={deck} geometry={geo.float} castShadow receiveShadow>{material}</mesh>
+      <mesh geometry={geo.cars} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors side={DoubleSide} roughness={.43}/>
+      </mesh>
+      <group position={[-2.68,plazaY+2.16,5.6]}>
+        <Board name="QUẦY VÉ" caption="MŨI NGỌC – VẠN GIA" width={1.67}/>
+      </group>
+      <group ref={deck}>
+        <mesh geometry={geo.float} castShadow receiveShadow>{material}</mesh>
+        {[[.92,'A · CA NÔ'],[2.92,'B · PHÀ']].map(([x,name])=>
+          <group key={x} position={[x,.69,-8.823]}>
+            <Board name={name} caption={x>2?'PHÍA PHẢI':'PHÍA TRÁI'} width={1.12}/>
+          </group>)}
+      </group>
       <mesh ref={bridge} position={[0,plazaY,4]} geometry={geo.ramp} castShadow receiveShadow>{material}</mesh>
     </>}
-    <group position={mainland?[0,plazaY,11.27]:[hall.u,quayY,hall.z-hall.depth/2+.23]}>
+    <group rotation-y={mainland?shelter.yaw:0}
+      position={mainland?[shelter.u,yardY,shelter.z]:[hall.u,quayY,hall.z-hall.depth/2+.23]}>
       {mainland&&<mesh geometry={geo.house} receiveShadow castShadow>{material}</mesh>}
       <group position={[0,3.21,mainland?-2.79:-2.48]} rotation-y={Math.PI}>
         <Board name={mainland?'BẾN MŨI NGỌC':'CẢNG VẠN GIA'} caption={mainland?'ĐI VẠN GIA':'ĐI MŨI NGỌC'} width={3.84}/>
       </group>
       <pointLight ref={lamp} position={[0,2.54,-2.36]} color="#ffdfa9" distance={12} intensity={0}/>
+    </group>
+  </group>;
+}
+function TicketReader({p,reader}){
+  const ref=useRef(),led=useRef();
+  const {site,kind,x,z,yaw}=reader;
+  useFrame(()=>{
+    ref.current.position.set(x,site===port?quayY-.408:floatY+p.clock.tide,z);
+    const selected=p.passage?.kind===kind&&p.passage.from===site;
+    led.current.color.set(selected&&passedGate(p)?'#44ff99':selected?'#ffb646':'#c9faff');
+  });
+  return <group ref={ref} rotation-y={yaw+Math.PI}>
+    <mesh position-y={.52} castShadow>
+      <cylinderGeometry args={[.074,.11,1.04,10]}/><meshStandardMaterial color="#32575f"/>
+    </mesh>
+    <mesh position-y={1.032}>
+      <boxGeometry args={[.29,.131,.262]}/><meshStandardMaterial color="#193547"/>
+    </mesh>
+    <mesh position-y={1.104}>
+      <boxGeometry args={[.254,.029,.243]}/><meshBasicMaterial ref={led} toneMapped={false}/>
+    </mesh>
+    <group position={[0,.958,.14]}>
+      <Board name={'CỬA '+crossings[kind].gate} caption={kind==='cano'?'CA NÔ':'PHÀ'} width={.39}/>
     </group>
   </group>;
 }
@@ -131,9 +200,12 @@ function PassengerVessel({p,land,kind}){
     ref.current.position.set(dock.x,y,dock.z);
     ref.current.rotation.set(pitch,yaw,roll,'YXZ');
   });
-  return <mesh ref={ref} name={ferry?'PhaTuyen':'CaNoTuyen'} geometry={geo} castShadow receiveShadow>
-    <meshStandardMaterial side={DoubleSide} vertexColors roughness={.36}/>
-  </mesh>;
+  return <group ref={ref} name={ferry?'PhaTuyen':'CaNoTuyen'}>
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial side={DoubleSide} vertexColors roughness={.36}/>
+    </mesh>
+    <Suspense fallback={null}><FellowTravelers p={p} ferry={ferry}/></Suspense>
+  </group>;
 }
 export function PortScenes({p,land,u,cx,cz}){
   const site=terminals.find(s=>Math.hypot(cell(s.x)-cx,cell(s.z)-cz)<3.75);
@@ -146,10 +218,12 @@ export function PortScenes({p,land,u,cx,cz}){
     }
   });
   return <>
+    <ChannelScene p={p} land={land}/>
     <PassengerVessel p={p} land={land} kind="cano"/>
     <PassengerVessel p={p} land={land} kind="ferry"/>
     {site&&<>
       <Landing {...{site,p,u,land}}/>
+      {readers.filter(r=>r.site===site).map(r=><TicketReader key={r.kind} p={p} reader={r}/>)}
       {site===port&&<Suspense fallback={null}><QuayPeople p={p} land={land}/></Suspense>}
       {(site===port?[0,1,2,3,4]:[0,1,2]).map(i=><Moored key={i} {...{site,p,land,u}} index={i}/>)}
     </>}

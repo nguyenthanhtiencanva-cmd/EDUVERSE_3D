@@ -54,20 +54,24 @@ export function movePassenger(state,route,dt,rain,player) {
 // để giữ cẳng chân thẳng khi hạ hông xuống ghế, vẫn giữ nhịp thở của thân.
 export function seatPassenger(body){
   const hips=body.getObjectByName('Hips');
+  // MPFB tourists face the opposite local Z. The rider's armature uses centimetres.
+  const mpfb=hips.parent.name==='Root';
+  const seatHeight=(mpfb?.602:.61)/hips.parent.scale.y;
+  const knee=mpfb?1.27:-1.4;
   const bones=[];
   const bend=(name,angle)=>{
     const bone=body.getObjectByName(name);
     bones.push({bone,base:bone.quaternion.clone(),angle});
   };
   for(const side of ['Left','Right']){
-    bend(side+'UpLeg',1.27);
-    bend(side+'Leg',-1.27);
+    bend(side+'UpLeg',knee);
+    bend(side+'Leg',-knee);
     bend(side+'Arm',.36);
     bend(side+'ForeArm',.87);
   }
   return (amount=1)=>{
     if(!amount)return;
-    hips.position.y=MathUtils.lerp(hips.position.y,.602,amount);
+    hips.position.y=MathUtils.lerp(hips.position.y,seatHeight,amount);
     for(const {bone,base,angle} of bones){
       bone.quaternion.slerp(base,amount);
       bone.rotateX(angle*amount);

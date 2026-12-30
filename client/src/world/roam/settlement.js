@@ -1,3 +1,4 @@
+import {readers} from './harborTrip.js';
 import {portFixtures} from './harbors.js';
 import {coastalLots,coastalTrees,lighthouse} from './coastLife.js';
 import {dongApron,keeper,courtTrees} from './eastCoast.js';
@@ -17,7 +18,7 @@ function next(p,yaw,d){
 }
 export function populate(land){
   const chunks=new Map(),quays=stalls();
-  quays.push(...portFixtures(port,land));
+  quays.push(...portFixtures(port,land),...readers);
   land.nearby=p=>{
     const id=code(p.x,p.z),result=[];
     for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){

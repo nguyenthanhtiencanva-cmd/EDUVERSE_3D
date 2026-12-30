@@ -1,6 +1,6 @@
 import React,{Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {Canvas} from '@react-three/fiber';
-import {Anchor,ArrowRight,Ship,UserRound,Zap,Scan,Camera,Map,Pause,Play,Timer,ChevronLeft,ChevronRight,ArrowUp,ArrowDown,CirclePause} from 'lucide-react';
+import {Scan,Camera,Map,Pause,Play,Timer,ChevronLeft,ChevronRight,ArrowUp,ArrowDown,CirclePause} from 'lucide-react';
 import {useStore} from '../../store/useStore';
 import {atmosphereUniforms,harborTexture} from '../vangia/atmosphere';
 import {WeatherButton} from '../vangia/Weather.jsx';
@@ -25,8 +25,10 @@ import {Launches} from './Launch';
 import {boatNearby,disembark,embark} from './marine';
 import {circuit,seaTarget,startCircuit} from './circuit';
 import {port} from './island';
-import {muiNgoc} from './harbors';
-import {boardPassage,channel,crossings,departure,finishPassage,sail,terminals} from './harborTrip';
+import {muiNgoc,berth} from './harbors';
+import {street} from './muiNgoc';
+import {TicketDesk,PassageNotice} from './TicketDesk';
+import {atSea,orbitPassage,onBoarding,buyTicket,refundTicket,refill,boardPassage,dockPassage,channel,crossings,pierPlan,departure,finishPassage,sail,terminals} from './harborTrip';
 import {Reef} from './Reef';
 import {RoadLife} from './RoadLife';
 import {CoastScene} from './CoastScene';
@@ -38,6 +40,27 @@ import {mineralMap} from './surfaces';
 import {yard,visitVillage,routine} from './household';
 import {populate} from './settlement';
 import './roam.css';
+
+const approach=street.map(([u,z])=>berth(muiNgoc,u,-z));
+const fieldOfView=56;
+function PlanScale(){
+  const line=useRef();
+  useEffect(()=>{
+    const bar=line.current,frame=bar.closest('.isle');
+    const resize=new ResizeObserver(()=>{
+      const height=frame.clientHeight;
+      if(!height||!frame.clientWidth)return;
+      const {eye,goal}=pierPlan(frame.clientWidth/height);
+      const span=2*(eye.y-goal.y)*Math.tan(fieldOfView*Math.PI/360);
+      bar.style.width=20*height/span+'px';
+    });
+    resize.observe(frame);
+    return ()=>resize.disconnect();
+  },[]);
+  return <div className="plan-scale" aria-label="Hướng bắc ở trên, thước đo 20 mét trên mặt sân">
+    <span><ArrowUp size={15}/> Bắc</span><span ref={line}>20 m</span>
+  </div>;
+}
 
 let pending;
 export function loadLand(){
@@ -152,6 +175,11 @@ function Chart({p,land,full}){
         ctx.setLineDash([7,6]);
         stroke(channel,'#89e3f0',full?2:3);
         ctx.setLineDash([]);
+        if(!full){
+          stroke(approach,'#4e5143',10);
+          stroke(approach,'#ecd0a4',7);
+          stroke([berth(muiNgoc,9,-50),berth(muiNgoc,2,-10),muiNgoc],'#d4c6ac',4);
+        }
         dot(muiNgoc,'#f5db97',7);
         if(full){
           const [x,y]=xy(muiNgoc);
@@ -213,34 +241,6 @@ function heading(p){
   return Math.abs(d)<.22?'↑':Math.abs(d)>2.68?'↓':d>0?'←':'→';
 }
 const aliases={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'};
-function Departure({from,action}){
-  const avatar=useStore(s=>s.avatarId);
-  return <div className="isle boarding">
-    <div className="strip">
-      <div className="panel origin"><Anchor size={19}/>{from.name}</div>
-      <a className="panel" href={'?nhanvat=trainghiem&avatar='+avatar}><UserRound size={17}/> Đổi nhân vật</a>
-    </div>
-    <section className="sail-picker" aria-label="Chọn phương tiện">
-      <div className="sail-heading">
-        <h2>{from===muiNgoc?'Ra Cảng Vạn Gia':'Về bến Mũi Ngọc'}</h2>
-        <button onClick={()=>action('Escape')}>Đi dạo ở bến</button>
-      </div>
-      <div className="sail-options">
-        {Object.entries(crossings).map(([id,trip])=>{
-          const ferry=id==='ferry',Icon=ferry?Ship:Zap;
-          return <button key={id} aria-label={'Đi '+trip.label.toLowerCase()}
-            onClick={()=>action(ferry?'Digit2':'Digit1')}>
-            <Icon size={24}/>
-            <span><b>{trip.label}</b>{ferry?'Ngắm cảnh trên boong':'Ghế ngồi trong khoang'}</span>
-            <ArrowRight size={18}/>
-          </button>;
-        })}
-      </div>
-      <p>Thời gian trên biển trong game · Ca nô {crossings.cano.seconds} giây · Phà {crossings.ferry.seconds} giây</p>
-    </section>
-  </div>;
-}
-
 function Panel({p,land,keys,exit}){
   const minh=useStore(s=>s.avatarId==='minh');
   const [,refresh]=useState(0);
@@ -259,30 +259,48 @@ function Panel({p,land,keys,exit}){
       keys.clear();
       if(code==='Escape')p.paused=!p.paused;
       if(code==='arrive'){
-        if(!p.passage.ashore&&!p.passage.gangway){
+        if(atSea(p)){
           holdScene();
           p.revealPort={site:p.passage.to,frames:2};
-        }
-        finishPassage(p);
+          dockPassage(p);
+        }else if(!onBoarding(p.passage))finishPassage(p);
       }
       if(code==='board')boardPassage(p);
-      if(code==='KeyV'&&p.mode==='passenger'&&!p.passage.gangway)p.passage.deck=!p.passage.deck;
+      if(code==='KeyV'&&atSea(p)){
+        p.passage.deck=!p.passage.deck;
+        delete p.passage.orbit;delete p.passage.elevation;
+      }
       update();return;
     }
     if(p.boarding){
-      if(code==='Escape')p.boarding=false;
-      if(code==='Digit1'||code==='KeyL')sail(p,'cano');
-      if(code==='Digit2')sail(p,'ferry');
+      if(code==='plan'){
+        p.boarding=false;
+        scenicView(p,true);startFlight(p,false,'plan');
+      }else if(code==='Escape'){
+        if(p.selection&&!p.ticket)p.selection=null;
+        else p.boarding=false;
+      }else if(p.ticket){
+        if(code==='refund'&&refundTicket(p))p.selection=null;
+        if(code==='present')sail(p,p.ticket.kind);
+      }else{
+        if(code==='Digit1'||code==='KeyL')p.selection='cano';
+        if(code==='Digit2')p.selection='ferry';
+        if(code==='buy')buyTicket(p,p.selection);
+        if(code==='refill')refill(p);
+      }
       update();return;
     }
     if((code==='choose'||code==='KeyL')&&departure(p)){
       keys.clear();scenicView(p,false);
-      if(code==='KeyL')sail(p);
-      else Object.assign(p,{boarding:true,speed:0,view:false});
+      Object.assign(p,{boarding:true,selection:code==='KeyL'?'cano':null,speed:0,view:false});
       update();return;
     }
     if(p.scenic){
       if(code==='KeyT'){p.fast=!p.fast;return;}
+      if(code==='KeyO'&&flightSite(p)===muiNgoc){
+        if(p.overview==='plan'){p.aerial=false;p.overview=false;}else startFlight(p,false,'plan');
+        update();return;
+      }
       if((code==='KeyO'||code==='KeyI')&&flightSite(p)===port){
         const view=code==='KeyO'?'quay':'people';
         if(p.overview===view){p.aerial=false;p.overview=false;}else startFlight(p,false,view);
@@ -419,23 +437,24 @@ function Panel({p,land,keys,exit}){
   const title=who&&who.role!=='home'?who.title:room?.inside?'Nhà ven biển':dist(p,local)<95?local.name:'Đảo Vĩnh Thực';
   const status=p.transfer?(boat?'Đang lên ca nô':bike?'Đang lên xe':p.transfer.boat?'Đang xuống nước':'Đang xuống xe'):boat?'Ca nô · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':swim?(p.dive?'Lặn · '+p.immersion.toFixed(1)+' m':'Đang bơi'):bike?'Xe máy · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':'Đi bộ';
   const gate=departure(p);
-  if(p.boarding)return <Departure from={gate} action={action}/>;
+  if(p.boarding)return <TicketDesk p={p} from={gate} action={action}/>;
   const sailing=gate&&<button className="main" onClick={()=>action('choose')}>Ca nô hoặc phà đến {gate===port?'Mũi Ngọc':'Vạn Gia'}</button>;
   if(p.passage){
-    const trip=p.passage,leaving=trip.ashore||trip.gangway?.boarding===false;
-    const phase=leaving?'Đang rời tàu':trip.gangway?'Đang lên tàu':
-      trip.path.length?'Đang ra cầu tàu':Math.floor(100*trip.progress)+'%';
+    const trip=p.passage,leaving=!onBoarding(trip)&&!atSea(p);
+    const phase=leaving?'Đang rời tàu':onBoarding(trip)?'Cửa '+crossings[trip.kind].gate:
+      Math.ceil((1-trip.progress)*crossings[trip.kind].seconds)+' giây';
     return <div className="isle crossing">
       <div className="strip">
         <div className="panel"><strong>{trip.from===port?'Vạn Gia → Mũi Ngọc':'Mũi Ngọc → Vạn Gia'}</strong>
           <div className="tide">{crossings[trip.kind].label} · {p.paused?'Tạm dừng':phase}</div>
         </div>
         <div className="tools panel">
+          <SoundButton/>
           <button onClick={()=>action('Escape')} aria-label={p.paused?'Tiếp tục':'Tạm dừng'}>
             {p.paused?<Play size={18}/>:<Pause size={18}/>}
           </button>
           {leaving?<button onClick={()=>action('arrive')}>Đi bộ tự do</button>:
-            trip.path.length||trip.gangway?<button onClick={()=>action('board')}>Lên tàu ngay</button>:
+            onBoarding(trip)?<button onClick={()=>action('board')}>Lên tàu ngay</button>:
             <>
               <button onClick={()=>action('KeyV')} aria-pressed={trip.deck}>
                 <Camera size={16}/>{trip.deck?'Toàn cảnh':'Trên tàu'}
@@ -444,13 +463,15 @@ function Panel({p,land,keys,exit}){
             </>}
         </div>
       </div>
+      <PassageNotice p={p}/>
       <div className="sail-progress" role="progressbar" aria-label="Tiến độ vượt biển" aria-valuenow={Math.floor(trip.progress*100)}>
         <i style={{width:trip.progress*100+'%'}}/>
       </div>
-      <small>Tuyến mô phỏng · Đảo thu nhỏ</small>
+      <small>{atSea(p)&&!trip.deck?'Kéo để ngắm biển · ':''}Tuyến mô phỏng</small>
     </div>;
   }
   if(p.scenic)return <div className="isle">
+    {p.overview==='plan'&&<PlanScale/>}
     {sailing&&<div className="pier-action">{sailing}</div>}
     <button className="panel scenic-return" onClick={()=>action('KeyP')} title="Trở lại trò chơi (P)">
       <Scan size={16}/> Hiện điều khiển
@@ -460,6 +481,9 @@ function Panel({p,land,keys,exit}){
     </button>}
     {terminals.includes(flightSite(p))&&<button className="panel scenic-return" style={{top:61,left:14,right:'auto'}} onClick={()=>action('KeyG')}>
       <Scan size={16}/>{p.photoView?'Mặt đất':'Góc ảnh 2018'}
+    </button>}
+    {flightSite(p)===muiNgoc&&<button className="panel scenic-return" style={{top:108,left:14,right:'auto'}} onClick={()=>action('KeyO')}>
+      <Map size={16}/>{p.overview==='plan'?'Mặt đất':'Mặt bằng bến'}
     </button>}
     {flightSite(p)===port&&<button className="panel scenic-return" style={{top:108,left:14,right:'auto'}} onClick={()=>action('KeyO')} title="Toàn cảnh bến (O)">
       <Camera size={16}/>{p.overview==='quay'?'Mặt đất':'Toàn cảnh bến'}
@@ -546,7 +570,7 @@ function Panel({p,land,keys,exit}){
       </div>}
       <div className="strip bottom">
         <div className="panel pedals">{pedal('KeyA','Trái',ChevronLeft)}{pedal('KeyD','Phải',ChevronRight)}</div>
-        <div className="help panel">{room?'WASD đi · Q/E xoay · H hướng về cửa':boat?'W/S ga, lùi · A/D lái · Space phanh · F xuống nước':byBoat?'F lên ca nô · WASD di chuyển':bike?'WASD lái · Space phanh · F xuống · G dẫn đường':swim?'WASD bơi · C lặn / nổi · Shift bơi nhanh':gate?'WASD đi · Q/E xoay · L đi ca nô':'WASD đi · Shift chạy · Q/E xoay · F lên xe'}<br/>J sổ · M bản đồ · {room?.inside||room?.porch?'':'V góc nhìn · '}T tua giờ · Esc dừng</div>
+        <div className="help panel">{room?'WASD đi · Q/E xoay · H hướng về cửa':boat?'W/S ga, lùi · A/D lái · Space phanh · F xuống nước':byBoat?'F lên ca nô · WASD di chuyển':bike?'WASD lái · Space phanh · F xuống · G dẫn đường':swim?'WASD bơi · C lặn / nổi · Shift bơi nhanh':gate?'WASD đi · Q/E xoay · L quầy vé':'WASD đi · Shift chạy · Q/E xoay · F lên xe'}<br/>J sổ · M bản đồ · {room?.inside||room?.porch?'':'V góc nhìn · '}T tua giờ · Esc dừng</div>
         <div className="panel pedals">{bike||boat?pedal('Space','Phanh',CirclePause):pedal('ShiftLeft','Tăng tốc',Timer)}{pedal('KeyS','Lùi',ArrowDown)}{pedal('KeyW',bike||boat?'Ga':'Tiến',ArrowUp)}</div>
       </div>
     </>}
@@ -599,15 +623,19 @@ export default function OpenIsland({start}){
   const drag=useRef();
   return <>
     <div className="absolute inset-0 touch-none" onPointerDown={e=>{
-      if(p.boarding||p.passage||p.trip||p.meal||p.chat||p.cast||p.paused||p.transfer||p.mode==='bike'||p.mode==='boat')return;
+      if(p.boarding||(p.passage&&(!atSea(p)||p.passage.deck))||p.trip||p.meal||p.chat||p.cast||p.paused||p.transfer||p.mode==='bike'||p.mode==='boat')return;
       e.currentTarget.setPointerCapture(e.pointerId);drag.current=[e.pointerId,e.clientX,e.clientY];
     }} onPointerMove={e=>{
-      if(p.boarding||p.passage||p.trip||p.meal||p.chat||p.cast||!drag.current||drag.current[0]!==e.pointerId||p.paused)return;
+      if(drag.current?.[0]===e.pointerId&&p.passage){
+        orbitPassage(p,e.clientX-drag.current[1],e.clientY-drag.current[2]);
+        drag.current=[e.pointerId,e.clientX,e.clientY];return;
+      }
+      if(p.boarding||p.trip||p.meal||p.chat||p.cast||!drag.current||drag.current[0]!==e.pointerId||p.paused)return;
       p.yaw-=(e.clientX-drag.current[1])*.006;
       p.pitch=Math.max(-.13,Math.min(.64,p.pitch+(e.clientY-drag.current[2])*.004));
       drag.current=[e.pointerId,e.clientX,e.clientY];
     }} onLostPointerCapture={()=>{drag.current=null;}}>
-      {land&&<Canvas shadows={quality!=='low'} dpr={[1,quality==='low'?1:1.45]} camera={{near:.08,far:840,fov:56}}>
+      {land&&<Canvas shadows={quality!=='low'} dpr={[1,quality==='low'?1:1.45]} camera={{near:.08,far:840,fov:fieldOfView}}>
         <Suspense fallback={null}><Scene {...{land,p,keys,quality}} ready={setReady}/></Suspense>
         {placement&&<primitive {...placement} dispose={null}/>}
       </Canvas>}

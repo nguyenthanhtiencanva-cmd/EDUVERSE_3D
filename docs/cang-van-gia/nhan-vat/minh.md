@@ -8,21 +8,40 @@ Mở **Chọn nhân vật** trên bản đồ hoặc dùng `?nhanvat=trainghiem&
 
 ![Chọn chuyến ở Mũi Ngọc](mui-ngoc-chon-chuyen.jpg)
 
-Chọn **Ca nô** (phím **1**) hoặc **Phà** (phím **2**). Nếu muốn xem bến trước, chọn **Đi dạo ở bến** rồi mở lại bảng chọn ở lối ra cầu tàu. Nhân vật tự đi dọc cầu tàu và bước qua cầu dẫn theo mực triều. Cảnh chuyển thẳng từ lối lên tàu tới ghế ca nô hoặc boong phà. Dùng **Lên tàu ngay** để bỏ qua đoạn đi bộ.
+Bấm **Mặt bằng bến** để nhìn từ trên xuống, với biển phía tây và đường Mũi Ngọc vòng qua sân đón. Chuyển sang **Flycam** để nhìn từ phía biển hoặc **Hiện điều khiển** để đi bộ. Chọn **Ca nô hoặc phà đến Vạn Gia** khi muốn mua vé.
 
-Chặng đi biển kéo dài 42 giây bằng ca nô và 72 giây bằng phà trong game. Đây là tuyến và thời gian mô phỏng. Khi tàu chạy, **V** đổi giữa góc toàn cảnh và góc trên tàu, **Esc** tạm dừng hoặc tiếp tục. Bấm **Đến bến ngay** để bỏ qua chặng vượt biển. Khi cập Vạn Gia, người chơi có thể tự đi bộ vào cảng hoặc chọn chuyến về Mũi Ngọc.
+Chọn **Ca nô** (phím **1**) hoặc **Phà** (phím **2**). Chọn **Đi dạo ở bến** nếu muốn xem bến trước. Đứng gần quầy hoặc lối ra cầu tàu, nhấn **L** để xem vé ca nô hoặc bấm nút chọn chuyến để xem cả hai loại vé.
 
-| Lên phà tại Mũi Ngọc | Đi qua cầu dẫn khi cập Vạn Gia |
+| Phương tiện | Giá một lượt | Cửa | Vị trí | Thời gian trên biển |
+| --- | --- | --- | --- | --- |
+| Ca nô | 20 xu | A | Ghế A1 trong khoang | 42 giây |
+| Phà | 10 xu | B | Boong trên | 72 giây |
+
+Giá vé, thời gian, cửa lên tàu và giao thông trên biển đều được mô phỏng trong trò chơi. Mỗi phiên khám phá đảo bắt đầu với 60 xu vé tàu, tách biệt với vỏ sò của nhật ký. Khi thiếu xu, có thể đặt lại số dư miễn phí. Vé và xu của tuyến này chỉ tồn tại trong phiên hiện tại.
+
+![Vé đã mua tại quầy ở Mũi Ngọc](mui-ngoc-quay-ve.jpg)
+
+Kiểm tra tên nhân vật, tuyến và số xu còn lại trước khi bấm **Mua vé**. Chọn **Hoàn vé** để nhận lại xu trước khi ra cửa. Khi bấm **Ra cửa A** hoặc **Ra cửa B**, nhân vật tự mang vé đến máy soát, bước qua cầu dẫn theo mực triều và vào chỗ. Trên ca nô, nhân vật mặc áo phao và ngồi vào ghế. Trên phà, nhân vật đi lên cầu thang và đứng ngắm biển.
+
+| Soát vé ca nô | Đi lên boong phà |
 | --- | --- |
-| ![Lên phà](mui-ngoc-len-pha.jpg) | ![Rời phà](van-gia-roi-pha.jpg) |
+| ![Đưa vé vào máy](mui-ngoc-soat-ve.jpg) | ![Lên phà](mui-ngoc-len-pha.jpg) |
+
+Khi tàu chạy, kéo để xoay góc toàn cảnh. Nhấn **V** để chuyển giữa toàn cảnh và góc trên tàu. Dùng **Esc** để tạm dừng hoặc tiếp tục. Bật biểu tượng loa để nghe động cơ, bước chân, gió và sóng.
 
 ![Phà trên đường ra đảo](mui-ngoc-pha.jpg)
+
+**Lên tàu ngay** bỏ qua đoạn đi bộ và soát vé. **Đến bến ngay** bỏ qua chặng biển, giữ lại hoạt cảnh rời ghế hoặc đi xuống boong và qua cầu dẫn. Chọn **Đi bộ tự do** để bỏ qua đoạn xuống tàu. Khi cập Vạn Gia, có thể đi bộ vào cảng hoặc mua vé về Mũi Ngọc.
+
+![Rời phà tại Vạn Gia](van-gia-roi-pha.jpg)
 
 ## Mở trực tiếp các cảnh
 
 | Điểm vào | Phần truy vấn sau địa chỉ ứng dụng |
 | --- | --- |
 | Chọn chuyến ở Mũi Ngọc | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=khoi-hanh-mui-ngoc` |
+| Mặt bằng Mũi Ngọc | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=mat-bang-mui-ngoc` |
+| Đi từ sân ra bến | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=san-mui-ngoc` |
 | Đi bộ trên kè Vạn Gia | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=di-bo-van-gia` |
 | Bãi Bến Hèn | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=bai-ben-hen` |
 | Bơi gần bờ | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=boi-ben-hen` |

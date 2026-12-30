@@ -165,3 +165,41 @@
   .sail-options b{font-size:16px}
   .sail-picker p,.sail-options button span{font-size:11px}
 }
+.ticket-kicker,.ticket-kicker span,.ticket-actions,.port-notice{display:flex;align-items:center;gap:7px}
+.ticket-kicker,.ticket-actions{justify-content:space-between}
+.ticket-kicker{color:#ffd692;font-weight:650;font-size:13px;margin-bottom:3px}
+.ticket-kicker span:first-child{text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.ticket-kicker span+span{color:#c2f5e4}
+.port-ticket{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;background:#fff7e7;color:#0a3738;border-radius:14px;padding:0 21px;margin:12px 0;font-size:14px}
+.port-ticket h2{font-size:clamp(16px,2.05vw,25px);line-height:1.35;letter-spacing:-.035em;font-weight:750;margin-bottom:4px}
+.port-stub{border-left:1.5px dashed #286a7373;text-align:center;position:relative;padding:10px 0 10px 24px;font:650 11px/1.35 system-ui;min-width:97px}
+.port-stub:before,.port-stub:after{content:"";position:absolute;top:-7px;left:-8px;width:14px;height:14px;border-radius:50%;background:#0c3439}
+.port-stub:after{bottom:-7px;top:auto}
+.port-stub b{display:block;font-size:32px;line-height:1.15}
+.port-stub i{display:block;height:16px;margin:4px 0;background:repeating-linear-gradient(90deg,#113d43 0 1px,transparent 1px 3px,#113d43 3px 6px,transparent 6px 8px,#113d43 8px 10px,transparent 10px 11px)}
+.ticket-actions{margin-bottom:8px}
+.isle .ticket-actions .buy{background:#ffc16b;color:#072c34;font-weight:750;padding-inline:25px}
+.isle .ticket-actions .buy:hover{background:#ffda9f}
+.port-notice{position:absolute;bottom:max(46px,7vh);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;background:#062731ed;border:1px solid #d1fcf63b;border-radius:24px;color:#fff6e6;font-weight:650;padding:10px 19px}
+.port-notice.checked{background:#075a4a;color:#c9ffe1}
+.isle.crossing .tools{max-width:60vw}
+@media(max-width:570px),(max-height:520px){
+  .port-ticket{padding:0 12px;gap:6px;font-size:12px;margin:7px 0}
+  .port-stub{padding:8px 0 8px 10px;min-width:66px;font-size:10px}
+  .port-stub b{font-size:25px}
+  .ticket-actions{margin-bottom:4px}
+  .isle .ticket-actions .buy{padding-inline:16px}
+  .isle.crossing .tools{max-width:165px}
+  .ticket-kicker{font-size:12px;margin:1px 0}
+}
+@media(max-height:400px){
+  .sail-picker{max-height:calc(100dvh - 62px);overflow:auto}
+  .isle .ticket-actions button{min-height:32px}
+}
+.isle .plan-scale{position:absolute;left:15px;bottom:31px;display:flex;gap:14px;align-items:center;background:#0d242ab8;border-radius:12px;padding:7px 12px 10px;font-size:12px;font-weight:650}
+.plan-scale span:first-child{display:flex;align-items:center;gap:4px}
+.plan-scale span:last-child{text-align:center;white-space:nowrap;border-bottom:2px solid;line-height:18px;background:linear-gradient(white,white) bottom left / 2px 6px no-repeat,linear-gradient(white,white) bottom right / 2px 6px no-repeat}
+@media(max-width:670px){.isle .plan-scale{bottom:86px}}
+.isle .pier-plan{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 10px);border-radius:22px;padding:6px 16px;font-size:13px;white-space:nowrap;background:#062c32ed;color:#fffbed}
+.isle .pier-plan:hover{background:#106360}
+@media(max-height:475px){.isle .pier-plan{bottom:auto;top:4px;min-height:26px;padding:3px 8px;background:transparent;font-size:11px}}
