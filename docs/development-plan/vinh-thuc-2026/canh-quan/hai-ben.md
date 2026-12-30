@@ -10,26 +10,65 @@ Hai bến nằm ở hai đầu tuyến ca nô trong chế độ khám phá đả
 
 ## Cách xem
 
-Từ bãi xe Vạn Gia, mở mục **Lái xe điện** và chọn **Ra bến ca nô đi Mũi Ngọc**. Để vào thẳng một cảnh, thêm `?cang=vangia&den=dao&diem=flycam-van-gia&tiet=quang` sau địa chỉ bản chơi. Đổi tham số `diem` theo bảng dưới đây.
+Từ bãi xe Vạn Gia, mở mục **Lái xe điện** và chọn **Toàn cảnh · Cảng Vạn Gia** hoặc **Ra bến ca nô đi Mũi Ngọc**. Để vào thẳng một cảnh, thêm `?cang=vangia&den=dao&diem=toan-canh-van-gia&tiet=quang` sau địa chỉ bản chơi. Đổi tham số `diem` theo bảng dưới đây.
 
 | Góc nhìn | Vạn Gia | Mũi Ngọc |
 | --- | --- | --- |
-| Toàn cảnh chuyển động | `flycam-van-gia` | `flycam-mui-ngoc` |
+| Toàn bến nhìn từ biển | `toan-canh-van-gia` | — |
+| Đi bộ dọc bờ kè | `ke-van-gia` | — |
+| Nhìn ra biển từ mặt bến phà | `doc-van-gia` | — |
+| Flycam gần cầu khách | `flycam-van-gia` | `flycam-mui-ngoc` |
 | Nhìn ngang theo ảnh tư liệu | `anh-van-gia` | `anh-mui-ngoc` |
 | Đầu lối ra tàu | `ben-van-gia` | `ben-mui-ngoc` |
 | Sân thu mua cá | — | `cho-mui-ngoc` |
 
-Trong chế độ ngắm cảnh, **F** đổi giữa flycam và mặt đất, **G** mở hoặc đóng góc mô phỏng ảnh năm 2018. **P** hiện lại điều khiển đi bộ. Thêm `&buoi=binhminh` để xem [cầu phao lúc sáng sớm](binh-minh-mui-ngoc.jpg). Giờ trong game chạy nhanh hơn đồng hồ thật.
+Trong chế độ ngắm cảnh, **F** đổi giữa flycam và mặt đất, **G** mở hoặc đóng góc mô phỏng ảnh năm 2018. Ở Vạn Gia, nhấn **O** hoặc **Toàn cảnh bến** để thấy cả dốc và cầu khách. Nhấn **P** để hiện lại điều khiển đi bộ. Thêm `&buoi=binhminh` để xem [cầu phao lúc sáng sớm](binh-minh-mui-ngoc.jpg). Giờ trong game chạy nhanh hơn đồng hồ thật.
 
 Tại lối ra hoặc gần điểm đón, nhấn **L** hay nút **Ca nô đến…**. Nhân vật tự đi ra cầu tàu. Chặng vượt biển mất khoảng 42 giây mô phỏng mỗi chiều. **Esc** tạm dừng hoặc tiếp tục. **Đến bến ngay** bỏ qua phần còn lại. Sau khi xuống tàu, đi thẳng về nhà chờ hoặc nhấn **L** để quay lại. Xe máy ở lại trên đảo. **M** mở bản đồ, nét đứt xanh biểu thị tuyến. Vé tham quan vòng vịnh ở cảnh cảng tỉ lệ thật vẫn dùng hành trình cũ.
 
 ## Cơ sở dựng cảnh và giới hạn
 
-- **Vạn Gia.** Điểm đặt theo dữ liệu địa danh của dự án ở 107.94538° Đ, 21.39299° B. Ảnh ngày 05/07/2018 cho thấy đoạn bến bê tông, bậc thấp dần, lan can, cặp lốp treo, đá ven bờ và các lớp tàu neo. Bảy tâm lốp trên được đánh dấu bằng tay trong ảnh quy về chiều rộng 860 px. Mô hình lặp nhịp này ở hai mặt. Khoảng cách, số lốp mặt khuất, hình nhà chờ và sân hàng phía tây là ước lượng.
+- **Vạn Gia.** Điểm đặt theo dữ liệu địa danh của dự án ở 107.94538° Đ, 21.39299° B. Ảnh ngày 05/07/2018 cho thấy đoạn bến bê tông, bậc thấp dần, lan can, cặp lốp treo, đá ven bờ và các lớp tàu neo. Bảy tâm lốp trên được đánh dấu bằng tay trong ảnh quy về chiều rộng 860 px. Mô hình lặp nhịp này ở hai mặt. Khoảng cách và số lốp mặt khuất là ước lượng. Hình dáng bến và dãy nhà đã được đối chiếu thêm với đoạn bay bên dưới.
 - **Mũi Ngọc.** Điểm đặt kế thừa từ `GeoIslandModel.jsx` ở 107.96556° Đ, 21.43522° B. Ảnh cùng ngày cho thấy nền gạch, giàn thép vàng, phao xanh và ca nô có máy đuôi. Một đầu giàn cố định trên sân, đầu kia theo mực triều mô phỏng. Vị trí nhà chờ, chiều dài giàn, bậc bên hông và bờ kè được nội suy. Tông trời lấy tham chiếu từ [ảnh bình minh Mũi Ngọc của Cấn Đình Loan, đăng năm 2024](https://congdankhuyenhoc.vn/vinh-thuc-hon-dao-xinh-dep-den-la-de-nho-179240905095813093.htm).
-- **Đối chiếu năm 2026.** [Cổng thông tin Quảng Ninh](https://www.quangninh.gov.vn/Trang/ChiTietTinTuc.aspx?nid=164750) xác nhận tuyến tàu cao tốc giữa hai bến. [Báo Quảng Ninh ngày 12/11/2026](https://baoquangninh.vn/mo-ben-thuy-noi-dia-xa-vinh-thuc-post3426831.html) mô tả thêm bến nghiêng bê tông tại thôn Vạn Gia. Dốc phía tây minh họa kết cấu đó. Vị trí dốc mới và quan hệ giữa dốc với cầu khách cũ cần bản vẽ hoặc ảnh trên cao để xác nhận. Trò chơi hiện mô phỏng ca nô khách, chưa có dịch vụ phà chở ô tô.
-- **Phim.** Ba phim trong kho chưa có đoạn bay xác định được mặt bằng của từng cảng. Năm mẫu nước lấy từ đoạn 61,35–65,60 giây tại Đầu Đông trong [phim về Vĩnh Thực](https://congdankhuyenhoc.vn/kham-pha-dao-vinh-thuc-hoang-so-nhung-an-chua-nhieu-dieu-thu-vi-179260905112222202.htm) chỉ tham chiếu màu nước xa bờ. Màu nước sát bến lấy từ ảnh Mũi Ngọc. Góc flycam là camera ảo trong mô hình. Chưa có căn cứ đo kích thước thật, ghép ảnh trắc địa hoặc xác nhận toàn bộ hiện trạng 2026.
+- **Đối chiếu năm 2026.** [Cổng thông tin Quảng Ninh](https://www.quangninh.gov.vn/Trang/ChiTietTinTuc.aspx?nid=164750) xác nhận tuyến tàu cao tốc giữa hai bến. [Báo Quảng Ninh ngày 12/11/2026](https://baoquangninh.vn/mo-ben-thuy-noi-dia-xa-vinh-thuc-post3426831.html) mô tả thêm bến nghiêng bê tông tại thôn Vạn Gia. Cảnh đặt dốc ở phía tây cầu khách. Chưa có bình đồ để xác nhận vị trí chính xác. Trò chơi hiện mô phỏng ca nô khách, chưa có dịch vụ phà chở ô tô.
+- **Màu nước.** Năm mẫu nước lấy từ đoạn 61,35–65,60 giây tại Đầu Đông trong [phim về Vĩnh Thực](https://congdankhuyenhoc.vn/kham-pha-dao-vinh-thuc-hoang-so-nhung-an-chua-nhieu-dieu-thu-vi-179260905112222202.htm) chỉ tham chiếu màu nước xa bờ. Hai vùng nước trong cảng còn dùng màu từ ảnh của từng bến. Các góc flycam trong game do camera ảo ghi lại.
 - **Di chuyển.** Nền địa hình dùng lưới DEM và dữ liệu bờ có sẵn của dự án. Đường cong qua vùng nước đi được trong game vòng về phía tây doi đất. Đáy biển, luồng, tốc độ và thủy triều đều được mô phỏng cho bản đồ thu nhỏ. Không sử dụng để dẫn tàu ngoài thực địa.
+
+## Vạn Gia nhìn từ phía biển
+
+![Bản dựng Vạn Gia với cầu khách, bờ kè, tháp viễn thông, dốc và nhóm thuyền neo](toan-canh-van-gia.jpg)
+
+[Phóng sự Quảng Ninh TV đăng ngày 16/08/2025](https://www.youtube.com/watch?v=1nUrWc4vgR8&t=477s) có một cú máy liên tục từ giây 476,75 đến 480,08. Tháp trên đồi, nhà mặt tiền đỏ, nhà mái ngói, đầu cầu trên cọc, đường kè cong và cụm cọc phía tây cùng xuất hiện trong [ảnh Hữu Việt do Báo Quảng Ninh đăng ngày 12/11/2026](https://baoquangninh.vn/mo-ben-thuy-noi-dia-xa-vinh-thuc-post3426831.html). Ngày chụp ảnh chưa được xác nhận. Bố trí thuyền gần như trùng nhau nên hai tư liệu có thể cùng một lượt bay. Ảnh báo dùng để đối chiếu bố cục và lấy mẫu màu, tách khỏi bộ camera COLMAP.
+
+COLMAP khớp 20/20 khung hình 1920 × 1080 lấy ở 6 hình/giây. Camera tiến gần như thẳng vào bờ nên dùng khung đầu và cuối làm cặp khởi tạo, giữ tiêu cự cố định và thử ba giá trị. Bộ dữ liệu lưu trong dự án có các kết quả sau.
+
+| Tiêu cự giả định (px) | Điểm 3D thưa | Sai số chiếu lại trung bình (px) |
+| --- | ---: | ---: |
+| 1.120 | 5.113 | 0,469 |
+| 1.380 | 4.546 | 0,476 |
+| 1.660 | 4.043 | 0,482 |
+
+Dùng nghiệm giữa để lấy vị trí tương đối của các cụm điểm tĩnh. Giữ điểm nhìn thấy từ ít nhất 6 ảnh, sai số tối đa 1,35 px. Mỗi vùng đánh dấu phải có ít nhất 12 điểm. So sánh độ sâu trung vị ở cầu, hai mặt tiền và sân phía tây giữa ba nghiệm. Sai số chiếu lại chỉ cho biết mức khớp trên ảnh. Tệp PLY lưu các điểm gốc, kể cả điểm ngoại lai, đặt gốc ở đầu cầu với các trục phải, sâu, lên theo camera đầu. Tọa độ dùng đơn vị tương đối.
+
+`van-gia-profile.json` cung cấp các mốc cho `vanGia.js`. Trục ngang và chiều sâu được co giãn riêng để nối với bản đồ đảo thu nhỏ, giữ lối lên ca nô và nhánh đường hiện có. Mặt khuất, kích thước từng nhà, công năng nhà có biển cảng, cột đèn và thuyền là phần mô phỏng. Trò chơi dựng hình học từ các mốc và vật liệu, không tải phim hoặc đám mây điểm khi chạy.
+
+[Quyết định 778/QĐ-UBND ngày 06/11/2026, Điều 1](https://www.quangninh.gov.vn/Lists/VanBanPhapQuy/Attachments/72222/Quy%E1%BA%BFt%20%C4%91%E1%BB%8Bnh%20C%C3%B4ng%20b%E1%BB%91%20B%E1%BA%BFn%20th%E1%BB%A7y%20n%E1%BB%99i%20%C4%91%E1%BB%8Ba%20x%C3%A3%20V%C4%A9nh%20Th%E1%BB%B1c.signed.pdf#page=1) ghi dốc bê tông 8 × 24 m và mặt bến 406 m². Khu giữa khung hình thiếu thị sai nên vị trí và độ dốc được ước lượng theo ảnh và đầu nhánh đường. Hệ số tại bến là 0,54 đơn vị game/m, diện tích nhân 0,54². Việc dùng kích thước trong quyết định cho dốc thấy trên phim năm 2025 là một giả định. Chưa có mốc VN-2000 hay bản vẽ để kiểm chứng.
+
+| Dốc xuống nước | Bờ kè nhìn về cầu khách |
+| --- | --- |
+| ![Dốc bê tông ở bến phà](doc-van-gia.jpg) | ![Lối đi bên bờ kè](ke-van-gia.jpg) |
+
+## Tái lập dữ liệu Vạn Gia
+
+Chạy trong `EDUVERSE_3D/client` với tư liệu đã kiểm tra trên máy. `../.capture/web/files/van-gia-qtv-source.mp4` là đoạn hình không tiếng từ giây 475 đến 481 của phóng sự. `../.capture/web/files/2026-12-21/van-gia-ben-nghieng.img` là ảnh báo gốc. Chương trình đối chiếu SHA-256 trước khi chạy. Đoạn xem nhanh 80 khung hình trong thư mục địa điểm đã được cắt và mã hóa lại nên không thay thế được đoạn nguồn sáu giây.
+
+```sh
+npm run capture -- setup
+../.capture/venv/bin/python scripts/trace-van-gia.py --solve --ply "../../Anh Cang Van Gia/Du lieu 3D/Van-Gia-QTV.ply"
+node --test scripts/harbors.test.mjs
+```
+
+`--solve` chuẩn bị những bộ camera còn thiếu. Khi đã có dữ liệu trong `../.capture/jobs/van-gia-qtv/solve-*/0`, có thể bỏ tùy chọn này. Xem `van-gia-report.json` trong thư mục công việc để biết kết quả của ba nghiệm. Báo cáo `report.json` của lần chạy tự động ban đầu không được dùng để đặt mốc. Số điểm có thể dao động nhẹ khi khớp lại từ đầu. Tệp nguồn, cơ sở dữ liệu và PLY chỉ lưu trên máy.
 
 ## Đối chiếu Mũi Ngọc bằng flycam
 

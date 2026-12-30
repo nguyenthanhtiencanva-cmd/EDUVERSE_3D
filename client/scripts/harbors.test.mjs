@@ -1,17 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bounds,port,terrain,dist} from '../src/world/roam/island.js';
+import {bounds,port,terrain,dist,roads} from '../src/world/roam/island.js';
 import {createJourney,advance,cycle} from '../src/world/roam/journey.js';
 import {breaker,harborWeight} from '../src/world/roam/surf.js';
 import {startLife,footGuide} from '../src/world/roam/islandLife.js';
 import {populate} from '../src/world/roam/settlement.js';
 import {clearance,flotilla} from '../src/world/roam/marine.js';
 import {overlap,cameraArm} from '../src/world/roam/contact.js';
-import {coastView,dronePose,scenicView} from '../src/world/roam/coastLife.js';
+import {coastView,dronePose,scenicView,startFlight} from '../src/world/roam/coastLife.js';
 import {muiNgoc,berth,harborDeck,pierFloor,quayY,plazaY,floatY,fenders,waitingPassenger} from '../src/world/roam/harbors.js';
 import {departure,sail,landing,serviceDock,terminals,otherPort,harborBoats,coasters,ferryPosition,
   rideSeconds,crossingView,finishPassage} from '../src/world/roam/harborTrip.js';
+import {blocks,edge,shore,ramp,slope,mooringPosts,portCast} from '../src/world/roam/vanGia.js';
+import {vanGiaWaterfront,coveredSkiff} from '../src/world/roam/vanGiaGeometry.js';
+import vanGia from '../src/education/van-gia-profile.json' with {type:'json'};
 import * as structure from '../src/world/roam/harborGeometry.js';
 
 const dem=readFileSync(new URL('../public/terrain/vinh-thuc.f32',import.meta.url));
@@ -165,6 +168,108 @@ test('Port geometry is finite, colored, and merged by structure',()=>{
 import {face,buildings,loads,slipHeight,walls} from '../src/world/roam/muiNgoc.js';
 import {waterfront} from '../src/world/roam/muiNgocGeometry.js';
 import profile from '../src/education/mui-ngoc-profile.json' with {type:'json'};
+
+test('Vạn Gia controls place the waterfront behind a continuous seawall',()=>{
+  assert.ok(vanGia.solutions.some(s=>s.focal===vanGia.assumedFocal));
+  for(const s of vanGia.solutions){
+    assert.equal(s.frames,20);
+    assert.ok(s.count>=2000&&s.errorPx<1);
+  }
+  for(const m of Object.values(vanGia.markers))assert.ok(m.support>=12);
+  for(let i=1;i<shore.length;i++){
+    const [u,z]=shore[i];
+    assert.ok(u>shore[i-1][0]);
+    near(edge(u),z);
+  }
+  for(const {u,z,width,depth} of blocks){
+    const q=berth(port,u,-z);
+    assert.ok(land.nearby(q).some(o=>overlap(q.x,q.z,.31,o)));
+    for(const s of [-1,1])assert.ok(z-depth/2>edge(u+s*width/2));
+  }
+  for(const g of [vanGiaWaterfront((x,z)=>land.height(port.x+x,port.z+z)),coveredSkiff()]){
+    const {position,color,normal}=g.attributes;
+    assert.ok(position.count>0&&position.count<85000);
+    assert.equal(position.count,color.count);
+    for(const a of [position,normal,color])assert.ok(a.array.every(Number.isFinite));
+    g.dispose();
+  }
+});
+test('Vạn Gia ferry deck, sloping lane and seabed match at low and high tide',()=>{
+  near(ramp.width/ramp.scale,8);
+  near(ramp.run/ramp.scale,24);
+  near(ramp.padWidth*ramp.padDepth/ramp.scale**2,406);
+  for(const tide of [-.62,.62]){
+    for(const du of [-1.5,0,1.5])for(let j=-50;j<=100;j++){
+      const z=ramp.z-j*ramp.run/100,x=ramp.u+du;
+      const q=berth(port,x,-z);
+      const floor=land.walkingHeight(q.x,q.z,tide);
+      near(floor,j<0?ramp.y:slope(z));
+      assert.ok(land.node(q.x,q.z)<floor);
+      assert.ok(!land.nearby(q).some(o=>overlap(q.x,q.z,.31,o)));
+    }
+  }
+  // The last bend of the mapped spur must clear both entry posts.
+  for(const road of roads)for(let i=1;i<road.length;i++){
+    const a=road[i-1],b=road[i];
+    if(dist(b,port)>72)continue;
+    for(let j=0;j<=10;j++){
+      const x=a.x+(b.x-a.x)*j/10,z=a.z+(b.z-a.z)*j/10;
+      assert.ok(!land.nearby({x,z}).some(o=>overlap(x,z,1,o)));
+    }
+  }
+  for(const {u,z} of mooringPosts)assert.ok(clearance({...berth(port,u,-z),yaw:0},land,[])<0);
+  for(let w=1;w<23;w+=.5)assert.ok(clearance({...berth(port,ramp.u,w),yaw:0},land,[])>0);
+});
+test('Vạn Gia viewing points preserve the footpath, T-head and passenger launch',()=>{
+  const p=player('toan-canh-van-gia',9);
+  assert.equal(departure(p),port);
+  assert.ok(p.aerial&&p.overview);
+  for(const aspect of [.46,1.66])for(const t of [0,12,39,67]){
+    const {goal,eye}=dronePose(p,t,aspect);
+    assert.ok(eye.y>land.height(eye.x,eye.z)+10);
+    assert.ok(goal.x>port.x+ramp.u-1&&goal.x<port.x+7&&goal.z>port.z);
+  }
+  startFlight(p,true);
+  assert.ok(!p.overview&&p.photoView);
+  startFlight(p);
+  assert.ok(!p.overview&&!p.photoView);
+  scenicView(p,false);
+  assert.ok(!p.aerial&&!p.scenic&&sail(p));
+  for(const id of ['ke-van-gia','doc-van-gia','nguoi-van-gia','di-bo-van-gia']){
+    const q=player(id,9);
+    assert.equal(!!q.scenic,id!=='di-bo-van-gia');
+    assert.equal(!!q.aerial,id==='nguoi-van-gia');
+    if(id==='di-bo-van-gia'){
+      assert.equal(q.mode,'foot');
+      assert.ok(!q.view&&!q.suit&&!q.paused);
+    }
+    inside(q);
+    assert.ok(land.walkingHeight(q.x,q.z,.62)>1);
+    assert.ok(!land.nearby(q).some(o=>overlap(q.x,q.z,.31,o)));
+  }
+  for(let u=2.8;u<20.2;u+=.1){
+    const q=berth(port,u,-2.85);
+    assert.ok(land.walkingHeight(q.x,q.z,.62)>1);
+    assert.ok(!land.nearby(q).some(o=>overlap(q.x,q.z,.31,o)));
+  }
+  for(let u=-4.8;u<4;u+=.1){
+    near(pierFloor(port,u,9.74),quayY-.408);
+    const q=berth(port,u,9.74);
+    assert.ok(!land.nearby(q).some(o=>overlap(q.x,q.z,.31,o)));
+  }
+});
+
+test('Các nhân vật Meshy đứng trên mặt bến Vạn Gia, chừa lối đi và chỗ câu',()=>{
+  for(const spot of portCast){
+    const q=berth(port,spot.u,-spot.z);
+    for(const tide of [-.62,.62])near(land.walkingHeight(q.x,q.z,tide),quayY);
+    assert.deepEqual(land.nearby(q).filter(o=>overlap(q.x,q.z,.31,o)).map(o=>o.type),['person']);
+    if(spot.role==='angler'){
+      const x=q.x+3.56*Math.sin(spot.yaw),z=q.z+3.56*Math.cos(spot.yaw);
+      assert.ok(land.height(x,z)<-.65);
+    }
+  }
+});
 
 test('Mũi Ngọc follows the registered seawall, preserving the two gaps and a walkable promenade',()=>{
   for(const [u,z] of profile.profile){

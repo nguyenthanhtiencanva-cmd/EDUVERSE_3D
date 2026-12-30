@@ -1,6 +1,6 @@
 import React,{memo,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
-import {DoubleSide,Float32BufferAttribute,Object3D,PlaneGeometry} from 'three';
+import {Color,DoubleSide,Float32BufferAttribute,Object3D,PlaneGeometry} from 'three';
 import {Palms} from '../vangia/PortDetails';
 import {detailBuilder} from '../vangia/detailGeometry';
 import {sandGLSL,sandTrail} from './sand';
@@ -14,12 +14,13 @@ import {yard} from './household';
 import {Foliage,Understory,DuneBelt} from './Foliage';
 import {relief,stucco} from './surfaces';
 import {wallInset,courtTrees} from './eastCoast';
-import {beaches,terrace} from './island';
+import {beaches,terrace,port} from './island';
 const beach=beaches[1],east=beaches[0];
 import {BeachGrove,DirectionSigns} from './Roadside';
 import {PortScenes} from './PortScenes';
 import {muiNgoc} from './harbors';
 import {buildings,face} from './muiNgoc';
+import {blocks,planters,mast,ramp,finish as portPaint} from './vanGia';
 import {terminals} from './harborTrip';
 import {villageHome,furnish} from './village';
 
@@ -104,6 +105,12 @@ function groundMaterial(shader,u){
     float exposed=max(rocks,cliffs)*(1.-smoothstep(1.27,3.22,loc.y+.92*(moss-.5)));
     vec3 redStone=mix(vec3(.138,.076,.063),vec3(.35,.239,.206),n)*(.44+.81*fine+.42*stone.a);
     soil=mix(soil,redStone,exposed);
+    // The apron is flanked by dark tidal sediment in the November reference.
+    vec2 slip=loc.xz-vec2(${port.x+ramp.u},${port.z+ramp.z});
+    float tidalBank=(1.-smoothstep(8.,25.,abs(slip.x)))*(1.-smoothstep(-1.,4.,slip.y));
+    tidalBank*=smoothstep(-18.,-10.,slip.y)*(1.-smoothstep(1.12,1.45,loc.y));
+    vec3 mud=vec3(${new Color(portPaint.mud).toArray().map(n=>n.toFixed(5)).join(',')});
+    soil=mix(soil,mud*(.87+.71*stone.a+.64*fine+.25*ribs),.88*tidalBank);
     float wash=runUp(loc.xz,seconds)+.092*(n-.5);
     float residue=runUp(loc.xz,seconds-1.32);
     float film=sand*smoothstep(-.92,-.06,submerged+max(wash,residue*.88)+.16*(moss-.5));
@@ -371,12 +378,18 @@ export function Landscape({land,p,u,quality}){
           plant('canopy',site.x+z,site.z-u,.69+.13*Math.sin(z*2),u);
         continue;
       }
-      for(let i=0;i<164;i++){
-        const a=i*2.4,d=14+Math.sqrt((i*71)%113)*7.5;
-        const x=site.x+d*Math.cos(a),z=site.z+d*Math.sin(a);
-        if(land.height(x,z)<1.84||land.road(x,z)<5.4)continue;
-        if(z-site.z<25&&x-site.x<0)continue;
-        plant(i%4?'canopy':'shrubs',x,z,.74+.22*Math.sin(35*i),a);
+      for(const [u,b] of planters){
+        const x=site.x+u,z=site.z+b;
+        items.canopy.push({x,z,h:land.height(x,z)+.39,size:.63+.13*Math.sin(u),yaw:b});
+      }
+      // Fill the wooded saddle, leaving the photographed fronts and roads open.
+      for(let i=0;i<940;i++){
+        const u=i<650?((i*.618034)%1)*188-109:(i<820?6:-113)+((i*.618034)%1)*57;
+        const b=i<650?15+((i*71)%1049)*.064:(i<820?18:29)+((i*71)%1049)*.032;
+        const x=site.x+u,z=site.z+b;
+        if(land.height(x,z)<1.86||land.road(x,z)<5.2||Math.hypot(u-mast.u,b-mast.z)<2.3)continue;
+        if(blocks.some(q=>Math.abs(q.u-u)<q.width/2+1.8&&Math.abs(q.z-b)<q.depth/2+1.8))continue;
+        plant(i<650&&i%5?'tree':'canopy',x,z,1.03+.28*Math.sin(35*i),2.4*i);
       }
     }
     return {tiles,items,palms,nearPalms};

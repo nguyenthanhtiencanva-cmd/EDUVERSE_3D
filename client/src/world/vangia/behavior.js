@@ -19,7 +19,7 @@ export function clearsSpeakers(position, x, z, speakers) {
 }
 
 // Hoàn lại tư thế trước khi mixer đọc khung kế tiếp, kể cả khi clip không có keyframe mới.
-export function createPortPose(scene, phase) {
+export function createPortPose(scene, phase, waterOffset = seaHeight) {
   const head = scene.getObjectByName('Head');
   const cork = scene.getObjectByName('Float');
   const base = new Quaternion(), rotation = new Quaternion();
@@ -38,7 +38,7 @@ export function createPortPose(scene, phase) {
         anchor.copy(cork.position);
         cork.getWorldPosition(point);
         // Cộng sóng vào nhịp cắn câu có sẵn. Đầu dây dùng cùng xương với phao.
-        point.y += seaHeight(point.x,point.z,time);
+        point.y += waterOffset(point.x,point.z,time);
         cork.position.copy(cork.parent.worldToLocal(point));
       }
       if (!head) return;

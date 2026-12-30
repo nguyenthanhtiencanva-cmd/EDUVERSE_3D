@@ -1,0 +1,199 @@
+.player-studio {
+  --sun: #ffbf64;
+  --deep: #082f34;
+  --side: clamp(36px,7.6vw,150px);
+  isolation: isolate;
+  height: 100%;
+  overflow: auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: 41% 59%;
+  grid-template-rows: 12% 1fr auto 1fr 12%;
+  color: #fffdf5;
+  background: var(--deep);
+  font-family: system-ui, sans-serif;
+}
+.player-studio::before, .player-studio::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.player-studio::before {
+  background: url(../assets/coast/ben-hen-player.jpg) center / cover;
+  filter: blur(3px);
+  transition: filter .4s;
+}
+.player-studio.portrait::before {filter: blur(9px)}
+.player-studio::after {
+  background: linear-gradient(90deg, #06272cf7, #062a30ea 23%, #072d3270 50%, transparent 72%),
+    linear-gradient(0deg, #05202893, transparent 25%, transparent 81%, #0b2c3b49);
+}
+.player-studio header {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-self: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 var(--side);
+  z-index: 2;
+}
+.player-studio header > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.player-studio header a {letter-spacing: .15em; text-transform: uppercase}
+.player-studio header a:hover {color: var(--sun)}
+.player-studio header button, .ps-motion div, .ps-stage span {
+  border-radius: 40px;
+  background: #05232bd6;
+  border: 1px solid #ffffff4a;
+  box-shadow: 0 3px 18px #0122261a;
+}
+.player-studio header button {padding: 0 18px}
+.player-studio :is(button,a):focus-visible {outline: 3px solid white; outline-offset: 4px}
+.ps-title,.ps-people,.ps-start {
+  grid-column: 1;
+  margin-left: var(--side);
+  z-index: 1;
+}
+.ps-title {grid-row: 2; align-self: end}
+.ps-title p, .ps-start p {
+  color: var(--sun);
+  letter-spacing: .19em;
+  text-transform: uppercase;
+  font-weight: 750;
+  font-size: 13px;
+}
+.ps-title h1 {
+  font-size: clamp(66px,min(8.7vw,13vh),154px);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -.057em;
+  margin: 10px 0 16px -4px;
+}
+.ps-title .ps-long {font-size: clamp(34px,4.22vw,78px); letter-spacing: -.04em}
+.ps-title div {font-size: clamp(14px,1.18vw,20px); color: #ebf3ee; white-space: pre-wrap}
+.ps-people {
+  grid-row: 3;
+  display: flex;
+  gap: 19px;
+  align-items: center;
+  padding: clamp(23px,4vh,64px) 0 clamp(32px,6.5vh,86px);
+}
+.ps-people button {
+  width: clamp(64px,min(7.2vw,10.8vh),112px);
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 50%;
+  border: 2px solid #ffffff66;
+  padding: 4px;
+  transition: transform .22s;
+}
+.ps-people img {width: 100%; height: 100%; border-radius: 50%; background: #bbcecc}
+.ps-people button[aria-pressed=true] {border-color: var(--sun)}
+.ps-people button[aria-pressed=true] img {background: #ecd2af}
+.ps-people button:hover {transform: translateY(-3px)}
+.ps-people i {
+  position: absolute;
+  right: -2px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--deep);
+  background: var(--sun);
+}
+.ps-stage {grid-column: 2; grid-row: 1 / 5; min-height: 0; position: relative; touch-action: none}
+.portrait .ps-stage {mask-image: linear-gradient(black 77%, transparent 100%)}
+.ps-stage canvas {cursor: grab}
+.ps-stage canvas:active {cursor: grabbing}
+.ps-stage span {position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 10px 16px; font-size: 14px}
+.ps-motion {
+  grid-column: 2;
+  grid-row: 5;
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: -1.8vh;
+}
+.ps-motion div {display: flex; gap: 2px; padding: 4px}
+.ps-motion button {font-size: 14px; font-weight: 650; min-width: 83px; height: 38px; border-radius: 28px}
+.ps-motion button:hover, .player-studio header button:hover {background: #305359}
+.ps-motion button[aria-pressed=true] {background: #fff9ec; color: var(--deep)}
+.ps-motion span {display: flex; align-items:center; gap: 6px; font-size: 13px; text-shadow: 0 1px 4px #052328}
+.ps-start {grid-row: 4; width: min(29vw,380px); align-self: start}
+.ps-start p {margin-bottom: 16px; color: #cee2de; font-size: 12px}
+.ps-start a {
+  display: flex;
+  justify-content: start;
+  align-items: center;
+  gap: 14px;
+  height: clamp(52px,7.6vh,72px);
+  margin-top: 12px;
+  padding: 0 22px;
+  font-size: clamp(16px,1.4vw,22px);
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid #c9eded80;
+  background: #133d42c7;
+  transition: transform .2s;
+}
+.ps-start a:first-of-type {color: #102f33; background: var(--sun); border-color: transparent}
+.ps-start svg {width: 21px}
+.ps-start svg:last-child {margin-left: auto}
+.ps-start a:hover {transform: translateX(5px)}
+@media (min-width: 761px) and (max-height: 625px), (orientation: landscape) and (max-width: 760px) {
+  .player-studio {--side: 5vw; grid-template-rows: 14% 1fr auto 1fr 14%}
+  .ps-title h1 {font-size: 10vh; margin: 2px 0 5px}
+  .ps-title h1.ps-long {font-size: 4.3vw}
+  .ps-title div,.ps-title p,.ps-start p {font-size: 11px}
+  .ps-people {padding: 3vh 0}
+  .ps-people button {width: clamp(45px,11vh,64px); padding: 2px}
+  .ps-people i {height: 18px; width: 18px}
+  .ps-start {width: 31vw}
+  .ps-start a {height: clamp(37px,9vh,46px); margin-top: 6px; padding: 0 13px; font-size: 14px; gap: 8px}
+  .ps-start p {display: none}
+  .ps-motion {margin: 0}
+  .ps-motion span {display: none}
+  .ps-motion button {height: 32px; min-width: 70px; font-size: 13px}
+  .player-studio header > * {height: 33px; font-size: 12px}
+}
+@media (max-width: 760px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  .player-studio {
+    --side: 5.5vw;
+    grid-template-columns: 1fr;
+    grid-template-rows: 64px minmax(245px,1fr) 50px auto auto;
+    padding-bottom: max(18px,env(safe-area-inset-bottom));
+  }
+  .player-studio::before {background-position: 55% center}
+  .player-studio::after {background: linear-gradient(0deg,#06272c 0%,#06272cfc 19%,#06272c88 34%,transparent 55%,transparent 80%,#06272c91)}
+  .ps-stage {grid-area: 2/1; margin-top: -20px}
+  .ps-title {grid-area: 4/1; text-shadow: 0 1px 4px #06272c; align-self: center; padding: 19px 0; width: 46%}
+  .ps-title h1 {font-size: 42px; margin: 4px 0 0}
+  .ps-title h1.ps-long {font-size: clamp(19px,5.7vw,32px)}
+  .ps-title p {font-size: 11px; letter-spacing: .13em}
+  .ps-title div, .ps-start p, .ps-motion span {display: none}
+  .ps-people {grid-area: 4/1; justify-self: end; padding: 0; margin: 0 var(--side) 0 0; gap: 1.7vw}
+  .ps-people button {width: min(14.5vw,75px); padding: 2px}
+  .ps-people i {width: 18px; height: 18px}
+  .ps-motion {grid-area: 3/1; margin: 0}
+  .ps-start {grid-area: 5/1; width: auto; margin: 0 var(--side); display: grid; gap: 10px}
+  .ps-start a {height: 49px; margin: 0; font-size: 16px}
+  .player-studio header > * {font-size: 12px; height: 38px}
+}
+@media (max-height: 695px) and (orientation: portrait) {
+  .ps-title {padding: 10px 0}
+  .ps-title h1 {font-size: 32px}
+  .player-studio {grid-template-rows: 54px minmax(192px,1fr) 46px auto auto}
+  .ps-start a {height: 43px}
+}

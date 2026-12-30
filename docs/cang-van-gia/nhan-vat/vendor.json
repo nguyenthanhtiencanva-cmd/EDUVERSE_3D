@@ -17,8 +17,8 @@
     "ok": true,
     "objects": {
       "Body_vendor": {
-        "tris": 10200,
-        "verts": 5087,
+        "tris": 13500,
+        "verts": 6746,
         "materials": 1,
         "modifiers": [
           "ARMATURE"
@@ -27,8 +27,8 @@
         "shape_keys": 0
       },
       "Props_vendor": {
-        "tris": 316,
-        "verts": 166,
+        "tris": 848,
+        "verts": 434,
         "materials": 1,
         "modifiers": [
           "ARMATURE"
@@ -37,21 +37,37 @@
         "shape_keys": 0
       }
     },
-    "total_tris": 10516,
-    "total_verts": 5253,
+    "total_tris": 14348,
+    "total_verts": 7180,
     "draw_calls_est": 2,
     "unique_materials": 2,
     "textures": [
       {
         "name": "Image_0",
         "size": [
-          1024,
-          1024
+          2048,
+          2048
         ],
-        "mb": 5.3
+        "mb": 21.3
+      },
+      {
+        "name": "Image_1",
+        "size": [
+          2048,
+          2048
+        ],
+        "mb": 21.3
+      },
+      {
+        "name": "normal",
+        "size": [
+          2048,
+          2048
+        ],
+        "mb": 21.3
       }
     ],
-    "texture_vram_mb_uncompressed": 5.3,
+    "texture_vram_mb_uncompressed": 64.0,
     "bones": 25,
     "kind": "character",
     "budget": {
@@ -72,16 +88,16 @@
     "pass": true,
     "errors": [],
     "warnings": [],
-    "ground_z": -0.0,
+    "ground_z": 0.0001,
     "zfighting": [],
     "floating": [],
     "back_to_back": [],
     "enclosed": [],
     "objects": {
       "Body_vendor": {
-        "verts": 5087,
-        "faces": 10200,
-        "tris": 10200,
+        "verts": 6746,
+        "faces": 13500,
+        "tris": 13500,
         "ngons": 0,
         "boundary_edges": 0,
         "nonmanifold_edges": 0,
@@ -91,7 +107,7 @@
         "zero_length_edges": 0,
         "inconsistent_normals_edges": 0,
         "duplicate_verts": 0,
-        "islands": 2,
+        "islands": 1,
         "inside_out_islands": 0,
         "scale": [
           1.0,
@@ -102,10 +118,10 @@
         "unweighted_verts": 0,
         "verts_over_4_influences": 0,
         "uv_maps": 1,
-        "uv_oob_pct": 0.0,
+        "uv_oob_pct": 0.01,
         "uv_zero_area_faces": 0,
         "uv_overlap_pct": 0.0,
-        "uv_coverage_pct": 58.8
+        "uv_coverage_pct": 67.8
       }
     }
   },
@@ -114,16 +130,16 @@
     "pass": true,
     "errors": [],
     "warnings": [],
-    "ground_z": -0.0,
+    "ground_z": 0.0001,
     "zfighting": [],
     "floating": [],
     "back_to_back": [],
     "enclosed": [],
     "objects": {
       "Body_vendor": {
-        "verts": 5087,
-        "faces": 10200,
-        "tris": 10200,
+        "verts": 6746,
+        "faces": 13500,
+        "tris": 13500,
         "ngons": 0,
         "boundary_edges": 0,
         "nonmanifold_edges": 0,
@@ -133,7 +149,7 @@
         "zero_length_edges": 0,
         "inconsistent_normals_edges": 0,
         "duplicate_verts": 0,
-        "islands": 2,
+        "islands": 1,
         "inside_out_islands": 0,
         "scale": [
           1.0,
@@ -145,9 +161,9 @@
         "verts_over_4_influences": 0
       },
       "Props_vendor": {
-        "verts": 166,
-        "faces": 202,
-        "tris": 316,
+        "verts": 434,
+        "faces": 508,
+        "tris": 848,
         "ngons": 0,
         "boundary_edges": 0,
         "nonmanifold_edges": 0,
@@ -157,7 +173,7 @@
         "zero_length_edges": 0,
         "inconsistent_normals_edges": 0,
         "duplicate_verts": 0,
-        "islands": 4,
+        "islands": 5,
         "inside_out_islands": 0,
         "scale": [
           1.0,

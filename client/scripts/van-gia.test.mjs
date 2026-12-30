@@ -5,6 +5,9 @@ import { AnimationMixer, Box3, Group, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { findNearbyInteraction, INTERACTABLES } from '../src/player/interactions.js';
+import { readAvatar } from '../src/player/avatars.js';
+import { createAvatarMotion } from '../src/player/avatarMotion.js';
+import { outfit } from '../src/world/vangia/outfit.js';
 import { useStore } from '../src/store/useStore.js';
 import { FISHING_SPOT, PORT_PEOPLE } from '../src/world/vangia/people.js';
 import { PORT_CONVERSATIONS, portSpeaker, withinReach } from '../src/world/vangia/conversations.js';
@@ -468,6 +471,45 @@ async function portActor(role) {
   return { scene, node, point, pose, bounds };
 }
 
+test('Hai nhân vật Meshy mới giữ đủ lớp PBR và trọng số khung xương sau nén web',async()=>{
+  for(const role of ['angler','vendor']){
+    const file=readFileSync(new URL('../src/assets/models/port_life_'+role+'.glb',import.meta.url));
+    const doc=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
+    const material=doc.materials.find(m=>m.name==='MAT_Body_'+role);
+    const {baseColorTexture,metallicRoughnessTexture}=material.pbrMetallicRoughness;
+    for(const t of [baseColorTexture,metallicRoughnessTexture,material.normalTexture]){
+      const index=doc.textures[t.index].extensions.EXT_texture_webp.source;
+      assert.equal(doc.images[index].mimeType,'image/webp');
+    }
+    const model=await loadScene('port_life_'+role);
+    const body=model.getObjectByName('Body_'+role);
+    const weights=body.geometry.attributes.skinWeight;
+    assert.equal(weights.itemSize,4);
+    for(let i=0;i<weights.count;i++){
+      const total=weights.getX(i)+weights.getY(i)+weights.getZ(i)+weights.getW(i);
+      assert.ok(Math.abs(total-1)<.015);
+    }
+  }
+});
+
+test('Phao của bác ngư dân theo mặt nước và trở về vị trí gốc sau mỗi khung hình',async()=>{
+  const {scene,pose,point}=await portActor('angler');
+  const deck=1.298;
+  scene.position.set(7.86,deck,.61);
+  scene.rotation.y=Math.PI-.28;
+  for(const tide of [-.62,.62]){
+    const correction=createPortPose(scene,1,()=>3.5-deck+tide);
+    for(const t of [.01,.225,.47,.85]){
+      pose('Jig',t);
+      const rest=point('Float');
+      correction.apply(t,.016,'Jig',0,false,0);
+      assert.ok(Math.abs(point('Float').y-tide)<.19);
+      correction.restore();
+      assert.ok(point('Float').distanceTo(rest)<1e-5);
+    }
+  }
+});
+
 test('Hướng sáng trên mặt nước và nguồn sáng chính trùng nhau ở cả ba buổi', () => {
   const noise = harborTexture();
   assert.equal(noise.image.data.length, 256*256*4);
@@ -689,4 +731,81 @@ test('Theo chỉ dẫn hai chiều qua cầu và toàn cảng, không đi xuyên
   ]) {
     followGuide(sx, 0, sz, INTERACTABLES.vangia.find((item) => item.id === id));
   }
+});
+
+test('Chọn nhân vật ưu tiên liên kết, nhớ lựa chọn cũ và hỗ trợ chế độ riêng tư', () => {
+  const resolve = (search, saved) => readAvatar({ location: { search }, localStorage: { getItem: () => saved } }).id;
+  assert.equal(resolve('', null), 'minh');
+  assert.equal(resolve('', 'bad json'), 'minh');
+  assert.equal(resolve('', '{"gender":"female"}'), 'female');
+  assert.equal(resolve('', '{"gender":"male"}'), 'male');
+  assert.equal(resolve('', '{"id":"minh","gender":"male"}'), 'minh');
+  assert.equal(resolve('?avatar=nu', '{"id":"minh"}'), 'female');
+  assert.equal(resolve('?avatar=nam', null), 'male');
+  assert.equal(resolve('?avatar=minh', '{"gender":"female"}'), 'minh');
+  const original = state();
+  try {
+    state().setAvatar('female');
+    assert.equal(state().avatarGender, 'female');
+    state().setAvatar('minh');
+    assert.equal(state().avatarId, 'minh');
+    assert.equal(state().avatarGender, 'male');
+    state().setAvatar('invalid');
+    assert.equal(state().avatarId, 'minh');
+  } finally {
+    useStore.setState(original, true);
+  }
+});
+
+test('Minh có đủ chuyển động, tiếp đất, chạm tay lái và quạt tay luân phiên', async () => {
+  const {scene, animations} = await loadModel('player_minh');
+  const actor = scene.getObjectByName('Minh');
+  assert.ok(actor.isSkinnedMesh && actor.geometry.index.count / 3 <= 18000);
+  assert.ok(createAvatarMotion(scene)?.legs.every(leg => leg.points.length));
+  const mixer = new AnimationMixer(scene);
+  const at = id => scene.getObjectByName(id).getWorldPosition(new Vector3());
+  const play = name => {
+    const clip = animations.find(a => a.name === name);
+    assert.ok(clip && clip.duration > .5, name);
+    for (const track of clip.tracks) assert.ok(track.values.every(Number.isFinite), track.name);
+    mixer.stopAllAction();
+    mixer.clipAction(clip).play();
+    mixer.setTime(0);
+    return clip.duration;
+  };
+  play('Idle');
+  assert.ok(Math.abs(at('Hips').y-.94) < .025);
+  for (const role of ['pack', 'vest']) {
+    const remove = outfit(scene,role);
+    assert.equal(scene.getObjectByName('VanGia_'+role).parent.name,'Spine02');
+    remove();
+    assert.equal(scene.getObjectByName('VanGia_'+role), undefined);
+  }
+  for (const name of ['Walk','Run']) {
+    const duration = play(name);
+    for (let i = 0; i < 32; i++) {
+      mixer.setTime(i*duration/32);
+      scene.updateMatrixWorld(true);
+      actor.skeleton.update();
+      const low = new Box3().setFromObject(actor,true).min.y;
+      assert.ok(low > -.012 && low < (name === 'Walk' ? .013 : .15), name+' '+i+' '+low);
+    }
+  }
+  play('Ride');
+  for (const side of ['Left','Right']) {
+    const hand = at(side+'Hand');
+    const grip = new Vector3(side === 'Left' ? .297 : -.297,1.078,.38);
+    assert.ok(hand.add(new Vector3(0,-.037,-.159)).distanceTo(grip)<.11);
+  }
+  play('Sit');
+  assert.ok(Math.abs(at('Hips').y-.602)<.01 && at('LeftLeg').z>at('LeftUpLeg').z+.3);
+  const meal = play('Eat'), low = at('RightHand').y;
+  mixer.setTime(meal*.5);
+  assert.ok(at('RightHand').y>low+.09 && at('Hips').y>.91);
+  const stroke = play('Crawl');
+  assert.ok(at('LeftHand').y-at('RightHand').y>.75);
+  mixer.setTime(stroke*.5);
+  assert.ok(at('RightHand').y-at('LeftHand').y>.75);
+  play('Tread');
+  assert.ok(at('LeftHand').x-at('RightHand').x>.8);
 });

@@ -1,3 +1,4 @@
+import { AVATARS, AVATAR_KEY, readAvatar } from '../player/avatars.js';
 import { create } from 'zustand';
 import { LIGHTHOUSE_WORLD, stairEntryAt } from '../world/lighthouse/layout.js';
 import { nearbyLighthouseStop, readTourProgress, saveTourProgress } from '../world/lighthouse/tour.js';
@@ -30,29 +31,23 @@ function guessQuality() {
 
 const savedQuality = readSavedQuality();
 
-// Nhân vật du khách người chơi chọn (nam/nữ); lưu trong trình duyệt. ?avatar=nu|nam để xem nhanh.
-const AVATAR_KEY = 'eduverse-avatar';
-function readAvatarGender() {
-  try {
-    const param = new URLSearchParams(window.location.search).get('avatar');
-    if (param === 'nu' || param === 'female') return 'female';
-    if (param === 'nam' || param === 'male') return 'male';
-    return JSON.parse(localStorage.getItem(AVATAR_KEY) || '{}').gender === 'female' ? 'female' : 'male';
-  } catch {
-    return 'male';
-  }
-}
+const initialAvatar = readAvatar();
 
-export const useStore = create((set) => ({
-  avatarGender: readAvatarGender(),
-  setAvatarGender: (avatarGender) => {
+export const useStore = create((set, get) => ({
+  avatarId: initialAvatar.id,
+  avatarGender: initialAvatar.gender,
+  setAvatar: (avatarId) => {
+    const avatar = AVATARS.find(a => a.id === avatarId);
+    if (!avatar) return;
+    const { id, gender } = avatar;
     try {
-      localStorage.setItem(AVATAR_KEY, JSON.stringify({ gender: avatarGender }));
+      localStorage.setItem(AVATAR_KEY, JSON.stringify({ id, gender }));
     } catch {
       // Không lưu được thì vẫn áp dụng cho phiên này.
     }
-    set({ avatarGender });
+    set({ avatarId: id, avatarGender: gender });
   },
+  setAvatarGender: gender => get().setAvatar(gender),
   // Mức chất lượng hình ảnh: 'low' | 'medium' | 'high'.
   // Khi người dùng chưa tự chọn (qualityAuto), ứng dụng tự hạ mức nếu máy chạy chậm.
   quality: savedQuality || guessQuality(),

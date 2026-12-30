@@ -39,6 +39,27 @@ export function outfit(body,role){
       padded(0,y,.008,.406,.037,.345,.017,tape);
       box(0,y,.187,.065,.05,.02,'#191f20');
     }
+  }else if(role==='pack'&&body.getObjectByName('Minh')){
+    // Lightweight daypack, attached in the same local frame as the life jacket.
+    const ochre='#cf762b',canvas='#173d46';
+    padded(0,1.17,-.205,.303,.38,.162,.058,canvas);
+    padded(0,1.2,-.231,.286,.323,.147,.057,ochre);
+    padded(0,1.106,-.296,.238,.139,.069,.028,canvas);
+    box(0,1.145,-.332,.20,.006,.005,brass);
+    box(.079,1.133,-.336,.008,.025,.005,brass);
+    box(0,1.269,-.308,.076,.036,.007,cream);
+    for(const i of [-1,1]){
+      const strap=[[.115,1.29,-.18],[.127,1.368,-.124],[.12,1.392,-.041],[.114,1.363,.034],
+        [.11,1.286,.089],[.117,1.225,.095],[.136,1.157,.079],[.163,1.096,.024],
+        [.161,1.054,-.102],[.13,1.045,-.18]];
+      const point=(j,s)=>[(strap[j][0]+s*(j<6?.021:.015))*i,strap[j][1],strap[j][2]];
+      for(let j=1;j<strap.length;j++){
+        const a=point(j-1,-i),b=point(j-1,i),c=point(j,i),d=point(j,-i);
+        tri(a,d,c,canvas);tri(a,c,b,canvas);
+        rod(a,d,.003,canvas);rod(b,c,.003,canvas);
+      }
+      padded(.127*i,1.19,.091,.043,.021,.012,.004,brass);
+    }
   }else{
     const bag=body.getObjectByName('Bag_backpack_1');
     if(!bag?.visible)return;
@@ -59,7 +80,7 @@ export function outfit(body,role){
   const gear=new Mesh(finish(),new MeshStandardMaterial({vertexColors:true,roughness:.73}));
   gear.name='VanGia_'+role;
   gear.castShadow=gear.receiveShadow=true;
-  if(role==='vest')gear.applyMatrix4(body.matrixWorld);
+  if(role==='vest'||body.getObjectByName('Minh'))gear.applyMatrix4(body.matrixWorld);
   bone.attach(gear);
   return ()=>{gear.removeFromParent();gear.geometry.dispose();gear.material.dispose();};
 }

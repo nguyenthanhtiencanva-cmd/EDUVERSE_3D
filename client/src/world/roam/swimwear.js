@@ -52,6 +52,11 @@ export function actor(base,source,garment,female,style=female?1:0){
       }
       owned.push(o.material);
     }
+    if(o.material.name==='MAT_Minh'){
+      o.material=o.material.clone();
+      beachFinish(o.material,wet,true);
+      owned.push(o.material);
+    }
     if(!garment)return;
     if(/^(Bag|Shoes|Bottom)_/.test(o.name))o.visible=false;
     if(/^Top_/.test(o.name)){o.material=fabric(female,false,style);beachFinish(o.material,wet,false);owned.push(o.material);}

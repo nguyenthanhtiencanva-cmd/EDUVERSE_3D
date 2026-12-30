@@ -30,6 +30,7 @@ import {
   ArrowUpCircle,
   ArrowDownCircle,
   Anchor,
+  UserRound,
 } from 'lucide-react';
 import { preloadScene } from '../world/models';
 
@@ -161,6 +162,10 @@ export function HUDOverlay() {
               <Landmark className="w-4 h-4" />
               <span>Hải đăng Vĩnh Thực (1:1)</span>
             </button>
+            {isIsland && <a className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-amber-200 hover:bg-white/10"
+              href="?nhanvat=trainghiem" aria-label="Chọn nhân vật" title="Chọn nhân vật để khám phá đảo">
+              <UserRound size={16}/><span>Chọn nhân vật</span>
+            </a>}
           </div>
         </div>
 

@@ -23,6 +23,7 @@ function StopPicker({ position, target, visited, viewed }) {
       <p className="px-4 pt-3 text-xs text-slate-300">
         Chọn điểm để xem hướng đi. Khoảng cách tính theo đường thẳng đến bảng hoặc người hướng dẫn.
         {' '}<a className="font-semibold text-cyan-200 underline underline-offset-2" href="?nhanvat=vangia">Xem nhân vật 3D</a>
+        {' · '}<a className="font-semibold text-amber-200 underline underline-offset-2" href="?nhanvat=trainghiem">Chọn nhân vật để chơi</a>
       </p>
       <ol className="space-y-2 p-3">
         {VAN_GIA_TOUR.map(({ stop, item }, index) => {

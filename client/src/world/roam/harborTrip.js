@@ -1,4 +1,5 @@
 import {CatmullRomCurve3,MathUtils,Vector3} from 'three';
+import {ramp,mooringPosts} from './vanGia.js';
 import {port,dist} from './island.js';
 import {berth,muiNgoc,harborDeck} from './harbors.js';
 
@@ -105,23 +106,44 @@ export function harborView(site,time,aspect){
     goal.y=1.41;
     return {eye,goal};
   }
-  const offset=wide?-17:-9;
-  const eye=berth(site,offset+7*a,wide?23:34);
-  const goal=berth(site,2.62,3.14);
-  eye.y=lerp(wide?9.6:15,wide?18:23,high);
-  goal.y=.83;
+  // Approach from the fairway, then reveal the west apron and village.
+  const eye=berth(site,(wide?-19:-7)+27*a,lerp(wide?53:48,wide?79:67,high));
+  const goal=berth(site,-4.74,-2.7);
+  eye.y=lerp(wide?15.6:17,wide?32:30,high);
+  goal.y=2.16;
+  return {eye,goal};
+}
+// Front-on QTV framing. Pan across the two landings on narrow screens.
+export function quayView(seconds,aspect){
+  const portrait=aspect<1;
+  const u=portrait?-22+27*Math.sin(seconds*.092):-39+4*Math.sin(seconds*.07);
+  const eye=berth(port,u-7+7*Math.sin(seconds*.067),portrait?117:88);
+  const goal=berth(port,u,-6.8);
+  eye.y=(portrait?23:18)+1.27*Math.sin(seconds*.12);
+  goal.y=3.5;
+  return {eye,goal};
+}
+export function peopleView(seconds,aspect){
+  const narrow=aspect<.88;
+  const eye=berth(port,10.23+.31*Math.sin(.16*seconds),narrow?6.61:2.62);
+  const goal=berth(port,narrow?8.84:8.67,-1.41);
+  eye.y=2.83;
+  goal.y=2.025;
   return {eye,goal};
 }
 export function pierStart(p,id){
   const site=({
-    'anh-van-gia':port,'anh-mui-ngoc':muiNgoc,'flycam-van-gia':port,'ben-van-gia':port,'flycam-mui-ngoc':muiNgoc,
+    'nguoi-van-gia':port,'toan-canh-van-gia':port,'doc-van-gia':port,'ke-van-gia':port,'anh-van-gia':port,'anh-mui-ngoc':muiNgoc,'flycam-van-gia':port,'ben-van-gia':port,'flycam-mui-ngoc':muiNgoc,
     'cho-mui-ngoc':muiNgoc,'ben-mui-ngoc':muiNgoc,'mui-ngoc':muiNgoc,'cang-mui-ngoc':muiNgoc,
   })[id];
   if(!terminals.includes(site))return;
   // On foot looking out along the pier. Keep the motorbike on the island.
   const yard=id==='cho-mui-ngoc';
-  const point=yard?berth(site,35.64,-11.96):entrance(site);
-  const target=site===port?berth(site,2.23,10.6):yard?berth(site,42,-6.8):berth(site,-1,7.56);
+  const slip=id==='doc-van-gia',walk=id==='ke-van-gia',cast=id==='nguoi-van-gia';
+  const point=cast?berth(site,11.38,-2.45):slip?berth(site,ramp.u-1,-ramp.z-4.4):walk?berth(site,20.12,-2.85):
+    yard?berth(site,35.64,-11.96):entrance(site);
+  const target=cast?berth(site,8.87,-2.48):slip?berth(site,ramp.u+1,-ramp.z+8):walk?berth(site,2.75,-2):
+    site===port?berth(site,2.23,10.6):yard?berth(site,42,-6.8):berth(site,-1,7.56);
   const yaw=Math.atan2(target.x-point.x,target.z-point.z);
   Object.assign(p,point,{mode:'foot',yaw,facing:yaw,speed:0,suit:false,pitch:.119});
   return site;
@@ -132,9 +154,9 @@ export function pierStart(p,id){
 export const harborBoats=terminals.flatMap(site=>{
   const island=site===port;
   const positions=island?[
-    [-7.6,11.5,-.45],[-11.4,13,-.52],[-15.6,14.9,-.52],
-    [-20,23,-.68],[-25,29,-.79],[-32,32,-.69],[-46,38,-.4],
-    [19,22,.32],[24,24,.32],[32,33,.8],[48,38,-.57],[53,42,-.51],
+    [-12.6,9.2,-.45,0],[-31.1,13.7,1.43,2],[-42.2,10.4,1.36,4],
+    [-55,3.8,1.43,2],[-58.2,17.4,-1.47,4],[-61,9.5,1.39,2],[-67,1.4,1.42,2],
+    [-69,19.6,-1.45,4],[-71,7.15,1.45,2],[-79,12.8,1.52,2],[-86,.65,-1.49,1],[-94,17.2,1.41,4],
   ]:[
     [35.76,3.81,-.12],[38.64,3.65,-.12],[41.52,3.48,-.12],[44.4,3.23,-.12],[47.28,3.07,-.12],
     [-25,28,.28],[-21.8,29,.28],[-18.6,30,.28],[-44,41,-.47],[-40.7,39.3,-.47],
@@ -144,13 +166,17 @@ export const harborBoats=terminals.flatMap(site=>{
     [51,10.9,.69],[54,13.2,.69],[57,15.5,.69],[60,17.8,.69],
     [66,31,-.64],[69.1,29,-.64],[-55,68,.7],
   ];
-  return positions.map(([u,w,angle],i)=>({...berth(site,u,w),site,yaw:site.yaw+angle,
-    width:2.56,length:7.8,index:i%3}));
+  return positions.map(([u,w,angle,kind],i)=>{
+    const scale=island?(kind===2?.89:kind===4?.73:.82):1;
+    return {...berth(site,u,w),site,yaw:site.yaw+angle,scale,index:kind??i%3,
+      width:scale*(kind===2?1.92:2.56),length:scale*(kind===2?6.36:kind===4?8.6:7.8)};
+  });
 });
 // Low coasters visible beyond the fishing fleet in the Vạn Gia photograph.
 export const coasters=[
   [-152,110,1.47],[-109,102,-1.39],[-69,134,1.1],[-35,120,1.47],[61,105,1.79],
 ].map(([u,w,yaw])=>({...berth(port,u,w),yaw,width:4.65,length:22.3}));
-export const pierVessels=harborBoats.concat(coasters,terminals.map(s=>({
+const postObstacles=mooringPosts.map(({u,z})=>({...berth(port,u,-z),width:2.76,length:2.8,post:true,yaw:0}));
+export const pierVessels=harborBoats.concat(coasters,postObstacles,terminals.map(s=>({
   ...serviceDock(s),width:2.5,length:8.6,yaw:0,
 })));

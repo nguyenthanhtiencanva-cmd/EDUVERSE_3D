@@ -1,4 +1,4 @@
-import {terminals,pierStart,harborView,photoView} from './harborTrip.js';
+import {terminals,pierStart,harborView,photoView,quayView,peopleView} from './harborTrip.js';
 import {dongApron,wallInset} from './eastCoast.js';
 import {terrace,sites,beaches,dist,closest,port,route} from './island.js';
 import {pose,end} from './benHen.js';
@@ -162,10 +162,11 @@ const viewpoints=[hen,dong,lighthouse,...terminals];
 export function flightSite(p){
   return viewpoints.find(s=>dist(p,s)<97);
 }
-export function startFlight(p,photo=false){
+export function startFlight(p,photo=false,overview=false){
   const site=flightSite(p);
   if(!p.scenic||!site)return;
   p.photoView=photo&&terminals.includes(site);
+  p.overview=!photo&&site===port?overview:false;
   p.flightSite=site;
   p.flightStart=p.seconds;
   p.aerial=true;
@@ -173,6 +174,8 @@ export function startFlight(p,photo=false){
 export function dronePose(p,seconds,aspect){
   if(p.photoView)return photoView(p.flightSite,aspect);
   const time=seconds-p.flightStart;
+  if(p.overview==='people')return peopleView(time,aspect);
+  if(p.overview==='quay')return quayView(time,aspect);
   const drift=Math.sin(time*.084);
   if(terminals.includes(p.flightSite))return harborView(p.flightSite,time,aspect);
   if(p.flightSite===lighthouse){
@@ -209,15 +212,22 @@ export function scenicView(p,enable){
     p.aerial=false;
     p.photoView=false;
     p.flightStart=undefined;
+    p.overview=false;
     p.flightSite=undefined;
     p.cameraArm=undefined;
   }
 }
 export function coastView(p,id,land){
+  if(id==='di-bo-van-gia'){
+    pierStart(p,'ke-van-gia');
+    return;
+  }
   if(pierStart(p,id)){
     scenicView(p,true);
     p.pitch=.119;
-    if(id.startsWith('flycam-')||id.startsWith('anh-'))startFlight(p,id.startsWith('anh-'));
+    if(id==='nguoi-van-gia')startFlight(p,false,'people');
+    else if(id==='toan-canh-van-gia')startFlight(p,false,'quay');
+    else if(id.startsWith('flycam-')||id.startsWith('anh-'))startFlight(p,id.startsWith('anh-'));
     return;
   }
   if(['flycam-dau-dong','bo-cat-dau-dong','flycam-hai-dang','san-hai-dang'].includes(id)){

@@ -29,6 +29,7 @@ const MODELS = [
   { source: 'hai_dang_vinh_thuc_v2.glb', output: 'hai_dang.glb', texture: 1024 },
   // Du khách nam/nữ dạng bộ đồ lắp ghép (assets/characters/generate_tourist_avatars.py).
   // Bản Meshy cũ (tourist_salomon_glasses.glb) vẫn giữ trong assets/web-models để quay lại khi cần.
+  { source: 'player_minh.glb', output: 'player_minh.glb', texture: 2048 },
   { source: 'tourist_male.glb', output: 'tourist.glb', texture: 512 },
   { source: 'tourist_female.glb', output: 'tourist_female.glb', texture: 512 },
   { source: 'student_character.glb', output: 'student.glb' },
@@ -61,7 +62,8 @@ const MODELS = [
   { source: 'port_guide_pha.glb', output: 'port_guide_pha.glb', texture: 1024 },
   // Vai diễn và đạo cụ Meshy sau bước dựng hoạt cảnh trong build_vangia_life.py.
   ...['angler', 'dock', 'guest', 'vendor'].map(role => ({
-    source: 'port_life_' + role + '.glb', output: 'port_life_' + role + '.glb', texture: 1024,
+    source: 'port_life_' + role + '.glb', output: 'port_life_' + role + '.glb',
+    texture: ['angler', 'vendor'].includes(role) ? 2048 : 1024,
   })),
   { source: 'port_khach_du_lich.glb', output: 'port_khach_du_lich.glb', texture: 1024 },
   // Đợt thử mô hình 3DLabTools ở Cảng Vạn Gia (assets/props/build_3dlabtools_pilot.py, nguồn ghi trong docs/THIRD_PARTY_ASSETS.md).

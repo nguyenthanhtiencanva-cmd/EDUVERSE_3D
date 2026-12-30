@@ -6,7 +6,7 @@ import shortsM from '../../assets/models/swim_male.glb?url';
 import shortsF from '../../assets/models/swim_female.glb?url';
 import model from '../../assets/models/island_rider.glb?url';
 import {useStore} from '../../store/useStore';
-import {MODEL_URLS} from '../models';
+import {avatarUrl} from '../models';
 import {outfit} from '../vangia/outfit';
 import {createAvatarMotion} from '../../player/avatarMotion';
 import {animateWater,shoreGaze} from './beachMotion';
@@ -74,15 +74,19 @@ function grade(land,pos,yaw){
   return Math.atan2(land.height(b.x,b.z)-land.height(a.x,a.z),1.24);
 }
 export function Explorer({p,land,keys}){
-  const female=useStore(s=>s.avatarGender==='female');
-  const source=useGLTF(model);
-  const visitor=useGLTF(female?MODEL_URLS.touristFemale:MODEL_URLS.tourist);
-  const garment=useGLTF(female?shortsF:shortsM);
+  const avatar=useStore(s=>s.avatarId);
+  const female=avatar==='female',minh=avatar==='minh';
+  // Minh already wears a quick-dry outfit and has his own motion clips.
+  const url=avatarUrl(avatar);
+  const [visitor,rig=visitor,garment]=useGLTF(minh?[url]:[url,model,female?shortsF:shortsM]);
   const bike=useRef(),human=useRef(),light=useRef(),pose=useRef(),helmet=useRef();
   const aim=useMemo(()=>new Vector3(),[]),target=useMemo(()=>new Object3D(),[]);
   const geo=useMemo(frame,[]);
-  const dry=useMemo(()=>actor(female?visitor:source,source,null,female),[source,visitor,female]);
-  const wet=useMemo(()=>actor(visitor,source,garment,female),[source,visitor,garment,female]);
+  const dry=useMemo(()=>actor(female?visitor:rig,rig,null,female),[rig,visitor,female]);
+  const wet=useMemo(()=>actor(visitor,rig,garment,female),[rig,visitor,garment,female]);
+  useLayoutEffect(()=>{
+    if(minh)return outfit(dry.body,'pack');
+  },[dry,minh]);
   const gaze=useMemo(()=>shoreGaze(wet.body),[wet]);
   const feet=useMemo(()=>createAvatarMotion(wet.body),[wet]);
   const diningRig=useMemo(()=>reachRig(dry.body),[dry]);

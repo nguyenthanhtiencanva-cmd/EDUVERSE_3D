@@ -1,0 +1,113 @@
+{
+  "video": "1nUrWc4vgR8",
+  "start": 476.75,
+  "seconds": 3.3333,
+  "videoSha": "52bf7e91c6ecf9fa3ce061bfee05a2a1610bf4985cd061de22d252b5bbdc0657",
+  "photoSha": "5216815f1c10b414e9389bc9c257d7e3551980e3218cce497c3e31a74e36b919",
+  "assumedFocal": 1380,
+  "solutions": [
+    {
+      "focal": 1120,
+      "frames": 20,
+      "count": 5113,
+      "errorPx": 0.469
+    },
+    {
+      "focal": 1380,
+      "frames": 20,
+      "count": 4546,
+      "errorPx": 0.476
+    },
+    {
+      "focal": 1660,
+      "frames": 20,
+      "count": 4043,
+      "errorPx": 0.482
+    }
+  ],
+  "markers": {
+    "pier": {
+      "x": -47.69,
+      "z": 83.86,
+      "support": 139,
+      "spread": 0.47
+    },
+    "landing": {
+      "x": -54.12,
+      "z": 100.41,
+      "support": 46,
+      "spread": 0.89
+    },
+    "saffron": {
+      "x": -66.7,
+      "z": 110.44,
+      "support": 184,
+      "spread": 0.71
+    },
+    "rust": {
+      "x": -48.98,
+      "z": 109.6,
+      "support": 212,
+      "spread": 0.38
+    },
+    "balcony": {
+      "x": -38.78,
+      "z": 109.64,
+      "support": 130,
+      "spread": 0.28
+    },
+    "cream": {
+      "x": -27.26,
+      "z": 119.93,
+      "support": 240,
+      "spread": 0.16
+    },
+    "quay": {
+      "x": -35.33,
+      "z": 104.02,
+      "support": 144,
+      "spread": 0.41
+    },
+    "yard": {
+      "x": 35.45,
+      "z": 122.22,
+      "support": 77,
+      "spread": 2.05
+    },
+    "timber": {
+      "x": 54.39,
+      "z": 120.0,
+      "support": 262,
+      "spread": 1.45
+    },
+    "telecom": {
+      "x": -89.12,
+      "z": 194.96,
+      "support": 113,
+      "spread": 0.16
+    },
+    "hill": {
+      "x": -88.3,
+      "z": 162.3,
+      "support": 35,
+      "spread": 1.02
+    },
+    "coast": {
+      "x": 78.27,
+      "z": 140.34,
+      "support": 63,
+      "spread": 2.31
+    }
+  },
+  "colors": {
+    "water": "#657472",
+    "hill": "#1a251b",
+    "mud": "#3f353a",
+    "bricks": "#965751",
+    "plaster": "#6f544a",
+    "bands": "#272d36",
+    "cream": "#cbbdaa",
+    "trees": "#111917",
+    "sky": "#d7e3ee"
+  }
+}

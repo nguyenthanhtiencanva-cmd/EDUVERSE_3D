@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { outfit } from './vangia/outfit';
 import { useStore } from '../store/useStore';
 import { LIGHTHOUSE_WORLD, STAIRS, advanceLighthousePlayer, footGroundAt, getSpiralPose, onRotundaSteps } from './lighthouse/layout';
-import { MODEL_URLS } from './models';
+import { avatarUrl, MODEL_URLS } from './models';
 import { campusCameraDistance, campusCanWalk, campusGroundAt } from './campusCollision';
 import { createAvatarMotion } from '../player/avatarMotion';
 import { createPortMotion, placeShoulder, stepPortMotion } from './vangia/shoulder';
@@ -58,15 +58,13 @@ export function CharacterController({ tourist = true }) {
   const group = useRef(null);
   const { camera, gl, size } = useThree();
   const portMotion = useMemo(createPortMotion, []);
-  const avatarGender = useStore((state) => state.avatarGender);
-  const touristUrl = avatarGender === 'female' ? MODEL_URLS.touristFemale : MODEL_URLS.tourist;
+  const touristUrl = useStore((state) => avatarUrl(state.avatarId));
   const { scene: sourceScene, animations } = useGLTF(tourist ? touristUrl : MODEL_URLS.student);
   const atPort=useStore(s=>s.worldScope==='vangia');
-  const scene = useMemo(() => {
-    const body=clone(sourceScene);
-    if(atPort)outfit(body,'pack');
-    return body;
-  }, [sourceScene,atPort]);
+  const scene = useMemo(() => clone(sourceScene), [sourceScene]);
+  useLayoutEffect(() => {
+    if (atPort) return outfit(scene,'pack');
+  }, [scene,atPort]);
   useEffect(()=>{
     if(useStore.getState().worldScope!=='vangia')return;
     const originals=new Map();

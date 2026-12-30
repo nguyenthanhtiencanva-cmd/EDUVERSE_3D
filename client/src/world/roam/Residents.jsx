@@ -23,7 +23,8 @@ import {shoreWorker} from './coastLife';
 import {turn} from './journey';
 
 const skipper=identityFor(500),seller=identityFor(501);
-const landmarks={Body_resident_female:'Body_vendor',Body_resident_male:'Body_dock',
+// The female resident still shares the original Meshy rig of the ferry guide.
+const landmarks={Body_resident_female:'Body_pha',Body_resident_male:'Body_dock',
   Body_market_hoa:'Body_cano',Body_market_mai:'Body_guest'};
 function neighbor(source,index){
   const body=clone(source.scene),mixer=new AnimationMixer(body);

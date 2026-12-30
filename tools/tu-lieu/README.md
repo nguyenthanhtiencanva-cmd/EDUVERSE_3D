@@ -21,6 +21,10 @@ Crawlee đọc các bài trong `pages.json` và [danh mục ban đầu](../../do
 
 MWN tra API Commons. Sáu ảnh gốc trong dự án được kiểm tra SHA-1. Với kết quả mới, chỉ nhập các tên tệp liên quan đã chọn để tránh lẫn địa phương. Google APIs dùng biến môi trường `YOUTUBE_API_KEY` nếu có. Không có khóa thì dùng danh sách liên kết sẵn có. Bộ thu thập tự động chỉ lập danh sách liên kết YouTube.
 
+## Cảnh bay Vạn Gia
+
+Khi có `.capture/web/files/van-gia-qtv-clip.mp4` đã duyệt, `publish.py` kiểm tra mã SHA-256 và đưa đoạn 80 khung hình vào `Anh Cang Van Gia/Flycam tham khao` cùng nguồn và mốc giây của phóng sự. Nếu thiếu đoạn này, chương trình vẫn xuất các tư liệu khác. Để tái lập đám mây điểm, xem [ghi chú hai bến](../../docs/development-plan/vinh-thuc-2026/canh-quan/hai-ben.md#tái-lập-dữ-liệu-vạn-gia). Quá trình đó dùng đoạn nguồn dài hơn trong kho nội bộ.
+
 ## Lô Mũi Ngọc và Vĩnh Thực ngày 21/12/2026
 
 Danh sách `mui-ngoc-2026.json` gồm 34 ảnh và 8 phim. Ảnh đăng lại được đối chiếu với kho cũ qua `review.json`. Thư mục `Anh Tuyen Mui Ngoc` chứa cả tư liệu dọc tuyến. Đọc chú thích từng mục để biết có xác định được bến trong hình hay chưa.

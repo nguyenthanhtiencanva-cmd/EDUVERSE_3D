@@ -57,8 +57,11 @@ export function clearance(b,land,boats,own){
     for(const vessel of anchored){
       const long=vessel.length>15;
       if(dist(a,vessel)>(long?15:9))continue;
-      const end=long?9:3;
-      for(let j=-end;j<=end;j+=1.5)free=Math.min(free,dist(a,shift(vessel,j))-(long?3.52:2.61));
+      const compact=vessel.scale<1||vessel.post;
+      const end=compact?(vessel.length-vessel.width)*.5:long?9:3;
+      const radius=compact?1.33+vessel.width*.5:long?3.52:2.61;
+      const steps=long?6:2;
+      for(let k=-steps;k<=steps;k++)free=Math.min(free,dist(a,shift(vessel,k*end/steps))-radius);
     }
     for(const other of boats)if(other!==own&&dist(other,b)<7){
       for(const j of [-1.95,0,1.95])free=Math.min(free,dist(a,shift(other,j))-2.23);

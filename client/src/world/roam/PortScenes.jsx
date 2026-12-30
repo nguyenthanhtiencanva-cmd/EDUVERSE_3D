@@ -1,11 +1,14 @@
-import React,{useLayoutEffect,useMemo,useRef} from 'react';
+import React,{Suspense,useLayoutEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {DoubleSide,Object3D} from 'three';
 import {Board} from './Roadside';
+import {QuayPeople} from './QuayPeople';
 import {cell} from './settlement';
 import {port,dist} from './island';
 import {berth,muiNgoc,quayY,plazaY,floatY} from './harbors';
 import {terminals,harborBoats,serviceDock,coasters} from './harborTrip';
+import {vanGiaWaterfront,coveredSkiff} from './vanGiaGeometry';
+import {hall,board} from './vanGia';
 import {waterfront} from './muiNgocGeometry';
 import {floatingDeck,workboat,coaster,expressBoat,gangway,islandJetty,mainlandApron,waitingRoom} from './harborGeometry';
 import {fishingSkiff,hullPaint} from './CoastScene';
@@ -54,8 +57,9 @@ function Landing({site,u,p,land}){
       const q=berth(site,u,-z);
       return land.height(q.x,q.z);
     };
-    return {base:mainland?mainlandApron(ground):islandJetty(ground),house:waitingRoom(mainland),
-      ...(mainland?{float:floatingDeck(),ramp:gangway(),street:waterfront()}:{})};
+    return mainland?{base:mainlandApron(ground),house:waitingRoom(true),
+      float:floatingDeck(),ramp:gangway(),street:waterfront()}:
+      {base:islandJetty(ground),street:vanGiaWaterfront(ground)};
   },[mainland,site,land]);
   const deck=useRef(),bridge=useRef(),lamp=useRef();
   useLayoutEffect(()=>()=>Object.values(geo).forEach(g=>g.dispose()),[geo]);
@@ -70,14 +74,17 @@ function Landing({site,u,p,land}){
   const material=<meshStandardMaterial vertexColors side={DoubleSide} onBeforeCompile={s=>saltFinish(s,u)}/>;
   return <group position={[site.x,0,site.z]} rotation-y={site.yaw} name={site.id}>
     <mesh geometry={geo.base} receiveShadow castShadow>{material}</mesh>
+    <mesh geometry={geo.street} receiveShadow castShadow>{material}</mesh>
+    {!mainland&&[-1,1].map(s=><group key={s} position={[board.u,board.y,board.z+.07*s]} rotation-y={s<0?Math.PI:0}>
+      <Board name="BẾN PHÀ VẠN GIA" caption="DỐC XUỐNG NƯỚC" width={3.36}/>
+    </group>)}
     {mainland&&<>
-      <mesh geometry={geo.street} receiveShadow castShadow>{material}</mesh>
       <mesh ref={deck} geometry={geo.float} castShadow receiveShadow>{material}</mesh>
       <mesh ref={bridge} position={[0,plazaY,4]} geometry={geo.ramp} castShadow receiveShadow>{material}</mesh>
     </>}
-    <group position={mainland?[0,plazaY,11.27]:[7.55,quayY,3.22]}>
-      <mesh geometry={geo.house} receiveShadow castShadow>{material}</mesh>
-      <group position={[0,3.21,-2.79]} rotation-y={Math.PI}>
+    <group position={mainland?[0,plazaY,11.27]:[hall.u,quayY,hall.z-hall.depth/2+.23]}>
+      {mainland&&<mesh geometry={geo.house} receiveShadow castShadow>{material}</mesh>}
+      <group position={[0,3.21,mainland?-2.79:-2.48]} rotation-y={Math.PI}>
         <Board name={mainland?'BẾN MŨI NGỌC':'CẢNG VẠN GIA'} caption={mainland?'ĐI VẠN GIA':'ĐI MŨI NGỌC'} width={3.84}/>
       </group>
       <pointLight ref={lamp} position={[0,2.54,-2.36]} color="#ffdfa9" distance={12} intensity={0}/>
@@ -85,7 +92,7 @@ function Landing({site,u,p,land}){
   </group>;
 }
 function Moored({site,land,p,u,index}){
-  const geometry=useMemo(()=>index===3?coaster():site===muiNgoc?workboat(index):fishingSkiff(index),[index,site]);
+  const geometry=useMemo(()=>index===3?coaster():index===4?expressBoat():site===muiNgoc?workboat(index):index===2?coveredSkiff():fishingSkiff(index),[index,site]);
   const list=useMemo(()=>index===3?coasters:harborBoats.filter(b=>b.index===index&&b.site===site),[site,index]);
   const mesh=useRef(),o=useMemo(()=>new Object3D(),[]);
   useLayoutEffect(()=>()=>geometry.dispose(),[geometry]);
@@ -93,6 +100,7 @@ function Moored({site,land,p,u,index}){
     list.forEach((b,i)=>{
       const t=p.seconds;
       o.position.set(b.x,p.clock.tide+swell(b.x,b.z,p,land),b.z);
+      o.scale.setScalar(b.scale??1);
       const roll=index===3?.2:1;
       o.rotation.set(.022*roll*Math.cos(i+t),b.yaw+.039*roll*Math.sin(i+t*.35),.041*roll*Math.cos(i+1.4*t),'YXZ');
       o.updateMatrix();mesh.current.setMatrixAt(i,o.matrix);
@@ -128,7 +136,8 @@ export function PortScenes({p,land,u,cx,cz}){
     <PassengerLaunch p={p} land={land}/>
     {site&&<>
       <Landing {...{site,p,u,land}}/>
-      {(site===port?[0,1,2,3]:[0,1,2]).map(i=><Moored key={i} {...{site,p,land,u}} index={i}/>)}
+      {site===port&&<Suspense fallback={null}><QuayPeople p={p} land={land}/></Suspense>}
+      {(site===port?[0,1,2,3,4]:[0,1,2]).map(i=><Moored key={i} {...{site,p,land,u}} index={i}/>)}
     </>}
   </>;
 }

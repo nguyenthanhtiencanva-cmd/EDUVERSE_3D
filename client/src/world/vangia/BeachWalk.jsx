@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, MathUtils, Vector3 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useStore } from '../../store/useStore';
-import { MODEL_URLS } from '../models';
+import { avatarUrl } from '../models';
 import { controls, useRide } from './ride';
 import { beachPoint, roadZ, sandHeight, ORIGIN, nearestBeach } from './islandTerrain';
 import { newWalker, walkStep } from './mobility';
@@ -14,8 +14,8 @@ import { weather } from './weather';
 import { BeachLife } from './BeachLife';
 
 export function BeachWalk({car}){
-  const female=useStore(s=>s.avatarGender==='female');
-  const {scene,animations}=useGLTF(female?MODEL_URLS.touristFemale:MODEL_URLS.tourist);
+  const url=useStore(s=>avatarUrl(s.avatarId));
+  const {scene,animations}=useGLTF(url);
   const canvas=useThree(s=>s.gl.domElement);
   const visitor=useMemo(()=>newWalker(car.s),[car]);
   const site=nearestBeach(car.s);
@@ -29,7 +29,7 @@ export function BeachWalk({car}){
       o.castShadow=o.receiveShadow=true;
     });
     const mixer=new AnimationMixer(body);
-    const actions=Object.fromEntries(animations.map(clip=>[clip.name,mixer.clipAction(clip).play()]));
+    const actions=Object.fromEntries(animations.filter(clip=>['Idle','Walk','Run'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(clip).play()]));
     return {body,mixer,actions};
   },[scene,animations]);
   useLayoutEffect(()=>{

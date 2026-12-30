@@ -88,13 +88,31 @@ export function pontoonFenders(){
 }
 
 export function islandJetty(ground=()=>0){
-  const g=detailBuilder(),{box,rod,quad}=g;
+  const g=detailBuilder(),{box,rod}=g;
   box(5.25,quayY-1.8,2.95,17.5,3.635,5.9,concrete);
   for(const [start,end,level] of [[0,5.8,0],[5.8,6.16,1],[6.16,6.52,2],[6.52,11.6,3]]){
     const y=quayY-.136*level;
-    box(2.7,y-1.68,-(start+end)*.5,3.4,3.36,end-start,paint(colors.quay));
+    box(2.7,y-.33,-(start+end)*.5,3.4,.65,end-start,paint(colors.quay));
     box(2.7,y-.055,-(start+end)*.5,3.43,.124,end-start,'#c8c3b6');
     if(level)box(2.7,y-.066,-start+.01,3.42,.13,.033,'#63b7ae');
+  }
+  // T-head on piles. Retain the existing service-boat berth on the east.
+  box(-2.2,quayY-.725,-10.1,6.4,.634,3,concrete);
+  box(-2.2,quayY-.45,-10.1,6.43,.096,3.02,'#c8c3b6');
+  for(const u of [-4.88,-2.21,.13,1.57,3.84]){
+    for(const w of u<1?[9.04,11.21]:[.78,3.65,5.93,8.91,11.21]){
+      const h=w>5.8?quayY-.408:quayY;
+      rod([u,-5.98,-w],[u,h-.32,-w],.21,concrete,.23,8);
+      box(u,h-.63,-w,.67,.54,.69,concrete);
+      rod([u,-.56,-w],[u,.16,-w],.227,'#505143',.225,8);
+    }
+  }
+  rail(g,-5.28,-11.49,1.08,-11.49,quayY-.408);
+  rail(g,-5.28,-8.72,1,-8.72,quayY-.408);
+  rail(g,-5.28,-8.72,-5.28,-11.49,quayY-.408);
+  for(const x of [-4.73,-2.65,-.45]){
+    tire(g,x,.37,-11.72,0,.34);
+    cleat(g,x,quayY-.408,-11.2);
   }
   for(const side of [-1,1]){
     const x=2.7+side*1.62;
@@ -102,6 +120,7 @@ export function islandJetty(ground=()=>0){
     rail(g,x,-5.72,x,-6.86,quayY,quayY-.408);
     rail(g,x,-6.86,x,-8.57,quayY-.408);
     fenders.forEach((w,i)=>{
+      if(side<0&&w>8.45)return;
       const y=quayY-(w>6?.408:0);
       const u=2.7+side*1.808;
       tire(g,u,y-.391,-w,side*Math.PI/2,.365);
@@ -122,23 +141,6 @@ export function islandJetty(ground=()=>0){
   }
   rail(g,1.1,-11.49,4.3,-11.49,quayY-.408);
   bench(g,12.66,quayY,3.66);
-  // Sloping concrete apron and the western service quay, approximated from the plan.
-  box(-34,-.68,19.95,23.4,4.1,8.8,'#888681');
-  box(-34,1.38,19.95,23.6,.11,8.8,'#b2aca2');
-  for(let i=0;i<10;i++){
-    tire(g,-44+i*2.2,.81,15.42,Math.PI,.42);
-    cleat(g,-44+i*2.2,1.42,15.89);
-  }
-  quad([-22.3,1.43,17.2],[-15.89,1.43,17.2],[-15.89,-1.3,5.7],[-22.3,-1.3,5.7],concrete);
-  for(let i=0;i<30;i++){
-    const z=17.1-i*.34,y=1.43-(17.2-z)*2.73/11.5;
-    rod([-22.29,y,z],[-15.9,y,z],.022,'#837d72');
-  }
-  for(const side of [-1,1])for(let i=0;i<3;i++){
-    const x=-34+side*(2.5+i*2.84);
-    box(x,2.53,21.48,2.53,2.2,4.04,i%2?red:green);
-    for(let j=0;j<8;j++)box(x-.99+j*.28,2.49,19.44,.07,2,.061,i%2?'#873e2f':'#1c5257');
-  }
   return g.finish();
 }
 

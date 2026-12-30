@@ -141,11 +141,11 @@ def angler_pose(p, t, clip):
     tension = pulse(.405, .073) - .27*pulse(.55, .048)
     glance = sin(pi*t)**2 if clip == 'Listen' else 0
     breathing = sin(phase)
-    p.place('Hips', (0, .022, .544))
+    p.place('Hips', (0, .022, .526))
     for side, s in SIDES:
         foot = p.joints[side+'Foot'].head_local
         p.bend(side+'UpLeg', side+'Leg', side+'Foot',
-               (s*.17, -.39 + s*.045, foot.z+.0105), (s*.14, -1, .86))
+               (s*.17, -.39 + s*.045, foot.z+.0048), (s*.14, -1, .86))
         p.q[side+'Foot'] = Quaternion()
     p.q['Spine02'] = rot('X', -10 + 6*pull + breathing*.8)
     p.q['Spine01'] = rot('X', -14 + 9*pull + breathing)
@@ -261,7 +261,7 @@ def shoot(role, folder, clip, portrait=False, side=False):
     camera.type = 'ORTHO'
     sc.camera = bpy.data.objects.new('Studio',camera)
     camera.ortho_scale = .77 if portrait else 1.66 if role=='angler' else 1.87
-    z = {'angler':.998,'vendor':1.22,'guest':1.26,'dock':1.31}[role] if portrait else (.67 if role=='angler' else .81)
+    z = {'angler':.998,'vendor':1.22,'guest':1.26,'dock':1.31,'minh':1.41}[role] if portrait else (.67 if role=='angler' else .81)
     y = -.19 if role=='angler' else 0
     theta = (-1.29 if side else .58) if not portrait else .03
     aim(sc.camera,(4*sin(theta),y-4*cos(theta),z+(.48 if not portrait else -.06)),(0,y,z))
@@ -278,7 +278,8 @@ def audit(role, rig, parts, args):
     names = [o.name for o in parts]
     select_clip(rig,'Idle')
     report = {'loops':{}, 'stats':mesh_stats.run(objects=names,budget='web')}
-    for clip in ['Idle','Walk']:
+    clips = sorted(bpy.data.actions.keys()) if role=='minh' else ['Idle','Walk']
+    for clip in clips:
         if clip in bpy.data.actions:
             report['loops'][clip] = loop_check.run(object=rig.name,action=clip,fix=True)
     select_clip(rig,'Idle')
@@ -299,21 +300,62 @@ def audit(role, rig, parts, args):
             and all(result['loops'] for result in report['loops'].values()))
 
 
+def prepare_2026(body, rig, role):
+    # The playable avatar is seen close up. The port cast shares a smaller
+    # per-person budget with their props, including the chair and fishing kit.
+    for ob in bpy.context.scene.objects[:]:
+        if ob not in (body, rig):
+            bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active=body
+    body.select_set(True)
+    weights=body.vertex_groups.new(name='detail')
+    for v in body.data.vertices:
+        x,y,z=v.co
+        face=z>(1.38 if role=='angler' else 1.31) and y<0 and abs(x)<.1
+        hand=abs(x)>.32 and z<.89
+        weights.add([v.index],.09 if face else .34 if hand else 1.,'REPLACE')
+    dec=body.modifiers.new('Web','DECIMATE')
+    target = {'angler':11600, 'minh':17500}.get(role,13500)
+    dec.ratio=target/len(body.data.polygons)
+    dec.vertex_group=weights.name
+    dec.vertex_group_factor=3
+    dec.use_collapse_triangulate=True
+    body.modifiers.move(len(body.modifiers)-1,0)
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    body.vertex_groups.remove(body.vertex_groups['detail'])
+    bpy.ops.object.vertex_group_clean(group_select_mode='ALL',limit=.009,keep_single=True)
+    bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL',limit=4)
+    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    for mod in body.modifiers:
+        if mod.type=='ARMATURE':
+            mod.use_deform_preserve_volume=False
+    bpy.context.view_layer.update()
+    print('Body triangles',len(body.data.polygons),flush=True)
+
+
 def create(role,args):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc=bpy.context.scene
     sc.render.fps=30
     sc.frame_start=1
     sc.frame_end=181
-    src=G.SOURCES/('port_'+SOURCES[role]+'.glb')
+    modern=role in ('angler','vendor')
+    src=(HERE/'port_people/meshy-2026'/(role+'-rig.glb') if modern else
+         G.SOURCES/('port_'+SOURCES[role]+'.glb'))
     assert bpy.ops.import_scene.gltf(filepath=str(src)) == {'FINISHED'}
     body=bpy.data.objects['char1']
     rig=body.parent
     G.clean_body(body,rig)
+    if modern:
+        prepare_2026(body,rig,role)
     rig.name='Life_'+role
     body.name='Body_'+role
     body.data.materials[0].name='MAT_'+body.name
     parts = [body] + (make_angler(body,rig) if role=='angler' else make_people(body,rig,role))
+    if modern:
+        ev=body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        print('bounds',role,min(v.co.z for v in ev.data.vertices),max(v.co.z for v in ev.data.vertices))
     passed = audit(role,rig,parts,args)
     if args.inspect or args.review:
         shoot(role,args.qa,'idle')
@@ -404,10 +446,23 @@ def camera_kit(kit,bone):
 
 
 def coconut(kit,bone):
-    kit.loft([G.oval(0,0,z,r,r,14) for z,r in [
-        (-.10,.046),(-.074,.076),(-.03,.092),(.014,.093),(.063,.079),(.082,.068),(.099,.037)]],
-        ['617F24','92B92D','A8C33A','A3BD31','C9D556','FFE7AD'],bone)
-    kit.tube((0,0,.098),(0,0,.102),.035,'FFFADE',bone,14)
+    # Longitudinal ridges, irregular green husk, two shallow cuts and a flat lid.
+    rings=[]
+    for z,r in [(-.10,.046),(-.091,.061),(-.074,.077),(-.042,.089),
+                (-.011,.093),(.019,.091),(.057,.081),(.066,.078),(.085,.058),(.10,.038)]:
+        ring=[]
+        for i in range(32):
+            angle=i*pi/16
+            rad=r*(1+.038*cos(3*angle+z)+.011*sin(7*angle))
+            ring.append((rad*cos(angle),rad*sin(angle),z))
+        rings.append(ring)
+    kit.loft(rings,['57602B','727D33','828F3A','91A342','99A847','9CA949','AFB657','DDCEA2','F4E3C4'],bone)
+    for i in range(7*32):
+        shade=.95+.07*sin((i%32)*7.3)+.021*cos(i*.43)
+        r,g,b,a=kit.colors[i]
+        kit.colors[i]=(r*shade,g*shade,b*shade,a)
+    kit.tube((0,0,.099),(0,0,.102),.033,'FFFADE',bone,24)
+    kit.tube((.012,0,.101),(.012,0,.103),.009,'794321',bone,12)
     kit.tube((.012,0,.099),(.032,0,.196),.005,RED,bone)
     kit.tube((.032,0,.195),(.07,-.016,.219),.005,RED,bone)
 
@@ -466,6 +521,10 @@ def make_people(body,rig,role):
     kit = G.Outfit()
     {'guest':camera_kit,'dock':lifering,'vendor':coconut}[role](kit,bone)
     props = kit.build('Props_'+role,rig)
+    if role=='vendor':
+        for face in props.data.polygons:
+            if face.index<7*32:
+                face.use_smooth=True
     if role=='dock':
         for face in props.data.polygons:
             if face.index < 11*24 or face.index >= len(props.data.polygons)-400:

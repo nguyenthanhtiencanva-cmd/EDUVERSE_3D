@@ -82,6 +82,7 @@ export function TripDialog({item}){
         {buy?'Mua vé · '+FARE+' xu':drive?'Bắt đầu lái':'Lên tàu'}
       </button>
       {drive&&<>
+        <button className="mt-2 w-full rounded-xl bg-white/10 p-3 font-bold" onClick={()=>depart('toan-canh-van-gia')}>Toàn cảnh · Cảng Vạn Gia</button>
         <button className="mt-2 w-full rounded-xl bg-white/10 p-3 font-bold" onClick={()=>depart('ben-van-gia')}>Ra bến ca nô đi Mũi Ngọc</button>
         <button className="mt-2 w-full rounded-xl bg-amber-200 p-3 font-bold text-slate-950" onClick={()=>depart('van-gia-ben-hen')}>Xe máy · Dẫn đường tới Bến Hèn</button>
         <button className="mt-2 w-full rounded-xl bg-white/10 p-3 font-bold" onClick={()=>depart('cang-van-gia')}>Xe máy · Khám phá toàn đảo</button>

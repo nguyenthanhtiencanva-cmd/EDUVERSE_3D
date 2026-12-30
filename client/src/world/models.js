@@ -1,4 +1,6 @@
 import { useGLTF } from '@react-three/drei';
+import { readAvatar } from '../player/avatars.js';
+import playerMinh from '../assets/models/player_minh.glb?url';
 import campus from '../assets/models/school_campus.glb?url';
 import island from '../assets/models/vinh_thuc_island.glb?url';
 import lighthouse from '../assets/models/hai_dang.glb?url';
@@ -32,10 +34,14 @@ import cayChuoi from '../assets/models/cay_chuoi.glb?url';
 import xeDayHang from '../assets/models/xe_day_hang.glb?url';
 
 // Bản nén sinh từ assets/web-models/ bằng `npm run models:compress`.
-export const MODEL_URLS = { campus, island, lighthouse, lighthouseLandscape, tourist, touristFemale, student, terrain, vanGia, vanGiaDong,
+export const MODEL_URLS = { playerMinh, campus, island, lighthouse, lighthouseLandscape, tourist, touristFemale, student, terrain, vanGia, vanGiaDong,
   portNguDan, portNguDanCauCa, portBanHang, portGuideCano, portGuidePha, portKhachDuLich,
   studentPrimaryBoy, studentPrimaryGirl, studentMidBoy, studentMidGirl, staffTeacherFemale, staffTeacherMale, staffGuard,
   cayTre, cayChuoi, xeDayHang };
+
+export function avatarUrl(id) {
+  return id === 'minh' ? playerMinh : id === 'female' ? touristFemale : tourist;
+}
 
 const SCENE_MODELS = {
   island: [island, lighthouse],
@@ -48,5 +54,5 @@ const SCENE_MODELS = {
 
 // Tải trước mô hình của một cảnh, gọi khi người dùng sắp chuyển sang cảnh đó.
 export function preloadScene(scope) {
-  SCENE_MODELS[scope]?.forEach((url) => useGLTF.preload(url));
+  SCENE_MODELS[scope]?.forEach((url) => useGLTF.preload(url === tourist ? avatarUrl(readAvatar().id) : url));
 }

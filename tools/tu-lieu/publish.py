@@ -87,6 +87,25 @@ def export(m):
 
 for m in assets.values():
     export(m)
+# Only the short, continuous QTV shot is available as a reference here.
+# Its timestamps refer to the broadcaster's video, not to our six-second cache.
+source = work/'files'/'van-gia-qtv-clip.mp4'
+if source.is_file():
+    sha=checksum(source)
+    if sha!='b1468c0df7929b6396e136fb0cb24f31461a2639dce11a9e5a8e57c7c4a0e8fb':
+        raise ValueError('Cần kiểm tra lại thời điểm trích cảnh Vạn Gia')
+    path=root/places['port']/'Flycam tham khao'/f'van-gia-qtv-2025-{sha[:12]}.mp4'
+    path.parent.mkdir(exist_ok=True,parents=True)
+    if not path.exists():
+        shutil.copyfile(source,path)
+    if checksum(path)!=sha:
+        raise ValueError('Tệp tham khảo Vạn Gia không khớp')
+    link='https://www.youtube.com/watch?v=1nUrWc4vgR8&t=477s'
+    results.append(dict(**video_info(path),kind='video',place='port',type='Đoạn bay',file=path,
+        size=path.stat().st_size,sha256=sha,by='Quảng Ninh TV',stamp='16/08/2025',
+        page=link,url=link,sources=[link],start=476.75,end=480.0833,
+        rights='Tham khảo nội bộ • kiểm tra quyền trước khi tái sử dụng',
+        caption='Vạn Gia nhìn từ mặt nước • cầu trên cọc, mặt tiền, dốc giữa bến và thuyền neo.'))
 # Local poster frames for browsing offline, excluded from the asset counts.
 for m in results:
     if m['kind']!='video':

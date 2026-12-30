@@ -1,8 +1,20 @@
 # Sáu nhân vật tại Cảng Vạn Gia
 
-Ngày 14/12/2026 · Blender 5.3 · React Three Fiber
+[Chọn Minh để trực tiếp khám phá cảng và Bãi Bến Hèn](minh.md)
 
-![Bác ngư dân ngồi câu cá trên trang xem nhân vật](cau-ca.png)
+Cập nhật 30/12/2026 · Meshy · Blender 5.3 · React Three Fiber
+
+| Bác ngư dân | Chị bán nước |
+| --- | --- |
+| ![Bác ngư dân tóc bạc, áo chàm và mũ xanh](angler-2026.jpg) | ![Chị bán nước áo hoa, tóc búi và tạp dề](vendor-2026.jpg) |
+
+Mở thẳng `?nhanvat=vangia&vai=vg-npc-fisher` hoặc `?nhanvat=vangia&vai=portBanHang` để xoay, xem cận cảnh và thử động tác. Chọn **Ra cầu cá** hoặc **Gặp tại cảng** để đến cảnh có hội thoại. [Bác ngư dân tại cầu cá](angler-dialogue.jpg) · [Chị bán nước tại ki-ốt](vendor-dialogue.jpg).
+
+Trong chế độ khám phá đảo, mở `?cang=vangia&den=dao&diem=nguoi-van-gia&tiet=quang` hoặc bấm **Người trên bến** khi ngắm cảnh tại cảng. Chọn **Mặt đất** và bấm **P** để đi lại. Bác ngư dân ngẩng đầu chào và giật cần. Phao và đầu dây cùng theo mực triều, nhịp cắn câu và sóng. Chị bán nước quay về phía khách và mời dừa khi khách đi tới từ phía trước. Hai vị trí này được chọn cho trải nghiệm trong game.
+
+![Hai nhân vật tại bến trong chế độ khám phá đảo](nguoi-van-gia.jpg)
+
+**Tư liệu phiên bản trước**
 
 [Xem video 34 giây](van-gia.webm) · [Toàn cảnh giật cần](giat-can.png) · [Tại cầu cá](cau-ca-tai-ben.png) · [Hội thoại trên điện thoại mô phỏng](hoi-thoai-ngu-dan.png)
 
@@ -28,22 +40,22 @@ Mở **Các điểm → Xem nhân vật 3D** trong cảnh cảng hoặc thêm `?
 
 Hai nhân vật đi bộ dừng chờ khoảng 7 giây khi khách tới gần. Khi bắt đầu đối thoại, người nói quay về phía khách và đứng tại chỗ cho tới khi kết thúc. Góc nhìn chừa chỗ cho cả gương mặt lẫn đạo cụ. Lời chào và lựa chọn đầu dùng chuyển động của từng vai. Khi kể chuyện, nhân vật hạ tay và gật nhẹ. Sau khi đóng, người đi bộ tiếp tục lộ trình, chị bán nước ở lại quầy. Có thể hỏi lại mà không phải đi hết tuyến.
 
-Ba cuộc trò chuyện là nội dung tự chọn, giữ nguyên đích đã chọn và số chặng đã xem. Đến đúng khu vực của một chặng vẫn ghi nhận **Đã đến** như trước. Lời thoại dùng chữ, chưa có thu âm hay khẩu hình. Các động tác chụp ảnh và mời dừa chỉ diễn ra trong mô phỏng.
+Ba cuộc trò chuyện là nội dung tự chọn, giữ nguyên đích đã chọn và số chặng đã xem. Đến đúng khu vực của một chặng vẫn ghi nhận **Đã đến** như trước. Các mốc chớp mắt và khẩu hình trên lưới nén được đo riêng cho hai mẫu mới. Các động tác chụp ảnh và mời dừa chỉ diễn ra trong mô phỏng.
 
 [Lời thoại](../../../client/src/world/vangia/conversations.js) · [Bảng chọn lời đáp](../../../client/src/ui/PortConversation.jsx) · [Điều khiển nhân vật](../../../client/src/world/vangia/VanGiaLife.jsx)
 
 Đã thử trong Chrome ở hai góc nhìn, trên máy tính và màn hình cảm ứng mô phỏng. Các tình huống gồm gặp nhân vật đang di chuyển giữa tuyến, đổi câu liên tục, chờ qua thời gian mời, mở lại sau khi tạm biệt, đi ra ngoài phạm vi và trở về góc nhìn ban đầu.
 
-## Bốn vai mới
+## Bốn vai trên bến
 
-Dùng lại hình thể, khung xương và ảnh màu 1024 × 1024 từ các tác vụ [Meshy đã hoàn thành](../../../assets/characters/port_people/state.json). Hai ngư dân chung hình thể gốc, người đi trên bến mặc thêm áo vàng và mang phao. [Thúng cá](../../../assets/props/vg_basket.glb) là bản đã tối ưu của mẫu Meshy `thung_tre_ca` trong `co_skill_2`. Các động tác, trang bị và cách đặt nhân vật do dự án dựng để minh họa. Không phát sinh tác vụ Meshy mới.
+Hai vai chính dùng [khung xương và hình thể mới của Meshy](../../../assets/characters/port_people/meshy-2026) với màu nền, pháp tuyến và độ nhám. Bản gốc gồm 28.000 tam giác mỗi người. Blender giảm lưới, ưu tiên vùng mặt và bàn tay. Người mang phao và du khách giữ [mẫu cũ](../../../assets/characters/port_people/state.json). [Thúng cá](../../../assets/props/vg_basket.glb) là bản đã tối ưu của mẫu Meshy `thung_tre_ca` trong `co_skill_2`. Các động tác, trang bị và cách đặt nhân vật do dự án dựng để minh họa.
 
 | Vai và nguồn | Động tác trong cảng | Chiều cao chờ | Tam giác | Vật liệu | GLB web |
 |---|---|---:|---:|---:|---:|
-| Bác ngồi câu · `ngu_dan` | `Idle` 6 giây, `Listen` 4 giây, `Jig` 4 giây | 1,30 m | 12.982 | 3 | 555.860 byte |
+| Bác ngồi câu · `angler-rig` | `Idle` 6 giây, `Listen` 4 giây, `Jig` 4 giây | 1,31 m | 14.228 | 3 | 1.162.548 byte |
 | Người mang phao · `ngu_dan` | `Walk` dọc cầu cá, `Carry` nâng phao ở hai đầu rồi `Idle` | 1,65 m | 11.938 | 2 | 364.944 byte |
 | Du khách · `khach_du_lich` | `Walk` qua cầu dẫn, `Photo` nâng máy lên mắt rồi `Idle` | 1,60 m | 10.812 | 2 | 413.036 byte |
-| Chị bán nước · `ban_hang` | `Idle` trước quầy, `Offer` đưa dừa về phía khách | 1,56 m | 10.516 | 2 | 396.332 byte |
+| Chị bán nước · `vendor-rig` | `Idle` trước quầy, `Offer` đưa dừa về phía khách | 1,56 m | 14.348 | 2 | 979.020 byte |
 
 [Bộ dữ liệu dùng chung](../../../client/src/world/vangia/people.js) xác định tuyến đường và hành động cho cả [cảnh cảng](../../../client/src/world/vangia/VanGiaLife.jsx) và [trang xem](../../../client/src/ui/GuideViewer.jsx). Ở chất lượng Thấp, chỉ cập nhật khung xương người trong phạm vi 65 m quanh người chơi. Chân người đi bộ dò độ cao trên lưới bến.
 
@@ -55,6 +67,21 @@ Khung xương của bác ngồi câu có 28 khớp. Mặt ghế cao khoảng 35 
 | Mang phao | [Blender](../../../assets/characters/port_people/port_life_dock.blend) | [GLB](../../../assets/web-models/port_life_dock.glb) | [GLB web](../../../client/src/assets/models/port_life_dock.glb) | [Số liệu](dock.json) · [Các góc](dock_random.png) · [Lưới](dock_wire.png) |
 | Du khách | [Blender](../../../assets/characters/port_people/port_life_guest.blend) | [GLB](../../../assets/web-models/port_life_guest.glb) | [GLB web](../../../client/src/assets/models/port_life_guest.glb) | [Số liệu](guest.json) · [Các góc](guest_random.png) · [Lưới](guest_wire.png) |
 | Bán nước | [Blender](../../../assets/characters/port_people/port_life_vendor.blend) | [GLB](../../../assets/web-models/port_life_vendor.glb) | [GLB web](../../../client/src/assets/models/port_life_vendor.glb) | [Số liệu](vendor.json) · [Các góc](vendor_random.png) · [Lưới](vendor_wire.png) |
+
+### Nguồn Meshy của bác ngư dân và chị bán nước
+
+Dùng lại hai tệp `angler-rig.glb` và `vendor-rig.glb` đã chuẩn bị để dựng trong Blender mà không gọi API. Tệp nguồn có khung xương và bản đồ vật liệu tối đa 2048 × 2048. Tác vụ gốc tạo ảnh bằng Nano Banana 2, dựng lưới chữ A và vật liệu PBR với Meshy, sau đó gắn xương. Mỗi vai đã dùng 41 credit.
+
+Chỉ khi cần tạo mẫu mới, chạy [công cụ](../../../client/scripts/meshy-vangia-cast.mjs) từ `client` với `MESHY_API_KEY` trong `EDUVERSE_3D/.env`. Mỗi lệnh `concept`, `model` và `rig` có thể tiêu credit nếu chưa có mã tác vụ trong `.capture/meshy-vangia`. Dùng `status` để kiểm tra các bước đã có mã trên máy. Kiểm tra ảnh trước khi dựng và xem mặt, tay, chân trước khi gắn xương. Các tệp tải xuống chỉ nằm trong bộ nhớ đệm cho tới khi chọn mẫu để xuất.
+
+```sh
+node scripts/meshy-vangia-cast.mjs status angler vendor
+node scripts/meshy-vangia-cast.mjs concept angler vendor
+node scripts/meshy-vangia-cast.mjs model angler vendor
+node scripts/meshy-vangia-cast.mjs rig angler vendor
+```
+
+Để chuẩn bị mẫu đã duyệt, dùng `gltf-transform resize` phiên bản 4.1.1 với `--width 2048 --height 2048` trên tệp `<vai>-rig.glb`. Đầu ra đặt trong `assets/characters/port_people/meshy-2026`. Khi đổi lưới, đo lại các mốc trong `expressions.js` theo vị trí đã chuẩn hóa của GLB nén và thử các điểm nắm đạo cụ.
 
 ### Dựng lại bốn vai
 
@@ -72,7 +99,7 @@ npm run check
 
 Đã mở lại bốn tệp Blender và GLB nguồn, kiểm tra ảnh nhúng, khớp, clip và lưới. Các vòng chờ và đi bộ khép kín, không có bước nhảy hoặc thay đổi tốc độ đột ngột tại điểm nối. Kiểm tra lưới không có lỗi. Cảnh báo điểm thấp nhất ở −3,577 m là phần chìm của phao dưới cao độ nước −3,5 m. Ghế, dép và thúng tiếp đất trên mặt bến. Bộ nén trên macOS báo nạp hai bản libvips, các mô hình đã xuất và hiển thị thành công.
 
-Bản đóng gói đạt **54/54** [kiểm thử](../../../client/scripts/van-gia.test.mjs), gồm chuyển động sau nén, điểm nắm, hai đầu dây và mặt đường. Đã thử các nút xem, thao tác chạm, hai cách vào cảng và lưu tiến độ trên Chrome từ 320 × 568 tới 1280 × 800 ở chất lượng Cao và Thấp. Chưa thử trên điện thoại thật.
+Bản cập nhật hai nhân vật đạt **174/174** kiểm thử của ứng dụng. Bộ [kiểm thử nhân vật](../../../client/scripts/van-gia.test.mjs), gồm chuyển động sau nén, điểm nắm, hai đầu dây và mặt đường. Đã thử các nút xem, thao tác chạm, hai cách vào cảng và lưu tiến độ trên Chrome từ 320 × 568 tới 1280 × 800 ở chất lượng Cao và Thấp. Chưa thử trên điện thoại thật.
 
 ## Hai nhân vật hướng dẫn
 

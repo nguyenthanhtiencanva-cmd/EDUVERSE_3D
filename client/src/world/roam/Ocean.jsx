@@ -8,7 +8,8 @@ import {weather} from '../vangia/weather';
 import {Weather} from '../vangia/Weather.jsx';
 import {Fish} from './Fish';
 import {shoreField,surfGLSL} from './surf';
-import {beaches,dist} from './island';
+import {finish} from './vanGia';
+import {beaches,dist,port} from './island';
 import {muiNgoc,colors as harborColors} from './harbors';
 
 const measured=rgb=>new Color(...rgb.map(v=>v/255)).convertSRGBToLinear();
@@ -116,6 +117,8 @@ void main(){
   sea=mix(sea,shallow*light,1.-smoothstep(1.85,5.7,depth));
   // Sheltered, suspended sediment near the jetties, leaving Fresnel and hull reflections intact.
   vec3 water=mix(vec3(${rgbGLSL(harborColors.portWater)}),vec3(${rgbGLSL(harborColors.coastWater)}),.55*smoothstep(2.,8.,depth));
+  float vanGia=1.-smoothstep(66.,157.,distance(uv,vec2(${port.x},${port.z})));
+  water=mix(water,vec3(${new Color(finish.water).toArray().map(n=>n.toFixed(5)).join(',')}),.86*vanGia);
   water=mix(vec3(.179,.156,.108),water*vec3(.83,1.,.85),smoothstep(.03,1.8,depth));
   sea=mix(sea,water*(.78+.42*chop.y)*light,.85*harbor);
   vec3 sky=coastalSky(vec3(r.x,abs(r.y),r.z));

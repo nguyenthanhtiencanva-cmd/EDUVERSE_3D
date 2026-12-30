@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, useGLTF } from '@react-three/drei';
 import { Anchor, ArrowUpRight, Play, MoveHorizontal, ScanFace, Scan, RotateCcw } from 'lucide-react';
-import { AnimationMixer, LinearFilter, LoopOnce, LoopRepeat, SRGBColorSpace } from 'three';
+import { AnimationMixer, LinearMipmapLinearFilter, LoopOnce, LoopRepeat, SRGBColorSpace } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { FISHING_SPOT, PORT_PEOPLE } from '../world/vangia/people';
 import { MODEL_URLS } from '../world/models';
@@ -15,7 +15,8 @@ function Model({ person, replay, showWater }) {
     const copy = clone(scene);
     copy.traverse((child) => {
       if (child.material?.map) {
-        child.material.map.minFilter = LinearFilter;
+        child.material.map.minFilter = LinearMipmapLinearFilter;
+        child.material.map.anisotropy = 4;
         child.material.map.needsUpdate = true;
       }
     });
@@ -94,13 +95,15 @@ function Studio({ person, replay, view, reset }) {
     const orbit = controls.current;
     const angler = person.clip === 'Jig';
     const close = view === 'close';
-    const center = close ? person.height - .32 : person.height / 2;
+    const bust = angler || person.clip === 'Offer';
+    const center = close ? person.height - (bust ? .24 : .32) : person.height / 2;
     orbit.target.set(0, center, angler ? .19 : 0);
     if (view === 'wide') {
       orbit.target.set(0, -.63, 1.75);
       orbit.object.position.set(12, 1.35, 4.3);
     } else if (close) {
-      orbit.object.position.set(.38, center + .015, angler ? 1.74 : 1.48);
+      if (bust) orbit.object.position.set(angler ? .305 : .2, center + .045, angler ? 1.42 : 1.19);
+      else orbit.object.position.set(.38, center + .015, 1.48);
     } else if (angler) {
       orbit.object.position.set(2.03, 1.07, 2.36);
     } else {
@@ -139,7 +142,10 @@ function Studio({ person, replay, view, reset }) {
 }
 
 export default function GuideViewer({ onEnter }) {
-  const [person, setPerson] = useState(PORT_PEOPLE[0]);
+  const [person, setPerson] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get('vai');
+    return PORT_PEOPLE.find(item => item.id === id) ?? PORT_PEOPLE[0];
+  });
   const [replay, setReplay] = useState(null);
   const [view, setView] = useState('body');
   const [reset, setReset] = useState(0);
@@ -153,7 +159,12 @@ export default function GuideViewer({ onEnter }) {
       <h1>{person.title} <span>{person.location}</span></h1>
       <div className="vg-roles" role="group" aria-label="Chọn nhân vật">
         {PORT_PEOPLE.map((item) => <button key={item.id} aria-pressed={person === item}
-          onClick={() => { setPerson(item); setReplay(null); setView('body'); setReset(n => n+1); }}>
+          onClick={() => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('vai', item.id);
+            window.history.replaceState(null, '', url);
+            setPerson(item); setReplay(null); setView('body'); setReset(n => n+1);
+          }}>
           <img alt="" src={item.portrait} />
           {item.label}
         </button>)}

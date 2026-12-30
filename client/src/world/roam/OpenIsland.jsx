@@ -214,6 +214,7 @@ function heading(p){
 }
 const aliases={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'};
 function Panel({p,land,keys,exit}){
+  const minh=useStore(s=>s.avatarId==='minh');
   const [,refresh]=useState(0);
   const [journal,setJournal]=useState(false);
   const [map,setMap]=useState(p.paused);
@@ -237,12 +238,17 @@ function Panel({p,land,keys,exit}){
     }
     if(p.scenic){
       if(code==='KeyT'){p.fast=!p.fast;return;}
+      if((code==='KeyO'||code==='KeyI')&&flightSite(p)===port){
+        const view=code==='KeyO'?'quay':'people';
+        if(p.overview===view){p.aerial=false;p.overview=false;}else startFlight(p,false,view);
+        update();return;
+      }
       if(code==='KeyG'&&terminals.includes(flightSite(p))){
         if(p.photoView){p.aerial=false;p.photoView=false;}else startFlight(p,true);
         update();return;
       }
       if(code==='KeyF'&&flightSite(p)){
-        if(p.aerial&&!p.photoView)p.aerial=false;else startFlight(p);
+        if(p.aerial&&!p.photoView&&!p.overview)p.aerial=false;else startFlight(p);
         update();return;
       }
       if(code==='KeyP'||code==='Escape'||code==='KeyV'){
@@ -307,7 +313,7 @@ function Panel({p,land,keys,exit}){
       else changeVehicle(p,()=>toggleBike(p,land));
     }
     if(code==='KeyB'&&p.mode==='foot'){
-      if(land.height(p.x,p.z)<p.clock.tide-.24)notify(p,'Lên bờ để đổi trang phục');
+      if(land.height(p.x,p.z)<p.clock.tide-.24)notify(p,minh?'Lên bờ để đeo ba lô':'Lên bờ để đổi trang phục');
       else p.suit=!p.suit;
     }
     if(code==='KeyG'&&p.mode!=='bike')return;
@@ -386,10 +392,16 @@ function Panel({p,land,keys,exit}){
       <Scan size={16}/> Hiện điều khiển
     </button>
     {flightSite(p)&&<button className="panel scenic-return" style={{left:14,right:'auto'}} onClick={()=>action('KeyF')}>
-      <Camera size={16}/>{p.aerial&&!p.photoView?'Mặt đất':'Flycam'}
+      <Camera size={16}/>{p.aerial&&!p.photoView&&!p.overview?'Mặt đất':'Flycam'}
     </button>}
     {terminals.includes(flightSite(p))&&<button className="panel scenic-return" style={{top:61,left:14,right:'auto'}} onClick={()=>action('KeyG')}>
       <Scan size={16}/>{p.photoView?'Mặt đất':'Góc ảnh 2018'}
+    </button>}
+    {flightSite(p)===port&&<button className="panel scenic-return" style={{top:108,left:14,right:'auto'}} onClick={()=>action('KeyO')} title="Toàn cảnh bến (O)">
+      <Camera size={16}/>{p.overview==='quay'?'Mặt đất':'Toàn cảnh bến'}
+    </button>}
+    {flightSite(p)===port&&<button className="panel scenic-return" style={{top:155,left:14,right:'auto'}} onClick={()=>action('KeyI')} title="Người trên bến (I)">
+      <Camera size={16}/>{p.overview==='people'?'Mặt đất':'Người trên bến'}
     </button>}
     <small>Đảo thu nhỏ · Copernicus DEM · © OpenStreetMap</small>
   </div>;
@@ -451,7 +463,7 @@ function Panel({p,land,keys,exit}){
         {p.noticeUntil>p.seconds&&<div className="panel">{p.notice}</div>}
         {boat&&<button className="panel" onClick={()=>action('KeyM')}>{p.mark!=null?(p.passed+1)+'/34 · ':''}{seaTarget(p).name} · {Math.round(dist(p,seaTarget(p)))} m · {heading(p)}</button>}
         {!boat&&!byBoat&&portBoat()&&<button className="panel" onClick={()=>{keys.clear();board();}}>Ra ca nô</button>}
-        {!who&&!room&&p.mode==='foot'&&land.height(p.x,p.z)>p.clock.tide-.24&&<button className="panel" onClick={()=>action('KeyB')}>{p.suit?'Mặc đồ đi đường':'Mặc đồ bơi'}</button>}
+        {!who&&!room&&p.mode==='foot'&&land.height(p.x,p.z)>p.clock.tide-.24&&<button className="panel" onClick={()=>action('KeyB')}>{minh?(p.suit?'Đeo ba lô':'Cất ba lô'):(p.suit?'Mặc đồ đi đường':'Mặc đồ bơi')}</button>}
         {!who&&!fishing&&!room&&!boat&&!bike&&!byBoat&&!portBoat()&&dist(p,nearestBoat)<100&&<button className="panel" onClick={()=>{
           p.dive=false;p.yaw=Math.atan2(nearestBoat.x-p.x,nearestBoat.z-p.z);
         }}>Nhìn về ca nô · {Math.round(dist(p,nearestBoat))} m</button>}

@@ -1,0 +1,239 @@
+{
+  "loops": {
+    "Crawl": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Crawl",
+      "frames": [
+        1,
+        41
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    },
+    "Eat": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Eat",
+      "frames": [
+        1,
+        79
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    },
+    "Idle": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Idle",
+      "frames": [
+        1,
+        121
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    },
+    "Ride": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Ride",
+      "frames": [
+        1,
+        61
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    },
+    "Run": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Run",
+      "frames": [
+        1,
+        20
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    },
+    "Sit": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Sit",
+      "frames": [
+        1,
+        91
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    },
+    "Tread": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Tread",
+      "frames": [
+        1,
+        55
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    },
+    "Walk": {
+      "ok": true,
+      "object": "Rig_Minh",
+      "action": "Walk",
+      "frames": [
+        1,
+        32
+      ],
+      "loops": true,
+      "pops": [],
+      "hitches": []
+    }
+  },
+  "stats": {
+    "ok": true,
+    "objects": {
+      "Minh": {
+        "tris": 17500,
+        "verts": 8752,
+        "materials": 1,
+        "modifiers": [
+          "ARMATURE"
+        ],
+        "uv_maps": 1,
+        "shape_keys": 0
+      }
+    },
+    "total_tris": 17500,
+    "total_verts": 8752,
+    "draw_calls_est": 1,
+    "unique_materials": 1,
+    "textures": [
+      {
+        "name": "Image_0",
+        "size": [
+          2048,
+          2048
+        ],
+        "mb": 21.3
+      },
+      {
+        "name": "Image_1",
+        "size": [
+          2048,
+          2048
+        ],
+        "mb": 21.3
+      },
+      {
+        "name": "normal",
+        "size": [
+          2048,
+          2048
+        ],
+        "mb": 21.3
+      }
+    ],
+    "texture_vram_mb_uncompressed": 64.0,
+    "bones": 24,
+    "kind": "character",
+    "budget": {
+      "name": "web",
+      "limits": {
+        "char_tris": 30000,
+        "prop_tris": 10000,
+        "materials": 2,
+        "tex": 2048,
+        "bones": 100
+      },
+      "over": [],
+      "pass": true
+    }
+  },
+  "uv": {
+    "ok": true,
+    "pass": true,
+    "errors": [],
+    "warnings": [],
+    "ground_z": -0.0004,
+    "zfighting": [],
+    "floating": [],
+    "back_to_back": [],
+    "enclosed": [],
+    "objects": {
+      "Minh": {
+        "verts": 8752,
+        "faces": 17500,
+        "tris": 17500,
+        "ngons": 0,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 0,
+        "islands": 1,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 1,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0,
+        "uv_maps": 1,
+        "uv_oob_pct": 0.0,
+        "uv_zero_area_faces": 0,
+        "uv_overlap_pct": 0.0,
+        "uv_coverage_pct": 69.1
+      }
+    }
+  },
+  "qa": {
+    "ok": true,
+    "pass": true,
+    "errors": [],
+    "warnings": [],
+    "ground_z": -0.0004,
+    "zfighting": [],
+    "floating": [],
+    "back_to_back": [],
+    "enclosed": [],
+    "objects": {
+      "Minh": {
+        "verts": 8752,
+        "faces": 17500,
+        "tris": 17500,
+        "ngons": 0,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 0,
+        "islands": 1,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 1,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0
+      }
+    }
+  }
+}

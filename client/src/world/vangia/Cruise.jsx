@@ -4,15 +4,15 @@ import { useFrame } from '@react-three/fiber';
 import { AnimationMixer, MathUtils, Vector3 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useStore } from '../../store/useStore';
-import { MODEL_URLS } from '../models';
+import { avatarUrl } from '../models';
 import { seatPassenger } from './passengers';
 import { outfit } from './outfit';
 import { polishAvatar } from './skin';
 import { voyageAt, CROSSING, VOYAGE, useRide } from './ride';
 
 export function Rider({boat=false, elapsed, guest=false, ...props}){
-  const female=useStore(s=>s.avatarGender==='female')!==guest;
-  const {scene,animations}=useGLTF(female?MODEL_URLS.touristFemale:MODEL_URLS.tourist);
+  const url=useStore(s=>avatarUrl(guest?(s.avatarGender==='female'?'male':'female'):s.avatarId));
+  const {scene,animations}=useGLTF(url);
   const actor=useMemo(()=>{
     const body=clone(scene);
     body.traverse(o=>{
@@ -24,7 +24,8 @@ export function Rider({boat=false, elapsed, guest=false, ...props}){
     const actions=Object.fromEntries(animations.map(clip=>[clip.name,mixer.clipAction(clip)]));
     actions.Idle.play();
     if(boat)actions.Walk.play();
-    return {body,actions,mixer,sit:seatPassenger(body)};
+    actions.Sit?.play();
+    return {body,actions,mixer,sit:actions.Sit?null:seatPassenger(body)};
   },[scene,animations,boat]);
   useLayoutEffect(()=>{
     const mats=[];
@@ -45,14 +46,14 @@ export function Rider({boat=false, elapsed, guest=false, ...props}){
   useFrame((_,dt)=>{
     const {paused,onboard}=useRide.getState();
     const t=elapsed?.current??10;
-    if(boat){
-      const weight=1-MathUtils.smoothstep(t,1.8,2.34);
-      actor.actions.Walk.setEffectiveWeight(weight);
-      actor.actions.Idle.setEffectiveWeight(1-weight);
-    }
+    const weight=boat?1-MathUtils.smoothstep(t,1.8,2.34):0;
+    const seated=(1-weight)*MathUtils.smoothstep(t,2.23,2.94);
+    if(boat)actor.actions.Walk.setEffectiveWeight(weight);
+    actor.actions.Sit?.setEffectiveWeight(seated);
+    actor.actions.Idle.setEffectiveWeight(1-weight-(actor.actions.Sit?seated:0));
     actor.body.visible=!onboard || guest;
     actor.mixer.update(paused?0:Math.min(dt,.12));
-    actor.sit(MathUtils.smoothstep(t,2.23,2.94));
+    actor.sit?.(seated);
   });
   return <primitive object={actor.body} {...props}/>;
 }

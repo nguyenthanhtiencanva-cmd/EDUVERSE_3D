@@ -4,11 +4,11 @@ import { polishAvatar } from './skin.js';
 
 // Mốc đo trên thân Meshy ở tư thế nghỉ, trước khi khung xương biến đổi đỉnh.
 // Tọa độ Y của mắt, Y của miệng, nửa khoảng cách hai mắt, Z tối thiểu.
-const woman = [.825,.744,.039,.072];
-const fisherman = [.804,.721,.038,.061];
+// Meshopt chuẩn hóa theo khung bao từng cơ thể. Hai mẫu Meshy 2026
+// đo ở tư thế chữ A, tách khỏi lưới dùng cho cư dân, hướng dẫn và người mang phao.
 export const LANDMARKS = {
-  Body_guest:[.824,.749,.038,.135], Body_vendor:woman, Body_pha:woman,
-  Body_dock:fisherman, Body_angler:fisherman, Body_cano:[.846,.762,.038,.052],
+  Body_guest:[.824,.749,.038,.135], Body_vendor:[.844,.759,.040,.047], Body_pha:[.825,.744,.039,.072],
+  Body_dock:[.804,.721,.038,.061], Body_angler:[.831,.745,.039,.073], Body_cano:[.846,.762,.038,.052],
 };
 
 export function expressionAt(target,time,phase,near,elapsed=-1) {
@@ -30,8 +30,11 @@ export function addExpression(body,profile=body.name,role=null,personId=null) {
   const identity=role==='chef'?1:role==='vendor'?-1:0;
   const outfit={value:identity};
   const traits=identityFor(personId??(100+Object.keys(LANDMARKS).indexOf(profile)));
-  shape.fromArray(traits.shape);
-  tone.fromArray(traits.tone);
+  // New portraits already have unique brow, jaw and complexion from Meshy.
+  if(profile!=='Body_angler'&&profile!=='Body_vendor'){
+    shape.fromArray(traits.shape);
+    tone.fromArray(traits.tone);
+  }
   const material = body.material;
   const previous=material.onBeforeCompile;
   const key=material.customProgramCacheKey();
@@ -122,7 +125,7 @@ export function addExpression(body,profile=body.name,role=null,personId=null) {
       if (restFace.z>faceParams.w && abs(restFace.x)<.082 && restFace.y>faceParams.y-.04 && restFace.y<faceParams.x+.032) {
         vec2 eye = vec2(abs(restFace.x)-faceParams.z,restFace.y-faceParams.x);
         float lid = 1.-smoothstep(.012,.021,length(eye*vec2(.74,1.36)));
-        vec3 skin = faceParams.x<.81 ? vec3(.49,.236,.134) : vec3(.78,.516,.396);
+        vec3 skin = faceParams.x<.835 ? vec3(.49,.236,.134) : vec3(.78,.516,.396);
         float line = 1.-smoothstep(.001,.003,abs(eye.y+ .0015-6.*eye.x*eye.x));
         diffuseColor.rgb = mix(diffuseColor.rgb,skin*(.97-.69*line),lid*expression.x);
         float catchlight = 1.-smoothstep(.0007,.0024,length(eye-vec2(-.001+.001*faceMotion.w,.0025)));
