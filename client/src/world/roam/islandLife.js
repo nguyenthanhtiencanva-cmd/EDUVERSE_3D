@@ -1,5 +1,7 @@
 import {beaches,closest,destinations,dist} from './island.js';
 import {castOff,ledgerAt,sail,handIn} from './fishery.js';
+import {muiNgoc} from './harbors.js';
+import {entrance,departure,landing} from './harborTrip.js';
 import {local,routine,yard} from './household.js';
 
 const shore={...beaches[1],size:1};
@@ -25,6 +27,10 @@ export const nextStop=p=>tour.find(s=>!p.book.stamps.includes(s.id));
 // Đi từ hai quầy ra bãi đỗ qua lối trống bên hông chợ.
 const aisle={...yard(market,3.96,2.84),label:'Ra lối bên chợ'};
 export function footGuide(p,task){
+  if(dist(p,muiNgoc)<95){
+    if(task&&departure(p))return {...landing(muiNgoc),instruction:'Ca nô về đảo · L'};
+    return {...(dist(p,landing(muiNgoc))<6?landing(muiNgoc):entrance(muiNgoc)),label:'Cầu tàu về đảo'};
+  }
   const {u,v}=local(market,p);
   const here=u>-25&&u<3.45&&v>1.39&&v<5.4;
   const park=dist(p.bike,beaches[1].stop)<4;

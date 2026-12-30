@@ -1,3 +1,4 @@
+import {terminals,pierStart,harborView,photoView} from './harborTrip.js';
 import {dongApron,wallInset} from './eastCoast.js';
 import {terrace,sites,beaches,dist,closest,port,route} from './island.js';
 import {pose,end} from './benHen.js';
@@ -157,20 +158,23 @@ export function shoreWorker(land,p,i){
   return {...q,yaw:rack.yaw+(walk?Math.sign(Math.cos(t))*Math.PI*.5:Math.PI+.15*Math.sin(t)),
     clip:walk?'Walk':i===0?(Math.sin(t*.45)>.35?'Idle':'Tend'):'Idle',walking:walk};
 }
-const viewpoints=[hen,dong,lighthouse];
+const viewpoints=[hen,dong,lighthouse,...terminals];
 export function flightSite(p){
   return viewpoints.find(s=>dist(p,s)<97);
 }
-export function startFlight(p){
+export function startFlight(p,photo=false){
   const site=flightSite(p);
   if(!p.scenic||!site)return;
+  p.photoView=photo&&terminals.includes(site);
   p.flightSite=site;
   p.flightStart=p.seconds;
   p.aerial=true;
 }
 export function dronePose(p,seconds,aspect){
+  if(p.photoView)return photoView(p.flightSite,aspect);
   const time=seconds-p.flightStart;
   const drift=Math.sin(time*.084);
+  if(terminals.includes(p.flightSite))return harborView(p.flightSite,time,aspect);
   if(p.flightSite===lighthouse){
     const arc=-.36+.43*Math.sin(time*.066);
     // Rise from the front elevation to the overhead view of the roof and the cliff.
@@ -203,12 +207,19 @@ export function scenicView(p,enable){
     Object.assign(p,p.scenic);
     p.scenic=null;
     p.aerial=false;
+    p.photoView=false;
     p.flightStart=undefined;
     p.flightSite=undefined;
     p.cameraArm=undefined;
   }
 }
 export function coastView(p,id,land){
+  if(pierStart(p,id)){
+    scenicView(p,true);
+    p.pitch=.119;
+    if(id.startsWith('flycam-')||id.startsWith('anh-'))startFlight(p,id.startsWith('anh-'));
+    return;
+  }
   if(['flycam-dau-dong','bo-cat-dau-dong','flycam-hai-dang','san-hai-dang'].includes(id)){
     const station=id.endsWith('hai-dang');
     const s=station?lighthouse:dong;

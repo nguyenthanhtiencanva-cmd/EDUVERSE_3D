@@ -1,8 +1,9 @@
 """Publish a private, browsable reference library alongside the project."""
 from pathlib import Path
-import csv, hashlib, html, json, shutil, subprocess
+import csv, hashlib, html, json, re, shutil, subprocess
 from urllib.parse import quote
 import imageio_ffmpeg
+from harbor_media import video_info
 
 here = Path(__file__).resolve().parent
 work = here.parents[1]/'.capture'/'web'
@@ -20,6 +21,17 @@ places = read('places')
 items = read('items')
 downloads = read('verified')
 videos = read('videos')
+if (work/'harbor-media.json').is_file():
+    extra = read('harbor-media')
+    for row in extra:
+        if (not re.fullmatch('[a-z0-9-]+',row['label']) or row['place'] not in places
+                or row['ext'] not in {'mp4','avif','jpg','webp','png'}
+                or not Path(row['path']).resolve().is_relative_to((work/'files').resolve())):
+            raise ValueError('Kiểm tra đường dẫn tư liệu')
+    items.extend(extra)
+    downloads.update({r['url']:r for r in extra})
+    present = {r['url'].split('&')[0] for r in extra if r['kind']=='video'}
+    videos = [v for v in videos if v['url'].split('&')[0] not in present]
 names = dict(hen='Bãi Bến Hèn',dong='Bãi Đầu Đông',light='Hải đăng Vĩnh Thực',
              port='Cảng Vạn Gia',dam='Vụng Dầm',island='Toàn đảo và cảnh chưa định vị',
              route='Tuyến Mũi Ngọc',school='Trường Vĩnh Thực',branch='Phân hiệu Vĩnh Trung')
@@ -46,7 +58,7 @@ def export(m):
     src=Path(m['path'])
     if not src.is_relative_to(work/'files') and not src.is_relative_to(here.parents[1]/'docs'):
         raise ValueError(src)
-    label={'30e636b5e583':'phat-trien-vinh-thuc','1d716c68b806':'vien-ngoc-tho','2df86111f421':'hai-dang-vinh-thuc'}.get(m['sha256'][:12], m['place'])
+    label={'30e636b5e583':'phat-trien-vinh-thuc','1d716c68b806':'vien-ngoc-tho','2df86111f421':'hai-dang-vinh-thuc'}.get(m['sha256'][:12], m.get('label',m['place']))
     name=f"{label}-{m['width']}x{m['height']}-{m['sha256'][:12]}.{m['ext']}"
     file=root/places[m['place']]/sub/name
     file.parent.mkdir(exist_ok=True,parents=True)
@@ -67,9 +79,10 @@ def export(m):
             tmp=clip.with_suffix('.part.mp4')
             subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-nostdin','-loglevel','error','-y',
                 '-ss',str(start),'-i',str(file),'-t',str(end-start),'-map','0:v:0','-an','-c:v','libx264',
-                '-threads','4','-preset','fast','-crf','16','-pix_fmt','yuv420p','-movflags','+faststart',str(tmp)],check=True)
+                '-vf',r'scale=min(1920\,iw):-2','-threads','4','-preset','fast','-crf','16','-pix_fmt','yuv420p','-movflags','+faststart',str(tmp)],check=True)
             tmp.replace(clip)
-        results.append({**m,**c,'type':'Đoạn bay','file':clip,'original':file,'seconds':round(end-start,2),
+        dimensions = video_info(clip)
+        results.append({**m,**c,**dimensions,'type':'Đoạn bay','file':clip,'original':file,'seconds':round(end-start,2),
                         'size':clip.stat().st_size,'sha256':checksum(clip)})
 
 for m in assets.values():

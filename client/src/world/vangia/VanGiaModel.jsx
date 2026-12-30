@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { BackSide, Vector3 } from 'three';
+import {pontoonFenders} from '../roam/harborGeometry';
+import { BackSide, DoubleSide, Vector3 } from 'three';
 import { dressPort } from './surfaces';
 import { PORT_PEOPLE } from './people';
 import { atmosphereUniforms, harborTexture, skyVertex, skyFragment } from './atmosphere';
@@ -22,6 +23,8 @@ export function VanGiaModel({children}) {
   const { scene: cart } = useGLTF(MODEL_URLS.xeDayHang);
   const time = useStore(s => s.timeOfDay);
   const quality = useStore(s => s.quality);
+  const bumpers=useMemo(pontoonFenders,[]);
+  useLayoutEffect(()=>()=>bumpers.dispose(),[bumpers]);
   const noise = useMemo(()=>harborTexture(quality==='low'?256:quality==='medium'?512:1024),[quality]);
   const uniforms = useMemo(()=>({
     ...atmosphereUniforms(noise,'day'),
@@ -69,6 +72,9 @@ export function VanGiaModel({children}) {
   return <>
     <primitive object={scene} />
     <Terminal/>
+    <mesh geometry={bumpers} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={.85} side={DoubleSide}/>
+    </mesh>
     <Hall uniforms={uniforms}/>
     <Weather quality={quality} uniforms={uniforms}/>
     <mesh frustumCulled={false} renderOrder={3}>

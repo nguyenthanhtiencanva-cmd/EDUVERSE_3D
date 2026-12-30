@@ -151,7 +151,7 @@ function Lighthouse({tower:t,p}){
   </group>;
 }
 
-function fishingSkiff(style){
+export function fishingSkiff(style){
   const [hull,stripe,cabin,roof]=[
     ['#15759a','#ad4027','#227890','#369b92'],
     ['#11705d','#ecb84a','#f6e4b2','#28739b'],
@@ -224,7 +224,7 @@ function fishingSkiff(style){
   box(-.46,.65,1.15,.84,.69,1.13,'#1b7870');
   return finish();
 }
-function hullPaint(shader,u){
+export function hullPaint(shader,u){
   shader.uniforms.grain=u.grain;
   shader.vertexShader='varying vec3 plank;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>

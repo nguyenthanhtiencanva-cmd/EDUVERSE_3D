@@ -1,3 +1,4 @@
+import {portFixtures} from './harbors.js';
 import {coastalLots,coastalTrees,lighthouse} from './coastLife.js';
 import {dongApron,keeper,courtTrees} from './eastCoast.js';
 import {apron} from './henRelief.js';
@@ -16,8 +17,7 @@ function next(p,yaw,d){
 }
 export function populate(land){
   const chunks=new Map(),quays=stalls();
-  land.quay={type:'quay',x:port.x+7.55,z:port.z+3.22,yaw:0,width:8.7,length:4.95,radius:4.9};
-  quays.push(land.quay);
+  quays.push(...portFixtures(port,land));
   land.nearby=p=>{
     const id=code(p.x,p.z),result=[];
     for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){

@@ -1,5 +1,6 @@
 import {DataTexture,LinearFilter,RedFormat,MathUtils,Vector2} from 'three';
-import {beaches} from './island.js';
+import {beaches,port} from './island.js';
+import {muiNgoc} from './harbors.js';
 import {seaHeight} from '../vangia/atmosphere.js';
 
 // A moving 1-unit sample window of the actual game floor. No second shoreline spline.
@@ -31,8 +32,16 @@ const frequency=4.86;
 export function henWeight(x,z){
   return 1-MathUtils.smoothstep(Math.hypot(x-hen.x,z-hen.z),66,103);
 }
+export function harborWeight(x,z){
+  const d=Math.min(Math.hypot(x-port.x,z-port.z),Math.hypot(x-muiNgoc.x,z-muiNgoc.z));
+  return 1-MathUtils.smoothstep(d,56,173);
+}
 // The run-up and the receding wet line use the same phase on sand and water.
 export const breakGLSL=`
+float harborWeight(vec2 pt){
+  return 1.-smoothstep(56.,173.,min(distance(pt,vec2(${port.x},${port.z})),
+    distance(pt,vec2(${muiNgoc.x},${muiNgoc.z}))));
+}
 float henWeight(vec2 pt){
   return 1.-smoothstep(66.,103.,distance(pt,vec2(${hen.x},${hen.z})));
 }
@@ -47,7 +56,7 @@ float crest(float phase){
 }
 float runUp(vec2 pt,float time){
   float a=setPhase(pt,0.,time)-.38;
-  return .29*pow(.5+.5*cos(a),2.)-.074+.044*sin(a*1.83+pt.x*.31);
+  return (.29*pow(.5+.5*cos(a),2.)-.074+.044*sin(a*1.83+pt.x*.31))*(1.-.81*harborWeight(pt));
 }
 float amplitude(vec2 pt,float time){
   return .36+.085*sin(time*.42+pt.x*.063-pt.y*.076);
@@ -70,7 +79,7 @@ float shoal(vec2 pt,float depth){
 }
 float breaker(vec2 pt,float depth,float time){
   float phase=setPhase(pt,depth,time);
-  float rise=shoal(pt,depth)*amplitude(pt,time)*(crest(phase)-.22);
+  float rise=shoal(pt,depth)*amplitude(pt,time)*(crest(phase)-.22)*(1.-.81*harborWeight(pt));
   return mix(runUp(pt,time),rise,smoothstep(.04,.52,depth));
 }
 `;
@@ -88,5 +97,5 @@ export function breaker(x,z,depth,t){
   const amp=.36+.085*Math.sin(t*.42+x*.063-z*.076);
   const shoal=MathUtils.smoothstep(depth,-.27,.36)*(1-MathUtils.smoothstep(depth,2.4+1.4*b,4.85+.91*b));
   const run=.29*(.5+.5*Math.cos(a-.38))**2-.074+.044*Math.sin((a-.38)*1.83+x*.31);
-  return MathUtils.lerp(run,shoal*amp*(crest-.22),MathUtils.smoothstep(depth,.04,.52));
+  return MathUtils.lerp(run,shoal*amp*(crest-.22),MathUtils.smoothstep(depth,.04,.52))*(1-.81*harborWeight(x,z));
 }

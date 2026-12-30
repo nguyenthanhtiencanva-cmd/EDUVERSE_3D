@@ -16,7 +16,11 @@ import {relief,stucco} from './surfaces';
 import {wallInset,courtTrees} from './eastCoast';
 import {beaches,terrace} from './island';
 const beach=beaches[1],east=beaches[0];
-import {BeachGrove,DirectionSigns,Quay} from './Roadside';
+import {BeachGrove,DirectionSigns} from './Roadside';
+import {PortScenes} from './PortScenes';
+import {muiNgoc} from './harbors';
+import {buildings,face} from './muiNgoc';
+import {terminals} from './harborTrip';
 import {villageHome,furnish} from './village';
 
 function groundMaterial(shader,u){
@@ -49,6 +53,9 @@ function groundMaterial(shader,u){
     grass=mix(vec3(.28,.215,.127),grass,smoothstep(.08,.48,cover));
     grass*=1.-.38*smoothstep(.44,.84,cover);
     sand*=1.-smoothstep(.21,.58,cover);
+    float mudflat=(1.-smoothstep(52.,72.,distance(loc.xz,vec2(${muiNgoc.x},${muiNgoc.z}))))*
+                  (1.-smoothstep(1.82,2.29,loc.y));
+    sand=max(sand,mudflat);
     vec4 walk=distance(loc.xz,sandWalk.zw)<distance(loc.xz,eastWalk.zw)?sandWalk:eastWalk;
     float coast=1.-smoothstep(50.,89.,distance(loc.xz,walk.zw));
     sand=max(sand,coast*(1.-smoothstep(1.26,2.04,loc.y+.56*(moss-.5))));
@@ -91,6 +98,8 @@ function groundMaterial(shader,u){
     float golden=hen*(.78+.22*slopeMark);
     beach*=mix(vec3(1.),vec3(1.035,.852,.642)*(.93+.13*moss),golden);
     beach*=mix(vec3(1.),vec3(.93,.96,1.02),bay);
+    beach=mix(beach,vec3(.274,.198,.134)*(.57+.43*stone.a+.38*fine),.63*harborWeight(loc.xz));
+    beach=mix(beach,vec3(.59,.455,.32)*(.59+.44*stone.a+.34*fine+.08*ribs),mudflat);
     vec3 soil=mix(grass,beach,sand);
     float exposed=max(rocks,cliffs)*(1.-smoothstep(1.27,3.22,loc.y+.92*(moss-.5)));
     vec3 redStone=mix(vec3(.138,.076,.063),vec3(.35,.239,.206),n)*(.44+.81*fine+.42*stone.a);
@@ -345,6 +354,31 @@ export function Landscape({land,p,u,quality}){
         items.canopy.push({x:terrace.x-3.9,z:terrace.z+u,h:terrace.h+.15,yaw:u,size});
       }
     }
+    for(const site of terminals){
+      if(Math.abs(cx-cell(site.x))>2||Math.abs(cz-cell(site.z))>2)continue;
+      // Interleaved low trees and taller crowns on the shoulders behind the docks.
+      if(site===muiNgoc){
+        for(let i=0;i<670;i++){
+          const u=111*((i*.618034)%1)-45,z=22+((i*71)%1049)*.058;
+          if(z<face(u)+4||buildings.some(([x,b,w,d])=>Math.abs(x-u)<w/2+1.16&&Math.abs(b-z)<d/2+1.2))continue;
+          if(z<41&&u>0&&z<32)continue;
+          const x=site.x+z,t=site.z-u;
+          if(land.height(x,t)>1.84)plant(i%6===0?'shrubs':i%4?'tree':'canopy',x,t,.91+.23*Math.sin(i*43),2.4*i);
+        }
+        for(const [u,z] of [[9.9,30],[14.2,31.3],[21.9,29.8],[28.6,30.6],[1,30.4],[-4,29.7],[-6.6,21.4],[-15.5,23.9],[-30,28.5]])
+          plant('canopy',site.x+z,site.z-u,.78+.15*Math.sin(z*3),u);
+        for(const [u,z] of [[-23.2,27.5],[-22.8,30.1],[-7.6,14.1],[7.3,12],[21.9,8.1],[28.1,8.8],[-25.2,31.3],[14,20.74],[36,21]])
+          plant('canopy',site.x+z,site.z-u,.69+.13*Math.sin(z*2),u);
+        continue;
+      }
+      for(let i=0;i<164;i++){
+        const a=i*2.4,d=14+Math.sqrt((i*71)%113)*7.5;
+        const x=site.x+d*Math.cos(a),z=site.z+d*Math.sin(a);
+        if(land.height(x,z)<1.84||land.road(x,z)<5.4)continue;
+        if(z-site.z<25&&x-site.x<0)continue;
+        plant(i%4?'canopy':'shrubs',x,z,.74+.22*Math.sin(35*i),a);
+      }
+    }
     return {tiles,items,palms,nearPalms};
   },[cx,cz,land,quality]);
   return <>
@@ -352,7 +386,7 @@ export function Landscape({land,p,u,quality}){
       <DuneBelt p={p} land={land} u={u} low={quality==='low'}/>}
     {Math.abs(cx-cell(beach.x))<=3&&Math.abs(cz-cell(beach.z))<=4&&<Lines land={land}/>}
     <DirectionSigns signs={land.signs} cx={cx} cz={cz}/>
-    <Quay land={land} cx={cx} cz={cz}/>
+    <PortScenes {...{p,land,u,cx,cz}}/>
     <SlidingDoors p={p} homes={[...items.open0,...items.open1,...items.open2]}/>
     {tiles.map(([i,j,near])=><Patch key={i+','+j} {...{i,j,near,land,u:ground}}/>)}
     {Object.entries(items).map(([type,list])=>!list.length?null:

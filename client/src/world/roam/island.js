@@ -1,3 +1,4 @@
+import {harborBed,harborDeck} from './harbors.js';
 import {dongRelief,stationAt,stationGround} from './eastCoast.js';
 import {henRelief} from './henRelief.js';
 import {MathUtils} from 'three';
@@ -12,7 +13,7 @@ const {lerp,clamp,smoothstep}=MathUtils;
 export const scale=ROAM_SCALE;
 export const metres=METERS_PER_UNIT/scale;
 const project=(lon,lat)=>lonLatToWorld(lon,lat).map(v=>v*scale);
-export const bounds=[-2250,-900,1600,1120];
+export const bounds=[-2250,-1190,1600,1120];
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const sites=places.map(p=>{
   const [x,z]=project(p.longitude,p.latitude);
@@ -150,12 +151,14 @@ export function terrain(data){
   }
   const t=terrace;
   function node(x,z){
-    const y=baseNode(x,z);
+    const y=harborBed(port,x,z,baseNode(x,z));
     const dx=x-t.x,dz=z-t.z;
     if(dx< -16||dx>16||dz< -16||dz>36)return y;
     return stationGround(t,dx,dz,y,samples.get(key(x,z)),shoreDistance(x*metres,z*metres)/metres);
   }
   function height(x,z){
+    const deck=harborDeck(port,x,z);
+    if(deck!==undefined)return deck;
     const y=interpolate(node,x,z);
     const step=(x-t.x-t.start)/t.run;
     if(step>=t.steps&&x<t.x-3.4&&Math.abs(z-t.z-t.offset)<t.width*.5+.8)return t.h;
@@ -172,5 +175,6 @@ export function terrain(data){
   const clearance=(x,z)=>distance(x,z)+3.25-width(x,z);
   const cover=(x,z)=>coverAt(x*metres,z*metres);
   const station=(x,z)=>samples.get(key(x,z))?.station??0;
-  return {node,distance,width,cover,station,height,henShore:relief.shore,dongShore:east.shore,road:(x,z)=>interpolate(clearance,x,z)};
+  const walkingHeight=(x,z,tide)=>harborDeck(port,x,z,tide)??height(x,z);
+  return {node,distance,width,cover,station,height,walkingHeight,henShore:relief.shore,dongShore:east.shore,road:(x,z)=>interpolate(clearance,x,z)};
 }

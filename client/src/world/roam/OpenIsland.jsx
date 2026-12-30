@@ -25,6 +25,8 @@ import {Launches} from './Launch';
 import {boatNearby,disembark,embark} from './marine';
 import {circuit,seaTarget,startCircuit} from './circuit';
 import {port} from './island';
+import {muiNgoc} from './harbors';
+import {channel,departure,finishPassage,sail,terminals} from './harborTrip';
 import {Reef} from './Reef';
 import {RoadLife} from './RoadLife';
 import {CoastScene} from './CoastScene';
@@ -146,6 +148,17 @@ function Chart({p,land,full}){
         ctx.fillStyle='#ffce77';ctx.beginPath();ctx.moveTo(x-6,y);ctx.lineTo(x,y-6);ctx.lineTo(x+6,y);ctx.fill();
         ctx.fillRect(x-4,y,8,5);
       }
+      if(full||dist(p,muiNgoc)<118||dist(p,port)<118){
+        ctx.setLineDash([7,6]);
+        stroke(channel,'#89e3f0',full?2:3);
+        ctx.setLineDash([]);
+        dot(muiNgoc,'#f5db97',7);
+        if(full){
+          const [x,y]=xy(muiNgoc);
+          ctx.textAlign='left';ctx.fillStyle='#fff6db';ctx.font='bold 19px system-ui';
+          ctx.fillText('Mũi Ngọc',x+13,y+6);
+        }
+      }
       destinations.forEach((s,i)=>{
         const color=s===p.target?'#ffcf72':'#ecfff6';
         if(!full){
@@ -191,7 +204,7 @@ function Chart({p,land,full}){
     }
     paint();if(full)return;const timer=setInterval(paint,130);return ()=>clearInterval(timer);
   },[p,atlas,full]);
-  return <canvas ref={ref} width={full?1000:274} height={full?525:274} className={full?'chart':'radar'} aria-label="Vị trí trên đảo"/>;
+  return <canvas ref={ref} width={full?1000:274} height={full?Math.round(1000*(bottom-top)/(right-left)):274} className={full?'chart':'radar'} aria-label="Vị trí trên đảo"/>;
 }
 function heading(p){
   const target=seaTarget(p);
@@ -213,10 +226,23 @@ function Panel({p,land,keys,exit}){
     else notify(p,'Dừng lại gần ca nô để lên tàu');
   }
   function action(code){
+    if(p.passage){
+      keys.clear();
+      if(code==='Escape')p.paused=!p.paused;
+      if(code==='arrive')finishPassage(p);
+      update();return;
+    }
+    if(code==='KeyL'&&departure(p)){
+      keys.clear();scenicView(p,false);sail(p);update();return;
+    }
     if(p.scenic){
       if(code==='KeyT'){p.fast=!p.fast;return;}
+      if(code==='KeyG'&&terminals.includes(flightSite(p))){
+        if(p.photoView){p.aerial=false;p.photoView=false;}else startFlight(p,true);
+        update();return;
+      }
       if(code==='KeyF'&&flightSite(p)){
-        if(p.aerial)p.aerial=false;else startFlight(p);
+        if(p.aerial&&!p.photoView)p.aerial=false;else startFlight(p);
         update();return;
       }
       if(code==='KeyP'||code==='Escape'||code==='KeyV'){
@@ -303,6 +329,7 @@ function Panel({p,land,keys,exit}){
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
       if(p.chat&&e.code!=='Escape')return;
       const code=aliases[e.code]||e.code;
+      if(p.passage&&code!=='Escape')return;
       if(p.scenic&&['Space','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(code))return;
       if(['Space','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight'].includes(code)){
         if(e.code==='Space'&&e.target.tagName==='BUTTON'&&p.paused)return;
@@ -332,19 +359,37 @@ function Panel({p,land,keys,exit}){
   const remaining=p.auto?remainingMetres(p,p.line):0;
   const mapped=remaining>=1000?(remaining/1000).toFixed(2).replace('.',',')+' km':Math.round(remaining)+' m';
   const nearestBoat=closest(p,p.boats);
-  const local=closest(p,destinations);
+  const local=dist(p,muiNgoc)<95?muiNgoc:closest(p,destinations);
   const room=p.room;
   const who=nearbySpeaker(p),fishing=spotAt(p),door=doorNear(room);
-  const back=p.mode==='foot'?footGuide(p):p.bike;
+  const back=local===muiNgoc||p.mode==='foot'?footGuide(p):p.bike;
   const household=room?routine(room.h,hour):null;
   const title=who&&who.role!=='home'?who.title:room?.inside?'Nhà ven biển':dist(p,local)<95?local.name:'Đảo Vĩnh Thực';
   const status=p.transfer?(boat?'Đang lên ca nô':bike?'Đang lên xe':p.transfer.boat?'Đang xuống nước':'Đang xuống xe'):boat?'Ca nô · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':swim?(p.dive?'Lặn · '+p.immersion.toFixed(1)+' m':'Đang bơi'):bike?'Xe máy · '+Math.round(Math.abs(p.speed)*3.6)+' km/h':'Đi bộ';
+  const gate=departure(p);
+  const sailing=gate&&<button className="main" onClick={()=>action('KeyL')}>Ca nô đến {gate===port?'Mũi Ngọc':'Vạn Gia'} · L</button>;
+  if(p.passage)return <div className="isle">
+    <div className="strip">
+      <div className="panel"><strong>{p.passage.from===port?'Vạn Gia → Mũi Ngọc':'Mũi Ngọc → Vạn Gia'}</strong>
+        <div className="tide">{p.paused?'Tạm dừng':p.passage.path.length?'Đang ra cầu tàu':'Đang vượt biển · '+Math.floor(100*p.passage.progress)+'%'}</div>
+      </div>
+      <div className="tools panel">
+        <button onClick={()=>action('Escape')} aria-label={p.paused?'Tiếp tục':'Tạm dừng'}>{p.paused?<Play size={18}/>:<Pause size={18}/>}</button>
+        <button onClick={()=>action('arrive')}>Đến bến ngay</button>
+      </div>
+    </div>
+    <small>Tuyến mô phỏng · Đảo thu nhỏ</small>
+  </div>;
   if(p.scenic)return <div className="isle">
+    {sailing&&<div className="pier-action">{sailing}</div>}
     <button className="panel scenic-return" onClick={()=>action('KeyP')} title="Trở lại trò chơi (P)">
       <Scan size={16}/> Hiện điều khiển
     </button>
     {flightSite(p)&&<button className="panel scenic-return" style={{left:14,right:'auto'}} onClick={()=>action('KeyF')}>
-      <Camera size={16}/>{p.aerial?'Mặt đất':'Flycam'}
+      <Camera size={16}/>{p.aerial&&!p.photoView?'Mặt đất':'Flycam'}
+    </button>}
+    {terminals.includes(flightSite(p))&&<button className="panel scenic-return" style={{top:61,left:14,right:'auto'}} onClick={()=>action('KeyG')}>
+      <Scan size={16}/>{p.photoView?'Mặt đất':'Góc ảnh 2018'}
     </button>}
     <small>Đảo thu nhỏ · Copernicus DEM · © OpenStreetMap</small>
   </div>;
@@ -366,7 +411,7 @@ function Panel({p,land,keys,exit}){
         {p.mode==='foot'&&!room&&!p.paused&&!p.transfer&&<button aria-label="Ngắm cảnh" title="Ngắm cảnh (P)" onClick={()=>action('KeyP')}><Scan size={18}/></button>}
         <button aria-label="Tua thời gian" aria-pressed={p.fast} onClick={()=>action('KeyT')}><Timer size={18}/>{p.fast?'×20':''}</button>
         <button aria-label={p.paused?'Tiếp tục':'Tạm dừng'} onClick={()=>action('Escape')}>{p.paused?<Play size={16}/>:<Pause size={16}/>}</button>
-        <button onClick={exit}>{dist(p,port)<9?'Vào cảng':'Về bến nhanh'}</button>
+        <button onClick={exit}>{dist(p,port)<12?'Vào cảng':local===muiNgoc?'Về Vạn Gia nhanh':'Về bến nhanh'}</button>
       </div>
     </div>
     {guide&&!map&&!journal&&!p.paused&&!p.transfer&&<div className="panel route-guide">
@@ -382,7 +427,7 @@ function Panel({p,land,keys,exit}){
       map?<div className="isle-map panel">
       <div className="strip"><strong>{boat?'Định hướng trên biển':'Vĩnh Thực · 2026'}</strong><button onClick={()=>action('KeyM')}>Đóng ×</button></div>
       <Chart p={p} land={land} full/>
-      <div className="route-key"><span>Đường chính</span><span>Đường nhánh</span><span>Đường mòn</span><span>Chưa nối</span></div>
+      <div className="route-key"><span>Đường chính</span><span>Đường nhánh</span><span>Đường mòn</span><span>Chưa nối</span><span>Ca nô</span></div>
       <div className="targets">{destinations.map((s,i)=><button key={s.id} onClick={()=>{
         if(bike)navigate(p,s);
         else {p.target=s;p.mark=null;if(!boat)p.yaw=bearing(p,s);}
@@ -393,6 +438,7 @@ function Panel({p,land,keys,exit}){
       <div className="map-credit">Mép nước 21/09/2026 · Copernicus Sentinel-2, DEM GLO-30<br/>© OpenStreetMap contributors 19/11/2026 · Đường Bến Hèn có phần nội suy</div>
     </div>:p.paused?<button className="resume panel" onClick={()=>action('Escape')}>▶ Tiếp tục</button>:<>
       {!p.transfer&&<div className="intent">
+        {sailing}
         {!nightOpen(p)&&dist(p,nightMarket)<6&&<div className="panel">Chợ đêm · 18–23 giờ · T để tua</div>}
         {who&&<button className="main" onClick={()=>action('KeyR')}>Trò chuyện · {who.name} · R</button>}
         {door&&<button className="main" onClick={()=>action('KeyO')}>{p.doors.get(room.h)?.closed?'Mở cửa':'Đóng cửa'} · O</button>}
@@ -416,6 +462,7 @@ function Panel({p,land,keys,exit}){
         {swim&&<button className="main" onClick={()=>action('KeyC')}>{p.dive?'Nổi lên':'Lặn xuống'}</button>}
         {!room?.inside&&!room?.porch&&(boat||byBoat?
           <button className="main" onClick={()=>action('KeyF')}>{boat?'Xuống nước':'Lên ca nô'}</button>:
+          local===muiNgoc&&gate?null:
           bike||near?<button className="main" onClick={()=>action('KeyF')}>{bike?'Xuống xe':'Lên xe'}</button>:
           <button className="panel" onClick={()=>{p.yaw=bearing(p,back);p.dive=false;}}>
             {back.label||'Nhìn về xe'} · {Math.round(dist(p,back))} m
@@ -423,7 +470,7 @@ function Panel({p,land,keys,exit}){
       </div>}
       <div className="strip bottom">
         <div className="panel pedals">{pedal('KeyA','Trái',ChevronLeft)}{pedal('KeyD','Phải',ChevronRight)}</div>
-        <div className="help panel">{room?'WASD đi · Q/E xoay · H hướng về cửa':boat?'W/S ga, lùi · A/D lái · Space phanh · F xuống nước':byBoat?'F lên ca nô · WASD di chuyển':bike?'WASD lái · Space phanh · F xuống · G dẫn đường':swim?'WASD bơi · C lặn / nổi · Shift bơi nhanh':'WASD đi · Shift chạy · Q/E xoay · F lên xe'}<br/>J sổ · M bản đồ · {room?.inside||room?.porch?'':'V góc nhìn · '}T tua giờ · Esc dừng</div>
+        <div className="help panel">{room?'WASD đi · Q/E xoay · H hướng về cửa':boat?'W/S ga, lùi · A/D lái · Space phanh · F xuống nước':byBoat?'F lên ca nô · WASD di chuyển':bike?'WASD lái · Space phanh · F xuống · G dẫn đường':swim?'WASD bơi · C lặn / nổi · Shift bơi nhanh':gate?'WASD đi · Q/E xoay · L đi ca nô':'WASD đi · Shift chạy · Q/E xoay · F lên xe'}<br/>J sổ · M bản đồ · {room?.inside||room?.porch?'':'V góc nhìn · '}T tua giờ · Esc dừng</div>
         <div className="panel pedals">{bike||boat?pedal('Space','Phanh',CirclePause):pedal('ShiftLeft','Tăng tốc',Timer)}{pedal('KeyS','Lùi',ArrowDown)}{pedal('KeyW',bike||boat?'Ga':'Tiến',ArrowUp)}</div>
       </div>
     </>}
@@ -440,7 +487,8 @@ export default function OpenIsland({start}){
   const [p]=useState(()=>{
     const {timeOfDay,islandClock,vanGiaYaw}=useStore.getState();
     const hour=islandClock?.period===timeOfDay?islandClock.hour:({night:21,sunset:17.6})[timeOfDay]??8;
-    const player=createJourney(start,start==='cho-dem'?19.25:hour);
+    const sunrise=new URLSearchParams(location.search).get('buoi')==='binhminh';
+    const player=createJourney(start,start==='cho-dem'?19.25:sunrise?6.16:hour);
     routeStart(player,start);
     if(start==='van-gia-ben-hen'||start==='cang-van-gia'&&islandClock){
       // Sang cảnh thu nhỏ ở vị trí lên xe, giữ hướng nhìn lúc rời bãi xe 1:1.
@@ -475,7 +523,7 @@ export default function OpenIsland({start}){
   const drag=useRef();
   return <>
     <div className="absolute inset-0 touch-none" onPointerDown={e=>{
-      if(p.trip||p.meal||p.chat||p.cast||p.paused||p.transfer||p.mode==='bike'||p.mode==='boat')return;
+      if(p.passage||p.trip||p.meal||p.chat||p.cast||p.paused||p.transfer||p.mode==='bike'||p.mode==='boat')return;
       e.currentTarget.setPointerCapture(e.pointerId);drag.current=[e.pointerId,e.clientX,e.clientY];
     }} onPointerMove={e=>{
       if(p.trip||p.meal||p.chat||p.cast||!drag.current||drag.current[0]!==e.pointerId||p.paused)return;

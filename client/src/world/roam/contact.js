@@ -1,4 +1,5 @@
 // Dựng hình tròn hoặc hộp xoay trong mặt phẳng XZ. Pháp tuyến luôn hướng ra ngoài.
+import {pierVessels} from './harborTrip.js';
 import {fleet} from './coastLife.js';
 import {mooring} from './fishery.js';
 import {doorPanels} from './islandLife.js';
@@ -67,15 +68,18 @@ export function localContacts(p,land){
   for(const v of p.traffic)nearby.push(v);
   if(p.mode!=='bike')nearby.push({...p.bike,width:.72,length:1.96});
   if(p.haul&&p.immersion<1.1)nearby.push(mooring);
-  if(p.immersion<.85)nearby.push(...fleet);
+  if(p.immersion<.85)nearby.push(...fleet,...pierVessels);
   if(p.immersion<.85)for(const boat of p.boats)nearby.push(boat);
   solveContacts(p,nearby);
 }
 
 // Quét dọc cần máy quay. Giữ ống kính ở phía người chơi khi đi sát hiên hoặc thân cây.
 export function cameraArm(land,x,z,yaw,reach){
-  const nearby=land.nearby?.({x,z});
-  if(!nearby?.length)return reach;
+  const nearby=land.nearby?.({x,z})??[];
+  for(const vessel of pierVessels){
+    if(Math.abs(vessel.x-x)<reach+5&&Math.abs(vessel.z-z)<reach+5)nearby.push(vessel);
+  }
+  if(!nearby.length)return reach;
   const dx=Math.sin(yaw),dz=Math.cos(yaw);
   for(let t=.12;t<reach+.12;t+=.18){
     for(const o of nearby)if(overlap(x-t*dx,z-t*dz,.21,o))return Math.max(0,t-.18);

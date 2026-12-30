@@ -28,6 +28,7 @@ export function addExpression(body,profile=body.name,role=null,personId=null) {
   const detail=new Vector4(),shape=new Vector4(0,0,0,0),tone=new Vector4(0,0,0,0);
   // Dùng cùng lưới cho cư dân nhưng thay dáng hàm và màu áo theo vai.
   const identity=role==='chef'?1:role==='vendor'?-1:0;
+  const outfit={value:identity};
   const traits=identityFor(personId??(100+Object.keys(LANDMARKS).indexOf(profile)));
   shape.fromArray(traits.shape);
   tone.fromArray(traits.tone);
@@ -39,7 +40,7 @@ export function addExpression(body,profile=body.name,role=null,personId=null) {
     previous.call(this,shader,renderer);
     shader.uniforms.boneShape={value:shape};
     shader.uniforms.skinTone={value:tone};
-    shader.uniforms.islandRole={value:identity};
+    shader.uniforms.islandRole=outfit;
     shader.uniforms.faceParams={value:params};
     shader.uniforms.expression={value:state};
     shader.uniforms.faceMotion={value:detail};
@@ -91,6 +92,9 @@ export function addExpression(body,profile=body.name,role=null,personId=null) {
         // Giữ màu da ở bàn tay và cổ.
         cloth*=1.-smoothstep(.04,.14,fabric.r-fabric.b);
         vec3 dye=islandRole>0.?vec3(2.18,.36,.26):vec3(.12,.69,.58);
+        if(islandRole>1.5)dye=vec3(.24,1.23,2.84);
+        if(islandRole>2.5)dye=vec3(3.75,1.66,.29);
+        if(islandRole>3.5)dye=vec3(2.64,.52,.22);
         diffuseColor.rgb=mix(fabric,luma*dye,cloth*.89);
       }
       if(skinTone.w>.5 && restFace.y>faceParams.y-.15 && restFace.y<faceParams.x+.058) {
@@ -134,6 +138,7 @@ export function addExpression(body,profile=body.name,role=null,personId=null) {
   };
   polishAvatar(material);
   return (dt,time,phase,near,elapsed,level)=>{
+    outfit.value=level?.outfit??identity;
     if(level?.identity){shape.fromArray(level.identity.shape);tone.fromArray(level.identity.tone);}
     expressionAt(target,time,phase,near,elapsed);
     if (level!==undefined) target.z=level?.open??level;

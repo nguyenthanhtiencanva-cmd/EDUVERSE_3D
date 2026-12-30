@@ -10,7 +10,13 @@
     "a73762b500c5e5da39476354bf56b4dae70a29a6ee35d6c1ddfca25a31014f5b": "c78f129a1d3eb4bbe9e2c01bd5f19c7bf306e73b45ab87471731706759165936",
     "e43d0c2b4031908b25d48ba205943eae75b91b2467323b24c19ae91f37defbf5": "5e2ace4a9e002d3a5d0fccd0d454f91bb138b60ee004dd3c4822426c0ddf0cc4",
     "7ad8b3d114ad3ad00e02c4f4f3ba150a7d35bd013b5aec7f60cccac04087b960": "42695baeb4a144e1050103b7a0c496555e27ac20f9e3df634f2578a0df915299",
-    "778dad92fef7fd752375d57dd8b74ca656a272f996924675c88131574bb1735e": "bd4304c076a75a842c5e29055c067242e2c1f0e1f95e37edc7c18f3992f2c429"
+    "778dad92fef7fd752375d57dd8b74ca656a272f996924675c88131574bb1735e": "bd4304c076a75a842c5e29055c067242e2c1f0e1f95e37edc7c18f3992f2c429",
+    "bb15a4eb84de3ab91631e326e0de0d8152015ff6bebba0399e1ef901186da2b0": "0a006f8374f875cc37447a2437bef47acc07e89a13062170eb30e9c4e4b2decc",
+    "b6547d21f53ba4826a79fe019e504782248d3482853e5ceb22c5f3b619f0059c": "bbcb8e60295187667bd7b5bdbea2ef10b2edab84d16258d6cb1aeda460d5b576",
+    "0ec07c24768900ba3aeb515ad17bc7b74e58cbbe32320af99d9591bedb7767c3": "b5f8d94d1258ad55e0f825bcb9a892fdc6bb03112dcfaa125a9ba816b39d2b91",
+    "cd34dd5a06673610dd0f0e86f4ab7345095e43faef6a3086bac73a3f57d4fb51": "6a19bbfe0516e5ba0e416dbe067ef90a4ae1f66960bbf31f504e6aae972851ee",
+    "882cfedc6e1e7ddadc54454093f23263bca50b8fa3fcda478458d24d129c0d46": "13cdcfa86b272dcca14a67fc0bccba1262f504b9949db79c018c8ea1686f89d9",
+    "de2627fbf72bef63a9b05eef59a466d4e4b928b725b1e0af2f25e886b58a2c76": "05d6f1270abb660b38f83c4a2c3187e8fe323747fee33e3c12047431673a62c9"
   },
   "location": {
     "2585924c935ca9156785aca505f084b925e386af9621f5569606cb6ad3362ef9": "light",
@@ -53,6 +59,38 @@
       "place": "light",
       "tag": "hai-dang-nhin-tu-tren",
       "caption": "Hải đăng Vĩnh Thực trên mỏm đá • mái nhà và vườn nhìn từ trên cao."
+    },
+    {
+      "sha": "2fa6b09d6201eb32241153a7ffea71fc7fce6c0b7e7718ea2dfd120aa5938a2f",
+      "start": 2,
+      "end": 23,
+      "place": "route",
+      "tag": "mui-ngoc-bai-neo",
+      "caption": "Mũi Ngọc • Hàng tàu cá và lạch phía bắc nhìn từ cao"
+    },
+    {
+      "sha": "2fa6b09d6201eb32241153a7ffea71fc7fce6c0b7e7718ea2dfd120aa5938a2f",
+      "start": 35,
+      "end": 49,
+      "place": "route",
+      "tag": "mui-ngoc-bai-trieu",
+      "caption": "Mũi Ngọc • Bãi triều giữa hai cụm nhà ven biển"
+    },
+    {
+      "sha": "2fa6b09d6201eb32241153a7ffea71fc7fce6c0b7e7718ea2dfd120aa5938a2f",
+      "start": 108,
+      "end": 151,
+      "place": "route",
+      "tag": "mui-ngoc-ke-cong",
+      "caption": "Mũi Ngọc • Toàn cảnh đồi cây, kè cong, sân và cụm thuyền neo"
+    },
+    {
+      "sha": "2fa6b09d6201eb32241153a7ffea71fc7fce6c0b7e7718ea2dfd120aa5938a2f",
+      "start": 169,
+      "end": 196,
+      "place": "route",
+      "tag": "mui-ngoc-mat-bang",
+      "caption": "Mũi Ngọc • Góc nhìn xiên từ trên cao dọc đường kè và làng ven chân đồi"
     }
   ]
 }

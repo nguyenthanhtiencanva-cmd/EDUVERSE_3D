@@ -2,6 +2,8 @@ import {MathUtils} from 'three';
 import {port,beaches,bounds,closest,dist} from './island.js';
 import {startCircuit,checkpoint} from './circuit.js';
 import {fleet} from './coastLife.js';
+import {pierVessels} from './harborTrip.js';
+const anchored=[...fleet,...pierVessels];
 import {mooring} from './fishery.js';
 import {seaHeight} from '../vangia/atmosphere.js';
 
@@ -52,8 +54,11 @@ export function clearance(b,land,boats,own){
     if(dist(a,mooring)<10){
       for(const j of [-3.6,-1.8,0,1.8,3.6])free=Math.min(free,dist(a,shift(mooring,j))-3.02);
     }
-    for(const vessel of fleet)if(dist(a,vessel)<9){
-      for(const j of [-3,-1.5,0,1.5,3])free=Math.min(free,dist(a,shift(vessel,j))-2.61);
+    for(const vessel of anchored){
+      const long=vessel.length>15;
+      if(dist(a,vessel)>(long?15:9))continue;
+      const end=long?9:3;
+      for(let j=-end;j<=end;j+=1.5)free=Math.min(free,dist(a,shift(vessel,j))-(long?3.52:2.61));
     }
     for(const other of boats)if(other!==own&&dist(other,b)<7){
       for(const j of [-1.95,0,1.95])free=Math.min(free,dist(a,shift(other,j))-2.23);
@@ -95,13 +100,13 @@ export function flotation(b,p){
     pitch:Math.atan2(aft-fore,3.72)-.047*fast,roll:b.bank+Math.atan2(right-left,1.66)};
 }
 export function disturb(p,depth){
-  const craft=p.mode==='boat';
+  const craft=p.mode==='boat'||p.mode==='passenger';
   if(!craft&&(p.mode==='bike'||depth<.06||p.immersion>.53))return;
   const last=p.wakes.findLast(w=>!w.limb);
   const gap=last?p.seconds-last.time:10;
   const speed=Math.abs(p.speed);
   if((craft&&speed<.6)||gap<(craft?.125:.21)||(!craft&&speed<.2&&gap<.73))return;
-  const q=craft?shift(p,p.speed>=0?-2.68:2.54):p;
+  const q=p.mode==='passenger'?shift(p,-4.36):craft?shift(p,p.speed>=0?-2.68:2.54):p;
   p.wakes.push({x:q.x,z:q.z,time:p.seconds,strength:craft?.11+Math.min(1,speed/18):.038+.036*speed});
   if(p.wakes.length>24)p.wakes.shift();
 }

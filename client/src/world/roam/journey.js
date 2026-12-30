@@ -1,3 +1,4 @@
+import {stepPassage} from './harborTrip.js';
 import {MathUtils} from 'three';
 import {beaches,bounds,closest,destinations,dist,port,route} from './island.js';
 import {stepLife} from './islandLife.js';
@@ -87,6 +88,11 @@ export function advance(p,land,keys,dt,wet=0){
   p.seconds+=dt;
   p.hour+=dt*(p.fast?1:.05);
   p.clock=cycle(p.hour);
+  if(p.passage){
+    stepPassage(p,dt);
+    if(p.mode==='passenger')disturb(p,10);
+    return;
+  }
   if(tickTransfer(p)||stepLife(p,dt,land,keys))return;
   const gas=+keys.has('KeyW')-keys.has('KeyS'),right=+keys.has('KeyD')-keys.has('KeyA');
   const brake=keys.has('Space');

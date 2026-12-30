@@ -1,0 +1,214 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {bounds,port,terrain,dist} from '../src/world/roam/island.js';
+import {createJourney,advance,cycle} from '../src/world/roam/journey.js';
+import {breaker,harborWeight} from '../src/world/roam/surf.js';
+import {startLife,footGuide} from '../src/world/roam/islandLife.js';
+import {populate} from '../src/world/roam/settlement.js';
+import {clearance,flotilla} from '../src/world/roam/marine.js';
+import {overlap,cameraArm} from '../src/world/roam/contact.js';
+import {coastView,dronePose,scenicView} from '../src/world/roam/coastLife.js';
+import {muiNgoc,berth,harborDeck,pierFloor,quayY,plazaY,floatY,fenders,waitingPassenger} from '../src/world/roam/harbors.js';
+import {departure,sail,landing,serviceDock,terminals,otherPort,harborBoats,coasters,ferryPosition,
+  rideSeconds,crossingView,finishPassage} from '../src/world/roam/harborTrip.js';
+import * as structure from '../src/world/roam/harborGeometry.js';
+
+const dem=readFileSync(new URL('../public/terrain/vinh-thuc.f32',import.meta.url));
+const land=terrain(dem.buffer.slice(dem.byteOffset,dem.byteOffset+dem.byteLength));
+populate(land);
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} differs from ${b}`);
+const keys=new Set();
+function player(id,hour){
+  const p=createJourney(id,hour);
+  startLife(p,id);
+  coastView(p,id,land);
+  return p;
+}
+function inside(q){
+  assert.ok(q.x>bounds[0]&&q.z>bounds[1]&&q.x<bounds[2]&&q.z<bounds[3]);
+  assert.ok(Number.isFinite(land.height(q.x,q.z)));
+}
+test('Two port shortcuts open on their own walkable side of the channel',()=>{
+  for(const [site,id] of [[port,'van-gia'],[muiNgoc,'mui-ngoc']]){
+    for(const kind of ['flycam-','ben-','anh-']){
+      const p=player(kind+id,8);
+      inside(p);
+      assert.equal(departure(p),site);
+      assert.equal(!!p.photoView,kind==='anh-');
+      assert.equal(!!p.aerial,kind!=='ben-');
+      assert.ok(p.scenic);
+      if(p.aerial)for(const aspect of [.46,1.66])for(const t of [0,12,28,59]){
+        const {eye,goal}=dronePose(p,t,aspect);
+        assert.ok(eye.y>land.height(eye.x,eye.z)+(p.photoView?1.48:3));
+        assert.ok(dist(goal,site)<7);
+      }
+      scenicView(p,false);
+      for(const mode of ['bike','boat','swim','passenger'])assert.ok(!departure({...p,mode}));
+      assert.ok(!departure({...p,...serviceDock(site)}));
+      assert.ok(!departure({...p,paused:true}));
+      assert.ok(sail(p));
+      assert.equal(sail(p),false);
+      finishPassage(p);
+      assert.equal(departure(p),otherPort(site));
+    }
+  }
+});
+test('Pier stairs, hinged ramp and waiting passengers agree at both tides',()=>{
+  assert.equal(fenders.length,7);
+  for(const tide of [-.62,.62]){
+    near(pierFloor(port,2.7,5.7,tide),quayY);
+    near(pierFloor(port,2.7,6.57,tide),quayY-.408);
+    for(let k=0;k<=100;k++){
+      const q=berth(muiNgoc,0,-4+k/10);
+      near(land.walkingHeight(q.x,q.z,tide),plazaY+(floatY+tide-plazaY)*k/100);
+    }
+    for(const site of terminals)for(let i=0;i<6;i++)for(let t=0;t<24;t++){
+      const a=waitingPassenger(site,i,t,tide);
+      near(land.walkingHeight(a.x,a.z,tide),a.y);
+      assert.ok(a.y>tide);
+      assert.ok(!land.nearby(a).some(o=>overlap(a.x,a.z,.2,o)),site.name+' guest '+i);
+    }
+  }
+});
+test('Breakers at the two terminals are sheltered, with a smooth transition to open water',()=>{
+  for(const s of terminals){
+    assert.equal(harborWeight(s.x,s.z),1);
+    assert.equal(harborWeight(s.x+175,s.z),0);
+    assert.ok(harborWeight(s.x+94,s.z)>harborWeight(s.x+129,s.z));
+    for(let i=0;i<100;i++)assert.ok(Math.abs(breaker(s.x,s.z,.76,i*.16))<.07);
+  }
+});
+test('Both crossings clear terrain and the moored fleet, with a slow approach',()=>{
+  const boats=[...flotilla(),...harborBoats,...coasters];
+  for(let i=0;i<=1500;i++){
+    const q=ferryPosition(port,i/1500),r=ferryPosition(muiNgoc,1-i/1500);
+    inside(q);
+    near(dist(q,r),0);
+    assert.ok(land.height(q.x,q.z)<-3.5);
+    assert.ok(boats.every(b=>dist(q,b)>6));
+  }
+  for(const site of terminals){
+    const dock=ferryPosition(site,0);
+    near(dist(serviceDock(site),dock),0);
+    near(dock.speed,0);
+    near(ferryPosition(site,1).speed,0);
+  }
+});
+test('Free boating respects fishing boats and both passenger berths',()=>{
+  assert.equal(harborBoats.length,42);
+  for(const b of [...harborBoats,...coasters,...terminals.map(serviceDock)]){
+    inside(b);
+    assert.ok(clearance({yaw:0,...b},land,[])<0);
+  }
+  const boats=flotilla();
+  assert.ok(clearance(boats[0],land,boats,boats[0])>0);
+});
+test('Walk to the launch, pause mid-channel and walk ashore at both destinations',()=>{
+  for(const [id,hour] of [['ben-van-gia',5],['ben-mui-ngoc',11]]){
+    const p=player(id,hour);
+    scenicView(p,false);
+    const first=departure(p),parked={...p.bike};
+    for(const from of [first,otherPort(first)]){
+      assert.equal(departure(p),from);
+      assert.ok(sail(p));
+      let frames=0,paused=false;
+      for(;p.passage&&frames<30*(rideSeconds+12);frames++){
+        advance(p,land,keys,1/30);
+        if(p.mode==='passenger'){
+          const {eye,goal}=crossingView(p);
+          assert.ok(eye.y>land.height(eye.x,eye.z));
+          assert.ok(Number.isFinite(goal.y));
+          if(!paused&&p.passage.progress>.45){
+            const t=p.seconds;
+            p.paused=true;
+            advance(p,land,keys,2);
+            assert.equal(p.seconds,t);
+            p.paused=false;paused=true;
+          }
+        }else{
+          assert.ok(harborDeck(port,p.x,p.z,p.clock.tide)>p.clock.tide);
+          assert.ok(!land.nearby(p).some(o=>overlap(p.x,p.z,.31,o)),`blocked at ${p.x}, ${p.z}`);
+        }
+      }
+      assert.ok(paused&&frames>=rideSeconds*30);
+      assert.equal(p.mode,'foot');
+      const to=otherPort(from);
+      near(dist(p,landing(to)),0);
+      assert.equal(departure(p),to);
+      if(to===muiNgoc){
+        assert.ok(cameraArm(land,p.x,p.z,p.yaw,3.7)<2);
+        assert.match(footGuide(p,{}).instruction,/Ca nô/);
+      }
+      assert.deepEqual(p.bike,parked);
+      assert.ok(p.wakes.length>0&&p.wakes.length<=24);
+    }
+    Object.assign(p,{hour,clock:cycle(hour)});
+    for(let i=0;i<120;i++){
+      advance(p,land,new Set(['KeyW']),1/30);
+      assert.equal(p.mode,'foot');
+    }
+    assert.ok(dist(p,landing(first))>9);
+  }
+});
+test('Port geometry is finite, colored, and merged by structure',()=>{
+  for(const build of [...Object.values(structure),()=>structure.waitingRoom(true)]){
+    const g=build();
+    const {position,normal,color}=g.attributes;
+    assert.equal(position.count%3,0);
+    assert.equal(position.count,color.count);
+    assert.ok(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite));
+    g.dispose();
+  }
+});
+
+import {face,buildings,loads,slipHeight,walls} from '../src/world/roam/muiNgoc.js';
+import {waterfront} from '../src/world/roam/muiNgocGeometry.js';
+import profile from '../src/education/mui-ngoc-profile.json' with {type:'json'};
+
+test('Mũi Ngọc follows the registered seawall, preserving the two gaps and a walkable promenade',()=>{
+  for(const [u,z] of profile.profile){
+    if(u< -10.6||u>7.2)assert.ok(Math.abs(face(u)-4-z)<.1);
+  }
+  for(const {x,z,a,b} of walls){
+    const p=berth(muiNgoc,(x+a)/2,-(z+b)/2-.19);
+    for(const k of [0,.5,1]){
+      const q=berth(muiNgoc,x+k*(a-x),-z-k*(b-z)-2.5);
+      assert.ok(land.height(q.x,q.z)>1.22);
+    }
+    assert.ok(land.nearby(p).some(o=>o.type==='rail'&&overlap(p.x,p.z,.3,o)));
+  }
+  for(const [u,z,w,d] of [...buildings,...loads]){
+    const q=berth(muiNgoc,u,-z);
+    assert.ok(land.nearby(q).some(o=>overlap(q.x,q.z,.3,o)));
+    for(const side of [-1,1])assert.ok(z-d/2>face(u+side*w/2)+.5);
+  }
+  const market=player('cho-mui-ngoc',9);
+  inside(market);
+  const via=[player('ben-mui-ngoc',9),berth(muiNgoc,1,-6.07),berth(muiNgoc,35.64,-6.07),market];
+  for(let k=1;k<via.length;k++){
+    for(let i=0;i<=400;i++){
+      const mix=key=>via[k-1][key]+(via[k][key]-via[k-1][key])*i/400;
+      const x=mix('x'),z=mix('z');
+      assert.ok(land.walkingHeight(x,z,.62)>1.28);
+      assert.ok(!land.nearby({x,z}).some(o=>overlap(x,z,.31,o)));
+    }
+  }
+});
+
+test('Ramp slab covers terrain and the fish handlers remain on the sorting yard',()=>{
+  for(let u=35.1;u<48;u+=.2)for(let d=0;d<=5.3;d+=.1){
+    const z=face(u)+1.45-d,p=berth(muiNgoc,u,-z);
+    near(land.walkingHeight(p.x,p.z,.55),slipHeight(u,z));
+    assert.ok(land.node(p.x,p.z)<slipHeight(u,z));
+  }
+  for(let t=0;t<90;t+=.25)for(let i=6;i<10;i++){
+    const q=waitingPassenger(muiNgoc,i,t,.55);
+    near(land.walkingHeight(q.x,q.z,.55),q.y);
+    assert.ok(!land.nearby(q).some(o=>overlap(q.x,q.z,.3,o)));
+  }
+  const geo=waterfront();
+  for(const name of ['normal','position','color'])assert.ok(geo.attributes[name].array.every(Number.isFinite));
+  assert.ok(geo.attributes.position.count/3<40000);
+  geo.dispose();
+});

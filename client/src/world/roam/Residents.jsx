@@ -13,6 +13,8 @@ import {addExpression} from '../vangia/expressions';
 import {lipMotion} from '../vangia/PortAudio';
 import {market,cafe,nightMarket,nightOpen} from './islandLife';
 import {dist} from './island';
+import {terminals} from './harborTrip';
+import {waitingPassenger,muiNgoc} from './harbors';
 import {yard,routine,floorAt} from './household';
 import {identityFor,portraits,templeLocks} from './portrait';
 import {flotation} from './marine';
@@ -62,7 +64,7 @@ function neighbor(source,index){
     locks?.update(near,identity.tone);
     const mood=chat?.request?'thinking':s.resting?'rest':!chat?'neutral':['poor','unknown','empty'].includes(chat.line)?'thinking':'pleased';
     const detail=voice||{open:chat&&!chat.request&&age<3.9?.56*Math.max(0,Math.sin(age*24)+.45*Math.sin(age*37)):0};
-    expression?.(dt,time,index*.27,near,-1,{...detail,mood,identity});
+    expression?.(dt,time,index*.27,near,-1,{...detail,mood,identity,outfit:s.outfit});
     if(chat){
       body.rotation.x=.026*Math.sin(5*age)*Math.exp(-.65*age);
       body.rotation.z=.013*Math.sin(time*2.4);
@@ -89,6 +91,7 @@ export function Residents({land,p,quality}){
     const dt=p.paused?0:Math.min(delta,.18);
     elapsed.current+=dt;
     net.current.visible=false;
+    const dock=terminals.find(s=>dist(s,p)<92);
     const batch=[[],[]];
     for(const h of land.homes){
       const d=dist(p,h);
@@ -98,6 +101,16 @@ export function Residents({land,p,quality}){
     pool.forEach(({pose},i)=>{
       const actor=refs.current[i],shop=[market,cafe,nightMarket][i];
       const h=shop?(dist(p,shop)<68&&(shop!==nightMarket||nightOpen(p))?shop:null):batch[i%2][Math.floor(i/2)-2]?.h;
+      const sorting=dock===muiNgoc&&p.clock.hour>=4.5&&p.clock.hour<18.5&&weather.rain<.74;
+      if(dock&&i>=4&&i<(sorting?14:10)){
+        const id=sorting&&pool.length===10&&i<7?i+2:i-4;
+        const guest=waitingPassenger(dock,id,p.seconds,p.clock.tide);
+        actor.visible=dist(guest,p)>.72;
+        actor.position.set(guest.x,guest.y+.02,guest.z);
+        actor.rotation.set(0,actor.rotation.y+turn(actor.rotation.y,guest.yaw)*(1-Math.exp(-dt*5)),0);
+        pose(guest,dt,false,dist(guest,p)<4,null,elapsed.current);
+        return;
+      }
       if(p.trip&&i===3){
         const b=p.trip.vessel,deck=yard(b,-.32,2.34),wave=flotation(b,p);
         actor.visible=true;

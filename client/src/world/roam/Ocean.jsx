@@ -6,9 +6,14 @@ import {islandSky,coastSky} from './coastalLight';
 import {tidalMirror} from './reflection';
 import {weather} from '../vangia/weather';
 import {Weather} from '../vangia/Weather.jsx';
-import {shoreField,surfGLSL} from './surf';
-import {beaches} from './island';
 import {Fish} from './Fish';
+import {shoreField,surfGLSL} from './surf';
+import {beaches,dist} from './island';
+import {muiNgoc,colors as harborColors} from './harbors';
+
+const measured=rgb=>new Color(...rgb.map(v=>v/255)).convertSRGBToLinear();
+const dawn=measured(harborColors.dawn);
+const rgbGLSL=rgb=>measured(rgb).toArray().map(v=>v.toFixed(5)).join(',');
 const wake=`
 uniform vec4 wakes[24];
 vec3 rippleField(vec2 x){
@@ -60,7 +65,8 @@ void main(){
   vec2 uv=pos.xz;
   float depth=tide-seaFloor(uv);
   float actual=depth+pos.y-tide;
-  float surf=shoal(uv,depth);
+  float harbor=harborWeight(uv);
+  float surf=shoal(uv,depth)*(1.-.88*harbor);
   float benHen=henWeight(uv);
   float dauDong=1.-smoothstep(135.,196.,distance(uv,vec2(${beaches[0].x},${beaches[0].z})));
   float phase=setPhase(uv,depth,seconds);
@@ -108,6 +114,10 @@ void main(){
   vec3 silt=mix(vec3(.32,.28,.20),vec3(.072,.187,.168),smoothstep(.25,3.62,depth));
   shallow=mix(shallow,silt*(.86+.32*chop.y),.72*dauDong);
   sea=mix(sea,shallow*light,1.-smoothstep(1.85,5.7,depth));
+  // Sheltered, suspended sediment near the jetties, leaving Fresnel and hull reflections intact.
+  vec3 water=mix(vec3(${rgbGLSL(harborColors.portWater)}),vec3(${rgbGLSL(harborColors.coastWater)}),.55*smoothstep(2.,8.,depth));
+  water=mix(vec3(.179,.156,.108),water*vec3(.83,1.,.85),smoothstep(.03,1.8,depth));
+  sea=mix(sea,water*(.78+.42*chop.y)*light,.85*harbor);
   vec3 sky=coastalSky(vec3(r.x,abs(r.y),r.z));
   vec3 c=mix(sea,sky,.038+.32*f);
   if(mirrorWeight>.01&&below<.5){
@@ -121,7 +131,7 @@ void main(){
   }
   c+=glow*(1.-.62*high*dauDong)*(glint*4.6+.62*pow(max(0.,dot(r,sunDir)),63.))*(1.-cloudCover)*(1.-.92*night);
   vec3 distant=mix(deep*vec3(.72,.96,1.53),horizon,.13+.45*cloudCover+.19*dusk);
-  c=mix(c,distant,.81*smoothstep(29.,242.,d));
+  c=mix(c,distant,.81*smoothstep(29.,242.,d)*(1.-.63*harbor));
   c=mix(c,horizon,(.24+.54*cloudCover)*smoothstep(230.,490.,d));
   // Haze and unresolved ripples at aerial viewing distances.
   c=mix(c,vec3(.123,.185,.19)*light+sky*.13,.53*high*(1.-dusk));
@@ -144,7 +154,7 @@ void main(){
   float spent=crest(curl-1.07-.41*speckle)*surf;
   float white=broken*(.64+.53*holes)+spent*streaks*(.23+.82*filaments);
   foam=max(foam,max(benHen,.64*dauDong)*white);
-  foam+=.37*fringe*smoothstep(.33,.57,lace);
+  foam+=.37*(1.-.8*harbor)*fringe*smoothstep(.33,.57,lace);
   c+=vec3(.016,.146,.106)*(1.-.75*benHen)*broken*(1.-night)*(1.-cloudCover);
   float patches=smoothstep(.29,.69,texture2D(grain,uv*.058+seconds*.008).g+.17*(speckle-.5));
   foam*=mix(1.,(.10+.57*patches)*(1.-smoothstep(126.,220.,d)),high);
@@ -154,6 +164,7 @@ void main(){
   // Fade the thin swash over wet sand before the water mesh intersects the beach.
   float edge=smoothstep(.005,.087,actual+.044*(lace-.57)+.028*(bubbles-.48));
   float coverage=mix(.31+.48*f,.994,clamp(max(foam,smoothstep(.08,3.2,actual)),0.,1.));
+  coverage=mix(coverage,.98,harbor*.59);
   gl_FragColor=vec4(c,below>.5?1.:coverage*edge*(1.-high*smoothstep(260.,355.,d)));
   if(below<.5){
     #include <tonemapping_fragment>
@@ -186,6 +197,11 @@ export function Ocean({p,u,quality,land}){
     u.sunDir.value.set(Math.cos(phase)*(day*2-1),.058+Math.abs(Math.sin(phase)),-.34+.54*dusk).normalize();
     const colors=[u.horizon.value,u.zenith.value,u.deep.value,u.glow.value,fill.current.color,fill.current.groundColor,sun.current.color];
     colors.forEach((v,i)=>v.copy(palettes[i][0]).lerp(palettes[i][1],day).lerp(palettes[i][2],dusk));
+    if(p.clock.hour<9){
+      const morning=Math.max(0,1-dist(p,muiNgoc)/166)*dusk;
+      u.horizon.value.lerp(dawn,.56*morning);
+      u.zenith.value.lerp(dawn,.29*morning);
+    }
     const islandSun=day*(1-weather.cloud);
     fill.current.intensity=.68+.72*day+.28*day*weather.cloud;
     fill.current.groundColor.lerp(u.glow.value,.19*islandSun);

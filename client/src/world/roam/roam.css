@@ -107,7 +107,8 @@
 .isle .route-key span::before{display:inline-block;content:"";width:15px;border-top:3px solid #ffcf72;margin:0 5px 3px 0}
 .isle .route-key span:nth-child(2)::before{border-color:#ecf4df}
 .isle .route-key span:nth-child(3)::before{border-top:2px dashed #dfba91}
-.isle .route-key span:last-child::before{border-color:#a8a8a8}
+.isle .route-key span:nth-child(4)::before{border-color:#a8a8a8}
+.isle .route-key span:nth-child(5)::before{border-top:2px dashed #89e3f0}
 .isle .targets button{flex-wrap:wrap;line-height:1.2}
 .isle .targets small{position:static;color:#ffd58c;font-size:11px;margin-left:auto}
 @media (max-width:540px){.isle .targets small{width:100%;margin:0}}
@@ -119,3 +120,6 @@
 @media(max-height:520px){.isle .route-guide{display:none}}
 .isle .scenic-return{position:absolute;top:14px;right:14px;font-size:12px;padding:6px 12px;background:#0d242a9e;backdrop-filter:blur(6px)}
 .isle .scenic-return:focus-visible{outline:2px solid white}
+
+.isle .pier-action{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);width:max-content}
+.isle .pier-action button{padding:10px 17px;box-shadow:0 3px 16px #06172475}

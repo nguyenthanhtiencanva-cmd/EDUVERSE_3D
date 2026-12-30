@@ -21,6 +21,7 @@ import {detailBuilder} from '../vangia/detailGeometry';
 import {offset,advance} from './journey';
 import {weather} from '../vangia/weather';
 import {swell} from './surf';
+import {crossingView} from './harborTrip';
 import {dronePose} from './coastLife';
 
 function frame(){
@@ -102,7 +103,7 @@ export function Explorer({p,land,keys}){
     const {x,z,yaw,facing}=motion||p;
     const {bike:b,mode,clock,seconds,speed}=p;
     const room=p.room=mode==='foot'&&!motion?doorstep(p,land):null;
-    let view=p.view||room?.inside||room?.porch||!!p.cast||!!p.chat;
+    let view=mode==='passenger'||p.view||room?.inside||room?.porch||!!p.cast||!!p.chat;
     const mounted=mode==='bike',swim=mode==='swim',depth=p.immersion;
     const boat=mode==='boat',seated=boat||mounted;
     const bob=boat?flotation(p.craft,p):null;
@@ -117,7 +118,7 @@ export function Explorer({p,land,keys}){
       night:clock.day<.3,shore:Math.max(0,(land.height(x,z)-clock.tide)*8),mode:p.trip?'boat':mode,submerged:p.immersion>.6});
     light.current.intensity=mounted?(1-clock.day)*135:0;
     const tide=clock.tide+swell(x,z,p,land);
-    const floor=room?floorAt(room.h,p,land):land.height(x,z);
+    const floor=room?floorAt(room.h,p,land):land.walkingHeight(x,z,clock.tide);
     const f=motion?.afloat??MathUtils.damp(p.blend??(swim?1:0),swim?1:0,8,delta);
     p.blend=f;
     human.current.position.set(x,boat?bob.y+.038:MathUtils.lerp(floor+.018,tide-depth-.307,f),z);
@@ -216,8 +217,8 @@ export function Explorer({p,land,keys}){
     for(const rope of ropes.current)rope.visible=false;
     if(p.meal)supper(p,land,human.current,dry.body,spoon.current,camera,aim,diningRig);
     if(p.trip)crewView(p,human.current,camera,aim,workRig,ropes.current);
-    if(p.scenic&&p.aerial){
-      const {eye,goal}=dronePose(p,seconds,camera.aspect);
+    if(mode==='passenger'||(p.scenic&&p.aerial)){
+      const {eye,goal}=mode==='passenger'?crossingView(p):dronePose(p,seconds,camera.aspect);
       camera.position.set(eye.x,eye.y,eye.z);
       aim.set(goal.x,goal.y,goal.z);
     }

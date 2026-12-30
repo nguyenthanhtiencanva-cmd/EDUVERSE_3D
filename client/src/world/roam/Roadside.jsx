@@ -1,7 +1,6 @@
 import React,{useLayoutEffect,useMemo,useRef} from 'react';
 import {CanvasTexture,DoubleSide,Float32BufferAttribute,InstancedBufferAttribute,Object3D,SRGBColorSpace,RGBADepthPacking} from 'three';
 import {detailBuilder} from '../vangia/detailGeometry';
-import {port} from './island';
 import {cell} from './settlement';
 
 function lettering(name,turn,caption){
@@ -22,7 +21,7 @@ function lettering(name,turn,caption){
   const tex=new CanvasTexture(c);tex.colorSpace=SRGBColorSpace;tex.anisotropy=4;
   return tex;
 }
-function Board({name,turn,caption,width}){
+export function Board({name,turn,caption,width}){
   const tex=useMemo(()=>lettering(name,turn,caption),[name,turn,caption]);
   useLayoutEffect(()=>()=>tex.dispose(),[tex]);
   return <mesh><planeGeometry args={[width,width*.375]}/><meshBasicMaterial map={tex} toneMapped={false}/></mesh>;
@@ -43,39 +42,6 @@ export function DirectionSigns({signs,cx,cz}){
     <mesh geometry={geo} castShadow><meshStandardMaterial vertexColors/></mesh>
     <group position={[0,2.35,.057]}><Board {...o} width={2.86}/></group>
   </group>);
-}
-
-// Nhà chờ thu nhỏ tại mốc cảng. Chừa mặt đường và khoảng ra ca nô.
-export function Quay({cx,cz,land}){
-  const geo=useMemo(()=>{
-    const {rod,box,finish}=detailBuilder();
-    const steel='#376677',cream='#f9eac8',blue='#20657d';
-    box(0,-1.68,0,8.6,3.52,4.02,'#8c9187');
-    box(0,1.58,0,7.99,3.04,3.47,cream);
-    for(const side of [-1,1]){
-      for(let i=-3;i<=3;i++){
-        const x=i*1.102;
-        box(x,1.62,1.78*side,1.024,2.32,.09,i===0?steel:'#405d65');
-        box(x,2.01,1.83*side,.978,.055,.06,cream);
-        box(x+.52,1.58,1.83*side,.05,2.42,.06,'#a0bcba');
-      }
-      for(const z of [-1,0,1])box(side*4,1.51,z,.1,1.71,.87,'#234f65');
-      box(0,2.8,2.01*side,8.73,.105,1.3,blue);
-      for(const x of [-3.65,-1.57,1.57,3.65])rod([x,-.7,2.35*side],[x,2.81,2.35*side],.078,cream);
-    }
-    box(0,3.16,0,8.89,.36,4.81,blue);
-    box(0,3.32,0,8.95,.083,4.89,cream);
-    box(-4.12,3.22,0,.15,1.33,3.72,steel);
-    return finish();
-  },[]);
-  useLayoutEffect(()=>()=>geo.dispose(),[geo]);
-  if(!nearby(port,cx,cz))return null;
-  return <group position={[land.quay.x,1.43,land.quay.z]}>
-    <mesh geometry={geo} castShadow receiveShadow><meshStandardMaterial vertexColors side={DoubleSide}/></mesh>
-    <group position={[-4.209,3.22,0]} rotation-y={-Math.PI/2}>
-      <Board name="CẢNG VẠN GIA" caption="VĨNH THỰC" width={3.55}/>
-    </group>
-  </group>;
 }
 
 // Những chùm cành rủ của phi lao trên thẻ cắt alpha. Chia sẻ một ảnh cho cả dải cây.

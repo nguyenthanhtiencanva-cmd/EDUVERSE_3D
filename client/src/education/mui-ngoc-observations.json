@@ -1,0 +1,25 @@
+{
+  "sources": {
+    "2fa6b0": "2fa6b09d6201eb32241153a7ffea71fc7fce6c0b7e7718ea2dfd120aa5938a2f",
+    "995d7c": "995d7ccc4ea53bfb60043510dff61d47a1b8f24ef8b2dac91909eaefb0b9d2e9",
+    "0da067": "0da067a2dd1365a6a4ef70deb88b245401719e5f855d84a882bc5f1bbf4c94f7",
+    "17e4f3": "17e4f384dddab461a1b31be060911cf23e9ac52557d7bf17d2414937b5a9017f",
+    "38cdd3": "38cdd399a07fe1988b4182693e77eaf0d0c8087a913b68975e59190baee4c993",
+    "0fddfd": "0fddfdbea8a2ddd3a1828cc02b9527a5ce4f5b3e33d80463487518d613e478dc"
+  },
+  "flycamSeconds": [
+    144,
+    192
+  ],
+  "streetSecond": 4,
+  "roof": "#198a95",
+  "tin": "#559dc8",
+  "wall": "#627077",
+  "sand": "#978674",
+  "plaster": "#98917e",
+  "column": "#9e767c",
+  "hull": "#195f7d",
+  "tarp": "#677780",
+  "crate": "#d07924",
+  "launch": "#6e4505"
+}
