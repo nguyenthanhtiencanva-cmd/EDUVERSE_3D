@@ -1,8 +1,10 @@
+import { matchMinhStep } from '../player/minhRun';
+import { slingClips } from '../player/slingMotion';
 import React, { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, useGLTF } from '@react-three/drei';
 import { AnimationMixer, MathUtils } from 'three';
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { clonePlayer } from '../player/clonePlayer.js';
 import { Anchor, ArrowRight, Check, ChevronLeft, MoveHorizontal, Scan, ScanFace } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { AVATARS } from '../player/avatars';
@@ -17,9 +19,10 @@ const portraits = { minh, male, female };
 const moves = [['Idle', 'Đứng'], ['Walk', 'Đi bộ'], ['Run', 'Chạy']];
 
 function Visitor({ id, move, ready }) {
-  const { scene, animations } = useGLTF(avatarUrl(id));
+  const { scene, animations: clips } = useGLTF(avatarUrl(id));
+  const animations=useMemo(()=>id==='minh'?slingClips(clips,scene):clips,[clips,id,scene]);
   const body = useMemo(() => {
-    const copy = clone(scene);
+    const copy = clonePlayer(scene);
     copy.traverse(o => {
       if (/^Body_(Feet|Legs)/.test(o.name)) o.visible = false;
     });
@@ -40,9 +43,10 @@ function Visitor({ id, move, ready }) {
     const action = mixer.clipAction(animations.find(c => c.name === move));
     if (previous.current) previous.current.fadeOut(.19);
     action.reset().play();
+    if (id === 'minh') matchMinhStep(previous.current, action);
     if (previous.current) action.fadeIn(.19);
     previous.current = action;
-  }, [animations, mixer, move]);
+  }, [animations, mixer, move, id]);
   useFrame((_, dt) => {
     mixer.update(Math.min(dt,.08));
     // The older avatars' walking clips carry a lower pelvis than the idle clip.

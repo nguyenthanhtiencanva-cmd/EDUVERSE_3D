@@ -1,6 +1,6 @@
 import {beachFinish,beachClips} from './beachMotion.js';
 import {Color,AnimationMixer,DoubleSide,MeshStandardMaterial,Skeleton} from 'three';
-import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { clonePlayer } from '../../player/clonePlayer.js';
 import {polishAvatar} from '../vangia/skin.js';
 import {retarget} from './retarget';
 
@@ -37,7 +37,7 @@ function fabric(female,shorts,style){
 }
 export function actor(base,source,garment,female,style=female?1:0){
   const wet={line:{value:-100},amount:{value:0}};
-  const body=clone(base.scene),mixer=new AnimationMixer(body),owned=[];
+  const body=clonePlayer(base.scene),mixer=new AnimationMixer(body),owned=[];
   body.traverse(o=>{
     if(!o.isMesh)return;
     o.castShadow=o.receiveShadow=true;o.frustumCulled=false;

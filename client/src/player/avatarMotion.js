@@ -39,7 +39,7 @@ export function solveLeg(leg, target, pole, scratch) {
   aim(leg.knee, leg.foot, ankle, scratch);
 }
 
-function makeScratch() {
+export function makeLegScratch() {
   return Object.fromEntries([
     ...['a', 'b', 'c', 'hip', 'knee', 'ankle', 'direction', 'bend', 'kneeTarget'].map(k => [k, new Vector3()]),
     ...['q', 'parentQ'].map(k => [k, new Quaternion()]),
@@ -115,10 +115,12 @@ export function createAvatarMotion(scene) {
       leg.points.push(leg.foot.worldToLocal(sole.at(-1).clone()).multiply(scale));
     }
   }
+  // Minh's authored run already clears the sling and rolls off the toes.
+  const minh = !!scene.getObjectByName('Minh');
   const arms = sides.map(s => [scene.getObjectByName(`${s}Arm`), scene.getObjectByName(`${s}ForeArm`)]);
   const modified = [hips, ...legs.flatMap(l => [l.thigh, l.knee, l.foot, l.toe]), ...arms.map(a => a[0])].filter(Boolean);
   const saved = modified.map(bone => ({ bone, position: new Vector3(), quaternion: new Quaternion() }));
-  const scratch = makeScratch();
+  const scratch = makeLegScratch();
   const root = new Vector3();
   const previous = new Vector3();
   const velocity = new Vector3();
@@ -175,7 +177,7 @@ export function createAvatarMotion(scene) {
       applied = true;
 
       // Bring the running elbows closer to the torso, preserving the arm swing.
-      if (runWeight > 0.001) for (const [arm, elbow] of arms) {
+      if (!minh && runWeight > 0.001) for (const [arm, elbow] of arms) {
         if (!arm || !elbow) continue;
         arm.getWorldPosition(scratch.hip);
         elbow.getWorldPosition(scratch.ankle);
@@ -190,16 +192,18 @@ export function createAvatarMotion(scene) {
       if (airborne) { onStairs = false; pelvisOffset = 0; pelvisHorizontal.set(0, 0, 0); return; }
 
       const stairs = Number.isFinite(stairStride) && stairStride > 0;
+      const roll = minh && !stairs && !planted ? clamp(runWeight, 0, 1) : 0;
       let swinging = stairs && onStairs && !teleported && legs.some(l => l.phase < 1);
       for (const leg of legs) {
         leg.foot.getWorldPosition(leg.animated);
         leg.foot.getWorldQuaternion(leg.rotation);
         let soleY = Infinity;
         for (const p of leg.points) soleY = Math.min(soleY, worldPoint.copy(p).applyQuaternion(leg.rotation).add(leg.animated).y);
-        const clearance = planted ? 0 : Math.max(0, soleY - root.y - 0.02);
+        const clearance = planted ? 0 : Math.max(0, soleY - root.y - MathUtils.lerp(.02, .004, roll));
         const flat = scratch.q.copy(rootQ).multiply(leg.restRotation);
-        leg.rotation.slerp(flat, stairs ? 1 : 1 - clamp(clearance / 0.1, 0, 1));
-        leg.toe.quaternion.slerp(leg.restToe, stairs ? 1 : 1 - clamp(clearance / 0.1, 0, 1));
+        const flatten = stairs ? 1 : (1 - roll) * (1 - clamp(clearance / 0.1, 0, 1));
+        leg.rotation.slerp(flat, flatten);
+        leg.toe.quaternion.slerp(leg.restToe, flatten);
         leg.target.copy(leg.animated);
 
         if (stairs) {

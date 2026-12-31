@@ -39,6 +39,13 @@ export function harborDeck(port,x,z,tide=0){
   if(x-muiNgoc.x>=-10&&x-muiNgoc.x<180&&Math.abs(z-muiNgoc.z)<99)
     return pierFloor(muiNgoc,muiNgoc.z-z,muiNgoc.x-x,tide);
 }
+// Hold the current floor under a shoe that reaches just beyond the deck.
+// Do not fall back to zero-tide terrain when the pontoon is moving.
+export function deckSupport(port,x,z,tide){
+  const floor=harborDeck(port,x,z,tide);
+  if(floor===undefined)return null;
+  return (u,v)=>harborDeck(port,u,v,tide)??floor;
+}
 // Keep the seabed separate from all bridging surfaces for wave shading and boat clearance.
 export function harborBed(port,x,z,h){
   if(Math.abs(x-port.x)<133&&Math.abs(z-port.z)<84)

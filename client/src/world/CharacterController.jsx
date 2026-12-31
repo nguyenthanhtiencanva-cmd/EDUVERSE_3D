@@ -1,8 +1,10 @@
+import { matchMinhStep, MINH_STRIDE } from '../player/minhRun';
+import { slingClips } from '../player/slingMotion';
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { clonePlayer } from '../player/clonePlayer.js';
 import { outfit } from './vangia/outfit';
 import { useStore } from '../store/useStore';
 import { LIGHTHOUSE_WORLD, STAIRS, advanceLighthousePlayer, footGroundAt, getSpiralPose, onRotundaSteps } from './lighthouse/layout';
@@ -61,7 +63,7 @@ export function CharacterController({ tourist = true }) {
   const touristUrl = useStore((state) => avatarUrl(state.avatarId));
   const { scene: sourceScene, animations } = useGLTF(tourist ? touristUrl : MODEL_URLS.student);
   const atPort=useStore(s=>s.worldScope==='vangia');
-  const scene = useMemo(() => clone(sourceScene), [sourceScene]);
+  const scene = useMemo(() => clonePlayer(sourceScene), [sourceScene]);
   useLayoutEffect(() => {
     if (atPort) return outfit(scene,'pack');
   }, [scene,atPort]);
@@ -79,7 +81,10 @@ export function CharacterController({ tourist = true }) {
   const motion = useMemo(() => tourist ? createAvatarMotion(scene) : null, [scene, tourist]);
   // Undo last frame's procedural pose before Drei advances the animation mixer.
   useFrame(() => motion?.restore(), -1);
-  const { actions } = useAnimations(animations, group);
+  const minh = !!sourceScene.getObjectByName('Minh');
+  const clips = useMemo(() => minh ? slingClips(animations, sourceScene, atPort) : animations,
+    [animations, atPort, minh, sourceScene]);
+  const { actions } = useAnimations(clips, group);
   const walking = useStore((state) => state.cameraMode === 'fps');
   const viewPerspective = useStore((state) => state.viewPerspective);
   const activeInteraction = useStore((state) => state.activeInteraction || state.vanGiaListOpen);
@@ -587,6 +592,7 @@ export function CharacterController({ tourist = true }) {
     if (clip !== player.clip && actions[clip]) {
       actions[player.clip]?.fadeOut(0.18);
       actions[clip].reset().fadeIn(0.18).play();
+      if (minh) matchMinhStep(actions[player.clip], actions[clip]);
       player.clip = clip;
     }
     group.current.position.copy(position);
@@ -594,7 +600,9 @@ export function CharacterController({ tourist = true }) {
     const movementDelta = isLighthouse && !onStairs ? Math.min(elapsed, 0.12) : dt;
     const speed = Math.hypot(position.x - startX, position.z - startZ) / Math.max(movementDelta, 0.001);
     if (actions[clip] && clip !== 'Idle') {
-      actions[clip].setEffectiveTimeScale(THREE.MathUtils.clamp(speed / (clip === 'Run' ? 4.8 : onStairs ? 1.4 : 2.6), 0.45, 1.5));
+      const runSpeed = minh && clip === 'Run' ? MINH_STRIDE / actions[clip].getClip().duration : 4.8;
+      const baseSpeed = clip === 'Run' ? runSpeed : onStairs ? 1.4 : 2.6;
+      actions[clip].setEffectiveTimeScale(THREE.MathUtils.clamp(speed / baseSpeed, 0.45, 1.5));
     }
     group.current.updateWorldMatrix(true, true);
     const current = useStore.getState();

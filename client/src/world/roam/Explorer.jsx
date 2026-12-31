@@ -8,6 +8,8 @@ import model from '../../assets/models/island_rider.glb?url';
 import {useStore} from '../../store/useStore';
 import {avatarUrl} from '../models';
 import {outfit} from '../vangia/outfit';
+import {syncMinhStride} from '../../player/minhRun';
+import {slingClips} from '../../player/slingMotion';
 import {createAvatarMotion} from '../../player/avatarMotion';
 import {animateWater,shoreGaze} from './beachMotion';
 import {actor} from './swimwear';
@@ -20,7 +22,8 @@ import {flotation} from './marine';
 import {detailBuilder} from '../vangia/detailGeometry';
 import {offset,advance} from './journey';
 import {weather} from '../vangia/weather';
-import {muiNgoc,plazaY,berth} from './harbors';
+import {muiNgoc,plazaY,berth,deckSupport} from './harbors';
+import {port} from './island';
 import {swell} from './surf';
 import {aboardPose} from './cabinMotion';
 import {crossings,crossingView,gangwayPose,vesselPose,scanTime} from './harborTrip';
@@ -100,8 +103,15 @@ export function Explorer({p,land,keys}){
   const geo=useMemo(frame,[]);
   const bridge=useRef(),bridgeGeo=useMemo(boardingBridge,[]);
   useLayoutEffect(()=>()=>bridgeGeo.dispose(),[bridgeGeo]);
-  const dry=useMemo(()=>actor(female?visitor:rig,rig,null,female),[rig,visitor,female]);
-  const wet=useMemo(()=>actor(visitor,rig,garment,female),[rig,visitor,garment,female]);
+  const dry=useMemo(()=>{
+    const carried=minh?{...rig,animations:slingClips(rig.animations,rig.scene)}:rig;
+    return actor(female?visitor:carried,carried,null,female);
+  },[rig,visitor,female,minh]);
+  const wet=useMemo(()=>{
+    if(!minh)return actor(visitor,rig,garment,female);
+    const unladen={...rig,animations:slingClips(rig.animations,rig.scene,false)};
+    return actor(unladen,unladen,garment,female);
+  },[rig,visitor,garment,female,minh]);
   useLayoutEffect(()=>{
     if(minh)return outfit(dry.body,'pack');
   },[dry,minh]);
@@ -118,7 +128,8 @@ export function Explorer({p,land,keys}){
     return remove;
   },[dry]);
   const gaze=useMemo(()=>shoreGaze(wet.body),[wet]);
-  const feet=useMemo(()=>createAvatarMotion(wet.body),[wet]);
+  const wetFeet=useMemo(()=>createAvatarMotion(wet.body),[wet]);
+  const dryFeet=useMemo(()=>minh?createAvatarMotion(dry.body):null,[dry,minh]);
   const diningRig=useMemo(()=>reachRig(dry.body),[dry]);
   const workRig=useMemo(()=>reachRig(wet.body),[wet]);
   useLayoutEffect(()=>()=>{dry.dispose();wet.dispose();},[dry,wet]);
@@ -197,22 +208,32 @@ export function Explorer({p,land,keys}){
       clip.setEffectiveTimeScale(0);
     }
     actions.Run.setEffectiveWeight(walk*running);
+    if(minh&&mode==='foot'&&!motion){
+      syncMinhStride(actions.Walk,actions.Run,speed,running);
+      // The run already includes clearance for the soles.
+      human.current.position.y-=.018*walk*running;
+    }
     if(knee.current){
       const {thigh,shin,arc}=knee.current;
       thigh.rotateX(arc*.65);shin.rotateX(-arc*.82);knee.current=null;
     }
     diningRig.restore();workRig.restore();
     gaze.restore();cruiseGaze.restore();
+    const feet=suited?wetFeet:dryFeet;
+    (suited?dryFeet:wetFeet)?.reset();
     feet?.restore();
     mixer.update(delta);
     if(launch)sit?.(aboard?.sit??0);
     if(passenger||trip?.check!=null||p.boarding)
       cruiseGaze.look(seconds,delta,1-moving*.68,boardingWalk?-.24:passenger?.93*Math.sin(.48*seconds):-.49);
-    const onSand=suited&&mode==='foot'&&!room&&!motion&&!p.meal&&!p.trip&&f<.015&&floor<2.3;
-    if(onSand)feet?.update({dt:delta,groundAt:land.height,moving:speed>.12,runWeight:running,planted:speed<.12});
-    else feet?.reset();
+    const grounded=mode==='foot'&&!room&&!motion&&!p.meal&&!p.trip&&f<.015&&floor<2.3;
+    const deck=grounded&&deckSupport(port,x,z,clock.tide);
+    const onSand=grounded&&suited&&!deck;
+    if(onSand||deck){
+      feet?.update({dt:delta,groundAt:deck||land.height,moving:speed>.12,runWeight:running,planted:speed<.12});
+    }else feet?.reset();
     p.bareFeet=onSand?feet?.legs:null;
-    if(onSand||swim)gaze.look(seconds,delta,swim?1-wet.crawl:1-moving);
+    if((suited&&grounded)||swim)gaze.look(seconds,delta,swim?1-wet.crawl:1-moving);
     const hand=dry.body.getObjectByName('RightHand');
     if(p.meal){
       hand.scale.set(1,.49,.86);

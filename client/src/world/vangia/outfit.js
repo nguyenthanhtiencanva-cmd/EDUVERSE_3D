@@ -1,13 +1,114 @@
-import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { Box3, CatmullRomCurve3, Float32BufferAttribute, MathUtils, Mesh, MeshStandardMaterial, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { detailBuilder } from './detailGeometry.js';
 
-// Dựng trong hệ tọa độ nhân vật ở tư thế nghỉ, sau đó gắn cứng vào xương.
+// Inner and outer edges of one padded strap in Minh's rest pose (metres).
+// Start on the back panel, contour the collar, then turn under the arm at the waist.
+const harness=[
+  [.079,1.254,-.207, .128,1.255,-.207],
+  [.077,1.389,-.146, .122,1.371,-.145],
+  [.080,1.432,-.109, .124,1.413,-.108],
+  [.082,1.451,-.064, .126,1.431,-.064],
+  [.083,1.435,-.018, .127,1.418,-.018],
+  [.084,1.400, .023, .128,1.388, .013],
+  [.083,1.348, .062, .127,1.343, .049],
+  [.080,1.286, .091, .124,1.286, .080],
+  [.079,1.243, .099, .121,1.243, .084],
+  [.086,1.199, .096, .119,1.205, .074],
+  [.099,1.153, .087, .121,1.170, .067],
+  [.125,1.116, .065, .140,1.138, .045],
+  [.159,1.084, .012, .161,1.112, .001],
+  [.160,1.063,-.044, .159,1.090,-.047],
+  [.141,1.046,-.104, .141,1.073,-.104],
+  [.096,1.040,-.210, .096,1.067,-.210],
+];
+
+function rightStrap(){
+  const {quad,finish}=detailBuilder();
+  const inside=new CatmullRomCurve3(harness.map(r=>new Vector3().fromArray(r)));
+  const outside=new CatmullRomCurve3(harness.map(r=>new Vector3().fromArray(r,3)));
+  // In Minh's bind pose the wearer's right shoulder is on the negative X side.
+  let previous;
+  for(let j=0;j<=60;j++){
+    const t=j/60,a=inside.getPoint(t),b=outside.getPoint(t);
+    const up=inside.getTangent(t).cross(b.clone().sub(a)).normalize();
+    const buckle=j>=35&&j<=37;
+    const lining=j<36?-.009:-.006;
+    const thickness=buckle?.013:j<26?.006:j<36?.009:.004;
+    const point=(k,h)=>{
+      const v=a.clone().lerp(b,k).addScaledVector(up,h);
+      return [-v.x,v.y,v.z];
+    };
+    const row=[point(0,lining),point(0,thickness),point(.085,thickness+.001),
+      point(.915,thickness+.001),point(1,thickness),point(1,lining)];
+    if(previous)for(let i=0;i<row.length;i++){
+      const next=(i+1)%row.length;
+      const color=buckle?'#df792c':i===2?'#102438':i===1||i===3?'#456277':'#0c1726';
+      quad(previous[i],previous[next],row[next],row[i],color);
+    }
+    previous=row;
+  }
+  return finish();
+}
+
+// Rounded panels in pack space, shared with the limb clearance test.
+export const slingShell={
+  x:-.051, y:1.13, tilt:.313,
+  panels:[
+    [0,0,-.236,.238,.34,.145,.055,'#14283d'],
+    [.014,-.023,-.154,.175,.253,.055,.026,'#101d2d'],
+    [0,.006,-.262,.222,.313,.132,.048,'#274460'],
+    [0,-.055,-.322,.209,.145,.052,.024,'#eb7126'],
+  ],
+};
+
+// The pack pivots below the right shoulder. Rotate the shell, keeping the
+// padded strap in its own anatomical frame and binding its ends into the bag.
+function slingGeometry(shell){
+  shell.rotateZ(slingShell.tilt).translate(slingShell.x,slingShell.y,0);
+  const strap=rightStrap();
+  const combined=mergeGeometries([strap,shell]);
+  const strapCount=strap.attributes.position.count;
+  shell.dispose();
+  strap.dispose();
+  return {geometry:combined,strapCount};
+}
+
+// Use the existing GLB skeleton and its quantised bind space. The bag remains
+// rigid on the spine while the single strap follows the right shoulder and chest.
+function fitPack(gear,body,anchor,skeleton,strapCount){
+  const index=name=>skeleton.bones.findIndex(b=>b.name===name);
+  const base=index(anchor.name),chest=index('Spine01'),neck=index('neck');
+  const right=index('RightShoulder'),hips=index('Hips');
+  const pos=gear.geometry.attributes.position,ids=[],weights=[];
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i),z=pos.getZ(i);
+    const free=i<strapCount?MathUtils.smoothstep(z,-.172,-.11):0;
+    const upper=MathUtils.smoothstep(y,1.16,1.37);
+    const shoulder=free*.73*upper;
+    const end=free*(y>1.3?.21*MathUtils.smoothstep(y,1.37,1.44):.32*(1-MathUtils.smoothstep(y,1.12,1.235)));
+    const torso=free*(.18+.21*MathUtils.smoothstep(y,1.10,1.22))*(1-upper);
+    ids.push(base,chest,right,y>1.3?neck:hips);
+    weights.push(1-shoulder-end-torso,torso,shoulder,end);
+  }
+  gear.geometry.setAttribute('skinIndex',new Uint16BufferAttribute(ids,4));
+  gear.geometry.setAttribute('skinWeight',new Float32BufferAttribute(weights,4));
+  const bind=skeleton.boneInverses[base].clone().invert()
+    .multiply(anchor.matrixWorld.clone().invert()).multiply(body.matrixWorld);
+  anchor.add(gear);
+  gear.bind(skeleton,bind);
+  gear.updateMatrixWorld(true);
+  gear.frustumCulled=false;
+}
+
+// Dựng phụ kiện trong hệ tọa độ của nhân vật ở tư thế nghỉ.
 // Không chỉnh lưới hoặc vật liệu dùng chung của GLB.
 export function outfit(body,role){
   body.updateMatrixWorld(true);
   const bone=body.getObjectByName(role==='seller'?'Spine':'Spine02');
   if(!bone)return;
+  const daypack=role==='pack'&&body.getObjectByName('Minh');
   const {box,rod,tri,finish}=detailBuilder();
   // Đệm áo và túi có cạnh bo. Trộn các mảnh vào một lần vẽ theo xương.
   function padded(x,y,z,w,h,d,r,color){
@@ -39,26 +140,23 @@ export function outfit(body,role){
       padded(0,y,.008,.406,.037,.345,.017,tape);
       box(0,y,.187,.065,.05,.02,'#191f20');
     }
-  }else if(role==='pack'&&body.getObjectByName('Minh')){
-    // Lightweight daypack, attached in the same local frame as the life jacket.
-    const ochre='#cf762b',canvas='#173d46';
-    padded(0,1.17,-.205,.303,.38,.162,.058,canvas);
-    padded(0,1.2,-.231,.286,.323,.147,.057,ochre);
-    padded(0,1.106,-.296,.238,.139,.069,.028,canvas);
-    box(0,1.145,-.332,.20,.006,.005,brass);
-    box(.079,1.133,-.336,.008,.025,.005,brass);
-    box(0,1.269,-.308,.076,.036,.007,cream);
-    for(const i of [-1,1]){
-      const strap=[[.115,1.29,-.18],[.127,1.368,-.124],[.12,1.392,-.041],[.114,1.363,.034],
-        [.11,1.286,.089],[.117,1.225,.095],[.136,1.157,.079],[.163,1.096,.024],
-        [.161,1.054,-.102],[.13,1.045,-.18]];
-      const point=(j,s)=>[(strap[j][0]+s*(j<6?.021:.015))*i,strap[j][1],strap[j][2]];
-      for(let j=1;j<strap.length;j++){
-        const a=point(j-1,-i),b=point(j-1,i),c=point(j,i),d=point(j,-i);
-        tri(a,d,c,canvas);tri(a,c,b,canvas);
-        rod(a,d,.003,canvas);rod(b,c,.003,canvas);
+  }else if(daypack){
+    // Compact daypack with a contrasting zip pocket, pull loops and reflective tabs.
+    const canvas='#14283d';
+    for(const panel of slingShell.panels)padded(...panel);
+    box(0,-.017,-.349,.16,.006,.004,canvas);
+    box(.063,-.028,-.353,.008,.026,.005,cream);
+    for(const x of [-.036,.036]){
+      rod([x,.157,-.23],[x*.71,.195,-.23],.007,canvas);
+      box(x,.043,-.33,.011,.009,.004,'#91d3df');
+    }
+    rod([-.026,.195,-.23],[.026,.195,-.23],.007,canvas);
+    for(const dy of [0,.014]){
+      const band=(x,h)=>[x,.077+dy+h,-.33];
+      for(const s of [-1,1]){
+        rod(band(0,0),band(.022*s,.008*s),.0037,cream);
+        rod(band(.022*s,.008*s),band(.036*s,.004*s),.0037,cream);
       }
-      padded(.127*i,1.19,.091,.043,.021,.012,.004,brass);
     }
   }else{
     const bag=body.getObjectByName('Bag_backpack_1');
@@ -77,10 +175,15 @@ export function outfit(body,role){
     box(0,h-.036,z-.03,.054,.035,.005,cream);
     for(let j=0;j<3;j++)box(0,h-.026-j*.009,z-.034,.022+j*.009,.005,.003,teal);
   }
-  const gear=new Mesh(finish(),new MeshStandardMaterial({vertexColors:true,roughness:.73}));
+  const Gear=daypack?SkinnedMesh:Mesh;
+  const {geometry,strapCount}=daypack?slingGeometry(finish()):{geometry:finish()};
+  const gear=new Gear(geometry,new MeshStandardMaterial({vertexColors:true,roughness:.73}));
   gear.name='VanGia_'+role;
   gear.castShadow=gear.receiveShadow=true;
-  if(role==='vest'||body.getObjectByName('Minh'))gear.applyMatrix4(body.matrixWorld);
-  bone.attach(gear);
+  if(daypack)fitPack(gear,body,bone,daypack.skeleton,strapCount);
+  else{
+    if(role==='vest'||body.getObjectByName('Minh'))gear.applyMatrix4(body.matrixWorld);
+    bone.attach(gear);
+  }
   return ()=>{gear.removeFromParent();gear.geometry.dispose();gear.material.dispose();};
 }

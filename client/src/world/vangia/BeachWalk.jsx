@@ -1,8 +1,10 @@
+import { syncMinhStride } from '../../player/minhRun';
+import { slingClips } from '../../player/slingMotion';
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, MathUtils, Vector3 } from 'three';
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { clonePlayer } from '../../player/clonePlayer.js';
 import { useStore } from '../../store/useStore';
 import { avatarUrl } from '../models';
 import { controls, useRide } from './ride';
@@ -22,15 +24,17 @@ export function BeachWalk({car}){
   const group=useRef(), time=useRef(0);
   const eye=useMemo(()=>new Vector3(),[]), aim=useMemo(()=>new Vector3(),[]);
   const actor=useMemo(()=>{
-    const body=clone(scene);
+    const body=clonePlayer(scene);
     body.traverse(o=>{
       if(!o.isMesh)return;
       if(/^Body_(Feet|Legs)/.test(o.name))o.visible=false;
       o.castShadow=o.receiveShadow=true;
     });
     const mixer=new AnimationMixer(body);
-    const actions=Object.fromEntries(animations.filter(clip=>['Idle','Walk','Run'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(clip).play()]));
-    return {body,mixer,actions};
+    const minh=!!body.getObjectByName('Minh');
+    const clips=minh?slingClips(animations,scene):animations;
+    const actions=Object.fromEntries(clips.filter(clip=>['Idle','Walk','Run'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(clip).play()]));
+    return {body,mixer,actions,minh};
   },[scene,animations]);
   useLayoutEffect(()=>{
     const mats=[];
@@ -84,7 +88,9 @@ export function BeachWalk({car}){
     const {Idle,Walk,Run}=actor.actions;
     Idle.setEffectiveWeight(1-moving);
     Walk.setEffectiveWeight(moving*(1-running)).setEffectiveTimeScale(Math.min(1.48,speed/1.52));
-    Run.setEffectiveWeight(running).setEffectiveTimeScale(speed/4.1);
+    Run.setEffectiveWeight(running);
+    if(actor.minh)syncMinhStride(Walk,Run,speed,running);
+    else Run.setEffectiveTimeScale(speed/4.1);
     actor.mixer.update(dt);
     aim.copy(group.current.position);
     aim.y+=onboard?1.58:1.28;

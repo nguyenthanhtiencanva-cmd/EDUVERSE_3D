@@ -47,7 +47,7 @@ Khi tàu chạy, kéo để xoay góc toàn cảnh. Nhấn **V** để chuyển 
 | Bơi gần bờ | `?cang=vangia&avatar=minh&tiet=quang&den=dao&diem=boi-ben-hen` |
 | Nhà ga mô phỏng 2030 | `?cang=vangia&avatar=minh` |
 
-Minh là du khách Việt hư cấu 28 tuổi, cao 1,73 m. Áo thể thao, quần đi biển, đồng hồ và giày lội nước nằm trên cùng lưới. Bấm **B** khi đứng trên bờ để đeo hoặc cất ba lô. Khi vào nước, Minh tự cất ba lô. Khi điều khiển ca nô, nhân vật mặc áo phao. Dùng **WASD** để di chuyển, giữ **Shift** để chạy hoặc bơi nhanh và **V** để đổi góc nhìn trên đảo.
+Minh là du khách Việt hư cấu 28 tuổi, cao 1,73 m. Minh mặc áo xanh đậm viền trắng, sọc cam ở tay áo, quần short sẫm màu và giày đi biển. Ba lô khoác một quai trên vai phải. Trong chế độ đi bộ trên đảo, bấm **B** khi đứng trên bờ để đeo hoặc cất ba lô. Khi vào nước, Minh tự cất ba lô. Khi điều khiển ca nô, nhân vật mặc áo phao. Dùng **WASD** để di chuyển, giữ **Shift** để chạy hoặc bơi nhanh và **V** để đổi góc nhìn trên đảo.
 
 ![Minh trên kè Vạn Gia](minh-van-gia.jpg)
 
@@ -65,10 +65,16 @@ npm run check
 - Blender ghi `assets/characters/player/minh.blend` và `assets/web-models/player_minh.glb`. Bản web nằm tại `client/src/assets/models/player_minh.glb`.
 - Thêm `-- --qa /tmp/minh-review --review` sau tên tập lệnh Blender để kiểm tra lưới, UV, chuyển động và kết xuất ảnh. Tùy chọn này dùng các công cụ Blender trong `~/.agents/skills`. Có thể chỉ định đường dẫn khác bằng `--skills`.
 - Chỉ dùng `--capture` khi cần lấy lại mẫu từ `.capture/meshy-vangia/minh-walking.glb` và `minh-running.glb`. Tham số này ghi lại tệp chuyển động. Tác vụ Meshy ban đầu dùng mô tả trong `client/scripts/meshy-vangia-cast.mjs`. Giữ khóa API và tệp tác vụ ngoài Git.
-- Ảnh nền màn hình chọn người chơi được kết xuất từ cảnh `bo-cat-ben-hen` của dự án. Ba chân dung được kết xuất bằng Blender từ các mô hình tương ứng.
+- Ảnh nền màn hình chọn người chơi được kết xuất từ cảnh `bo-cat-ben-hen` của dự án. Ảnh chọn Minh được kết xuất bằng Three.js với trang phục đi biển gốc và ba lô một quai. Hai ảnh du khách dùng bản dựng Blender.
 
 ## Kiểm tra chuyển động
 
-Mô hình có 17.500 tam giác. Hai chuyển động **Walk** và **Run** lấy từ Meshy, được chỉnh tiếp đất và làm mượt đoạn nối trong Blender. Sáu chuyển động **Idle**, **Sit**, **Ride**, **Eat**, **Tread** và **Crawl** dùng xương riêng của Minh. Cảnh quán ăn tự hạ gốc nhân vật theo độ cao ghế. Cảnh dưới nước tự nghiêng thân theo độ sâu và tốc độ.
+Mô hình có 17.500 tam giác. Tệp GLB giữ hai chuyển động **Walk** và **Run** gốc từ Meshy đã qua xử lý trong Blender. Trên web, `client/src/player/slingMotion.js` chỉnh vai phải khi đi bộ có đeo ba lô. Trang phục dùng vật liệu gốc `MAT_Minh`. `client/src/world/vangia/outfit.js` gắn thân túi vào lưng và cho quai chuyển động theo vai, ngực và hông.
+
+Khi chọn **Chạy**, `client/src/player/minhRun.js` dựng một chu kỳ riêng trên bộ xương của Minh, dùng chung cho cả hai trạng thái đeo và cất ba lô. Mỗi chu kỳ gồm hai bước, tương ứng 3,2 m trong trò chơi. Nhịp chạy thay đổi theo tốc độ di chuyển. `client/src/player/clonePlayer.js` tạo dáng khum ngón tay trên bản sao của lưới. Khi chuyển về đi bộ hoặc đứng, bàn tay mở lại.
+
+Để kiểm tra, kéo xoay Minh sang góc nghiêng rồi chuyển **Đi bộ → Chạy → Đứng**. Tại Mũi Ngọc, giữ **W**, nhấn rồi thả **Shift** khi đi qua cầu dẫn. Bấm **B** trên bờ để thử cả hai trạng thái ba lô. Khi đứng trên cầu phao, đế giày phải bám mặt sàn theo mực triều.
+
+Sáu chuyển động **Idle**, **Sit**, **Ride**, **Eat**, **Tread** và **Crawl** dùng xương riêng của Minh. Cảnh quán ăn tự hạ gốc nhân vật theo độ cao ghế. Cảnh dưới nước tự nghiêng thân theo độ sâu và tốc độ.
 
 [Báo cáo Blender](minh.json) · [Góc cận mặt](minh-face.jpg) · [Bãi Bến Hèn trên điện thoại](minh-ben-hen.jpg)

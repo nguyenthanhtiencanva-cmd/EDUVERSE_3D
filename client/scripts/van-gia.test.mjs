@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { AnimationMixer, Box3, Group, Vector3 } from 'three';
+import { AnimationMixer, Box3, Group, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { findNearbyInteraction, INTERACTABLES } from '../src/player/interactions.js';
 import { readAvatar } from '../src/player/avatars.js';
 import { createAvatarMotion } from '../src/player/avatarMotion.js';
-import { outfit } from '../src/world/vangia/outfit.js';
+import { clonePlayer } from '../src/player/clonePlayer.js';
+import { matchMinhStep, MINH_STRIDE, syncMinhStride } from '../src/player/minhRun.js';
+import { slingClips } from '../src/player/slingMotion.js';
+import { outfit, slingShell } from '../src/world/vangia/outfit.js';
 import { useStore } from '../src/store/useStore.js';
 import { FISHING_SPOT, PORT_PEOPLE } from '../src/world/vangia/people.js';
 import { PORT_CONVERSATIONS, portSpeaker, withinReach } from '../src/world/vangia/conversations.js';
@@ -755,6 +758,205 @@ test('Chọn nhân vật ưu tiên liên kết, nhớ lựa chọn cũ và hỗ 
   } finally {
     useStore.setState(original, true);
   }
+});
+
+test('Minh chạy có nhịp chống, bay, đánh tay đối chân và không giật khi lặp',async()=>{
+  const {scene:source,animations}=await loadModel('player_minh');
+  const body=clonePlayer(source),mesh=body.getObjectByName('Minh');
+  const run=pack=>slingClips(animations,source,pack).find(c=>c.name==='Run');
+  const clip=run(true);
+  assert.equal(run(false),clip);
+  assert.notEqual(mesh.geometry,source.getObjectByName('Minh').geometry);
+  for(const track of clip.tracks){
+    const size=track.getValueSize();
+    assert.ok(track.values.every(Number.isFinite),track.name);
+    assert.deepEqual(track.values.slice(0,size),track.values.slice(-size),track.name);
+  }
+  const mixer=new AnimationMixer(body);
+  const at=name=>body.getObjectByName(name).getWorldPosition(new Vector3());
+  const v=new Vector3(),feet={Left:[],Right:[]};
+  for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+    mesh.getVertexPosition(i,v);
+    if(v.y<.13)feet[v.x<0?'Right':'Left'].push(i);
+  }
+  const motion=createAvatarMotion(body);
+  mixer.clipAction(clip).play();
+  const anchors={};
+  let high=0,low=Infinity,flight=0;
+  for(let i=0;i<120;i++){
+    motion.restore();
+    mixer.setTime(i*clip.duration/120);
+    motion.update({dt:clip.duration/120,groundAt:()=>0,moving:true,runWeight:1});
+    body.updateMatrixWorld(true);
+    assert.equal(mesh.morphTargetInfluences[0],1);
+    const h=at('Head').y;
+    high=Math.max(high,h);low=Math.min(low,h);
+    let floor=Infinity;
+    for(const side of ['Right','Left']){
+      const p=(i+(side==='Left'?60:0))%120/120;
+      const shoulder=at(side+'Arm'),elbow=at(side+'ForeArm'),ankle=at(side+'Foot');
+      assert.ok(shoulder.y-elbow.y>.15 && Math.abs(shoulder.x-elbow.x)<.13);
+      const angle=shoulder.sub(elbow).angleTo(at(side+'Hand').sub(elbow));
+      assert.ok(angle>1 && angle<1.95);
+      const knee=at(side+'Leg');
+      assert.ok(at(side+'UpLeg').sub(knee).angleTo(ankle.clone().sub(knee))<2.98);
+      let sole=Infinity;
+      for(const k of feet[side])sole=Math.min(sole,mesh.getVertexPosition(k,v).y);
+      floor=Math.min(floor,sole);
+      assert.ok(sole>-.003,side+' sole '+sole);
+      if(p<=.2)assert.ok(sole<.013,side+' contact '+sole);
+      if(p===0){
+        assert.ok(at(side+'Hand').z+.14<at((side==='Right'?'Left':'Right')+'Hand').z);
+        anchors[side]=ankle.z;
+      }
+      if(p<=.15)assert.ok(Math.abs(ankle.z+MINH_STRIDE*p-anchors[side])<.006);
+    }
+    if(floor>.035)flight++;
+  }
+  assert.ok(high-low>.045&&high-low<.09);
+  assert.ok(flight>20&&flight<60);
+  mixer.stopAllAction();
+  assert.equal(mesh.morphTargetInfluences[0],0);
+});
+
+test('Nhịp bước chạy của Minh theo quãng đường, giữ cùng chân trụ khi đổi tốc độ',async()=>{
+  const {scene,animations}=await loadModel('player_minh');
+  const mixer=new AnimationMixer(clonePlayer(scene));
+  const clips=slingClips(animations,scene);
+  const action=name=>mixer.clipAction(clips.find(c=>c.name===name)).play();
+  const walk=action('Walk'),run=action('Run');
+  const phase=a=>a.time/a.getClip().duration;
+  walk.time=.94*walk.getClip().duration;
+  matchMinhStep(walk,run);
+  assert.ok(Math.abs(phase(run)-.07)<1e-6);
+  matchMinhStep(run,walk);
+  assert.ok(Math.abs(phase(walk)-.94)<1e-6);
+  for(const [speed,weight] of [[3,.2],[4,.8],[4.8,1],[5.4,1],[3.6,.6],[2.52,0]]){
+    walk.setEffectiveTimeScale(1.27).setEffectiveWeight(1-weight);
+    run.setEffectiveWeight(weight);
+    syncMinhStride(walk,run,speed,weight);
+    const start=phase(run);
+    mixer.update(.1);
+    assert.ok(Math.abs(phase(run)-(phase(walk)+.13)%1)<1e-6);
+    if(weight===1)assert.ok(Math.abs((phase(run)-start+1)%1*MINH_STRIDE-speed*.1)<1e-6);
+    assert.ok(Math.abs(mixer.getRoot().getObjectByName('Minh').morphTargetInfluences[0]-weight)<1e-6);
+  }
+});
+
+test('Minh giữ vật liệu đi biển gốc khi đeo và cất ba lô một quai', async () => {
+  const {scene,animations}=await loadModel('player_minh');
+  scene.position.set(7,1,-4);
+  scene.rotation.y=.6;
+  scene.updateMatrixWorld(true);
+  const model=scene.getObjectByName('Minh'),original=model.material;
+  assert.equal(original.name,'MAT_Minh');
+  const remove=outfit(scene,'pack');
+  assert.equal(model.material,original);
+  const bag=scene.getObjectByName('VanGia_pack');
+  assert.ok(bag.isSkinnedMesh);
+  assert.notEqual(bag.material,original);
+  remove();
+  assert.equal(model.material,original);
+  assert.equal(scene.getObjectByName('VanGia_pack'),undefined);
+  const travel=slingClips(animations,scene);
+  animations.forEach((clip,i)=>{
+    if(clip.name==='Walk'||clip.name==='Run'){
+      const arm=c=>c.tracks.find(t=>t.name==='RightArm.quaternion').values;
+      assert.notDeepEqual(arm(travel[i]),arm(clip));
+      assert.equal(clip.duration,travel[i].duration);
+    }else assert.equal(travel[i],clip);
+  });
+});
+
+test('Khuỷu và cánh tay phải tránh thân ba lô ở cả bước đi và chạy',async()=>{
+  const {scene:source,animations}=await loadModel('player_minh');
+  const scene=clonePlayer(source);
+  const body=scene.getObjectByName('Minh'),spine=scene.getObjectByName('Spine02');
+  scene.updateMatrixWorld(true);
+  const mixer=new AnimationMixer(scene),rest=spine.matrixWorld.clone();
+  const {skinIndex,skinWeight}=body.geometry.attributes;
+  const {tilt,x,y,panels}=slingShell;
+  const c=Math.cos(tilt),s=Math.sin(tilt);
+  function insidePack(p){
+    const u=(p.x-x)*c+(p.y-y)*s,v=(p.y-y)*c-(p.x-x)*s;
+    return panels.some(([a,b,z,w,h,d,r])=>Math.hypot(
+      Math.max(0,Math.abs(u-a)-w/2+r),
+      Math.max(0,Math.abs(v-b)-h/2+r),
+      Math.max(0,Math.abs(p.z-z)-d/2+r))<r);
+  }
+  const armPoints=[];
+  for(let i=0;i<skinIndex.count;i++){
+    for(let k=0;k<4;k++){
+      const bone=body.skeleton.bones[skinIndex.getComponent(i,k)];
+      if(skinWeight.getComponent(i,k)>.53 && ['RightArm','RightForeArm'].includes(bone.name))armPoints.push(i);
+    }
+  }
+  assert.ok(armPoints.length>20);
+  for(const clip of slingClips(animations,scene).filter(c=>['Walk','Run'].includes(c.name))){
+    mixer.stopAllAction();
+    mixer.clipAction(clip).play();
+    for(let j=0;j<32;j++){
+      mixer.setTime(clip.duration*j/32);
+      scene.updateMatrixWorld(true);
+      const frame=rest.clone().multiply(spine.matrixWorld.clone().invert());
+      const vertex=new Vector3();
+      for(const i of armPoints){
+        body.getVertexPosition(i,vertex).applyMatrix4(frame);
+        assert.ok(!insidePack(vertex),clip.name+' frame '+j+' vertex '+i);
+      }
+    }
+  }
+});
+
+test('Minh khoác ba lô bên phải, quai ôm vai và ngực khi di chuyển', async () => {
+  const {scene:template,animations:source}=await loadModel('player_minh');
+  const scene=clonePlayer(template);
+  const body=scene.getObjectByName('Minh');
+  const animations=slingClips(source,scene);
+  const mixer=new AnimationMixer(scene);
+  const remove=outfit(scene,'pack');
+  const bag=scene.getObjectByName('VanGia_pack');
+  assert.equal(bag.skeleton,body.skeleton);
+  scene.updateMatrixWorld(true);
+  const centre=new Box3().setFromObject(bag,true).getCenter(new Vector3());
+  assert.ok(centre.x<-.045 && centre.x>-.10 && centre.z<0);
+  const spine=bag.parent;
+  const rest=new Map([spine,...['LeftShoulder','RightShoulder'].map(n=>scene.getObjectByName(n))]
+    .map(b=>[b,b.matrixWorld.clone().invert()]));
+  const ray=new Raycaster();
+  // Compare the right strap with the shirt underneath it and leave the left shoulder bare.
+  for(const name of ['Idle','Walk','Run']){
+    mixer.stopAllAction();
+    const clip=animations.find(a=>a.name===name);
+    mixer.clipAction(clip).play();
+    for(const phase of [0,.25,.5,.75]){
+      mixer.setTime(phase*clip.duration);
+      scene.updateMatrixWorld(true);
+      const frame=spine.matrixWorld.clone().multiply(rest.get(spine));
+      for(const side of [-1,1]){
+        const shoulder=scene.getObjectByName(side>0?'LeftShoulder':'RightShoulder');
+        const raised=shoulder.matrixWorld.clone().multiply(rest.get(shoulder));
+        for(const [origin,dir,weight] of [
+          [[side*.104,1.433,-.058],[0,-1,0],.71],
+          [[side*.10,1.244,.083],[0,0,-1],.33],
+        ]){
+          const at=new Vector3(...origin).applyMatrix4(frame).lerp(new Vector3(...origin).applyMatrix4(raised),weight);
+          const direction=new Vector3(...dir).transformDirection(frame);
+          ray.set(at.addScaledVector(direction,-.07),direction);
+          const shirt=ray.intersectObject(body,false)[0];
+          const strap=ray.intersectObject(bag,false)[0];
+          assert.ok(shirt);
+          if(side>0){
+            assert.ok(!strap || strap.distance>shirt.distance+.03);
+            continue;
+          }
+          const offset=shirt.distance-strap?.distance;
+          assert.ok(offset>.001 && offset<.025, name+' '+phase+' '+side+' '+offset);
+        }
+      }
+    }
+  }
+  remove();
 });
 
 test('Minh có đủ chuyển động, tiếp đất, chạm tay lái và quạt tay luân phiên', async () => {

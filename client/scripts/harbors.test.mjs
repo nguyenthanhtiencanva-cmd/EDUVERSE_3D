@@ -9,7 +9,7 @@ import {populate} from '../src/world/roam/settlement.js';
 import {clearance,flotilla} from '../src/world/roam/marine.js';
 import {overlap,cameraArm} from '../src/world/roam/contact.js';
 import {coastView,dronePose,scenicView,startFlight} from '../src/world/roam/coastLife.js';
-import {muiNgoc,berth,harborDeck,pierFloor,quayY,plazaY,floatY,fenders,waitingPassenger} from '../src/world/roam/harbors.js';
+import {muiNgoc,berth,harborDeck,deckSupport,pierFloor,quayY,plazaY,floatY,fenders,waitingPassenger} from '../src/world/roam/harbors.js';
 import {passingFleet,vesselAt} from '../src/world/roam/channelLife.js';
 import {cabinPose,threshold,aboardPose} from '../src/world/roam/cabinMotion.js';
 import {orbitPassage,departure,sail as present,buyTicket,refundTicket,balance,refill,dockPassage,atSea,landing,serviceDock,terminals,otherPort,harborBoats,coasters,ferryPosition,
@@ -38,6 +38,18 @@ function inside(q){
   assert.ok(q.x>bounds[0]&&q.z>bounds[1]&&q.x<bounds[2]&&q.z<bounds[3]);
   assert.ok(Number.isFinite(land.height(q.x,q.z)));
 }
+test('Foot support follows the tide on the ramp and stays on the pontoon at its edge',()=>{
+  const edge=berth(muiNgoc,0,8.91),toe=berth(muiNgoc,0,9.12);
+  const ramp=berth(muiNgoc,0,3.5),heel=berth(muiNgoc,0,3.23);
+  for(const tide of [-.62,0,.62]){
+    const support=deckSupport(port,edge.x,edge.z,tide);
+    near(support(edge.x,edge.z),floatY+tide);
+    near(support(toe.x,toe.z),floatY+tide);
+    near(deckSupport(port,ramp.x,ramp.z,tide)(heel.x,heel.z),land.walkingHeight(heel.x,heel.z,tide));
+    assert.equal(deckSupport(port,toe.x,toe.z,tide),null);
+  }
+});
+
 test('Two port shortcuts open on their own walkable side of the channel',()=>{
   for(const [site,id] of [[port,'van-gia'],[muiNgoc,'mui-ngoc']]){
     for(const kind of ['flycam-','ben-','anh-']){
