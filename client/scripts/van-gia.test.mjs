@@ -760,6 +760,45 @@ test('Chọn nhân vật ưu tiên liên kết, nhớ lựa chọn cũ và hỗ 
   }
 });
 
+test('Minh đi bộ sát sườn, vung tay đối chân cả khi đeo và cất ba lô',async()=>{
+  const {scene,animations}=await loadModel('player_minh');
+  const original=animations.find(c=>c.name==='Walk');
+  const before=original.clone();
+  for(const packed of [true,false]){
+    const body=clonePlayer(scene);
+    const clip=slingClips(animations,scene,packed).find(c=>c.name==='Walk');
+    assert.equal(clip.duration,before.duration);
+    for(const track of before.tracks){
+      if(!/Shoulder|Arm|Hand/.test(track.name))
+        assert.deepEqual(clip.tracks.find(t=>t.name===track.name).values,track.values);
+    }
+    const mixer=new AnimationMixer(body);
+    mixer.clipAction(clip).play();
+    const at=name=>body.getObjectByName(name).getWorldPosition(new Vector3());
+    const last={};
+    for(let i=0;i<=96;i++){
+      mixer.setTime(clip.duration*i/96);
+      const hips=at('Hips');
+      for(const side of ['Left','Right']){
+        const shoulder=at(side+'Arm'),elbow=at(side+'ForeArm'),wrist=at(side+'Hand');
+        const width=Math.abs(wrist.x-hips.x);
+        assert.ok(width>.15&&width<.27,side+' wrist '+width);
+        assert.ok(Math.abs(elbow.x-shoulder.x)<.055);
+        assert.ok(shoulder.y>elbow.y&&elbow.y>wrist.y);
+        const angle=shoulder.sub(elbow).angleTo(wrist.clone().sub(elbow));
+        assert.ok(angle>2.55&&angle<3.04,side+' elbow '+angle);
+        const step=at(side+'Foot').z-hips.z;
+        if(Math.abs(step)>.28)assert.ok((wrist.z-hips.z)*Math.sign(step)<-.075);
+        if(last[side])assert.ok(last[side].distanceTo(wrist)<.03,side+' frame '+i);
+        last[side]=wrist;
+      }
+    }
+    mixer.stopAllAction();
+    assert.equal(body.getObjectByName('Minh').morphTargetInfluences[0],0);
+  }
+  original.tracks.forEach((track,i)=>assert.deepEqual(track.values,before.tracks[i].values));
+});
+
 test('Minh chạy có nhịp chống, bay, đánh tay đối chân và không giật khi lặp',async()=>{
   const {scene:source,animations}=await loadModel('player_minh');
   const body=clonePlayer(source),mesh=body.getObjectByName('Minh');
@@ -839,7 +878,9 @@ test('Nhịp bước chạy của Minh theo quãng đường, giữ cùng chân 
     mixer.update(.1);
     assert.ok(Math.abs(phase(run)-(phase(walk)+.13)%1)<1e-6);
     if(weight===1)assert.ok(Math.abs((phase(run)-start+1)%1*MINH_STRIDE-speed*.1)<1e-6);
-    assert.ok(Math.abs(mixer.getRoot().getObjectByName('Minh').morphTargetInfluences[0]-weight)<1e-6);
+    // Relaxed fingers on the walk close further as the run blends in.
+    const grip=.38*(1-weight)+weight;
+    assert.ok(Math.abs(mixer.getRoot().getObjectByName('Minh').morphTargetInfluences[0]-grip)<1e-6);
   }
 });
 

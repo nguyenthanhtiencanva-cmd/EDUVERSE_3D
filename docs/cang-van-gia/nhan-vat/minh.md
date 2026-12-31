@@ -69,9 +69,9 @@ npm run check
 
 ## Kiểm tra chuyển động
 
-Mô hình có 17.500 tam giác. Tệp GLB giữ hai chuyển động **Walk** và **Run** gốc từ Meshy đã qua xử lý trong Blender. Trên web, `client/src/player/slingMotion.js` chỉnh vai phải khi đi bộ có đeo ba lô. Trang phục dùng vật liệu gốc `MAT_Minh`. `client/src/world/vangia/outfit.js` gắn thân túi vào lưng và cho quai chuyển động theo vai, ngực và hông.
+Mô hình có 17.500 tam giác. Tệp GLB giữ hai chuyển động **Walk** và **Run** gốc từ Meshy đã qua xử lý trong Blender. Trên web, `client/src/player/slingMotion.js` giữ nhịp chân và chuyển động thân người khi đi bộ, chỉnh hai khuỷu tay sát sườn và cho cổ tay vung theo bước chân. Khi Minh đeo ba lô, vai phải đưa nhẹ về trước lúc tay vung ra sau để chừa chỗ cho túi. Trang phục dùng vật liệu gốc `MAT_Minh`. `client/src/world/vangia/outfit.js` gắn thân túi vào lưng và cho quai chuyển động theo vai, ngực và hông.
 
-Khi chọn **Chạy**, `client/src/player/minhRun.js` dựng một chu kỳ riêng trên bộ xương của Minh, dùng chung cho cả hai trạng thái đeo và cất ba lô. Mỗi chu kỳ gồm hai bước, tương ứng 3,2 m trong trò chơi. Nhịp chạy thay đổi theo tốc độ di chuyển. `client/src/player/clonePlayer.js` tạo dáng khum ngón tay trên bản sao của lưới. Khi chuyển về đi bộ hoặc đứng, bàn tay mở lại.
+Khi chọn **Chạy**, `client/src/player/minhRun.js` dựng một chu kỳ riêng trên bộ xương của Minh, dùng chung cho cả hai trạng thái đeo và cất ba lô. Mỗi chu kỳ gồm hai bước, tương ứng 3,2 m trong trò chơi. Nhịp chạy thay đổi theo tốc độ di chuyển. `client/src/player/clonePlayer.js` tạo dáng khum ngón tay trên bản sao của lưới. Các ngón tay khum nhẹ khi đi bộ, khum nhiều hơn khi chạy và mở lại khi đứng.
 
 Để kiểm tra, kéo xoay Minh sang góc nghiêng rồi chuyển **Đi bộ → Chạy → Đứng**. Tại Mũi Ngọc, giữ **W**, nhấn rồi thả **Shift** khi đi qua cầu dẫn. Bấm **B** trên bờ để thử cả hai trạng thái ba lô. Khi đứng trên cầu phao, đế giày phải bám mặt sàn theo mực triều.
 
